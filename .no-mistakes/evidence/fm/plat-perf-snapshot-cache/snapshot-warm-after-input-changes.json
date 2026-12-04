@@ -1,0 +1,3951 @@
+{
+  "backlog": {
+    "path": "/tmp/fm-lab.l2aVCz/data/backlog.md",
+    "present": true,
+    "records": [
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-01",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 1,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-01 - Task 1 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 1",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-02",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 2,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-02 - Task 2 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 2",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-03",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 3,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-03 - Task 3 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 3",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-04",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 4,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-04 - Task 4 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 4",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-05",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 5,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-05 - Task 5 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 5",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-06",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 6,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-06 - Task 6 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 6",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-07",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 7,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-07 - Task 7 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 7",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-08",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 8,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-08 - Task 8 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 8",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-09",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 9,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-09 - Task 9 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 9",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-10",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 10,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-10 - Task 10 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 10",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-11",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 11,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-11 - Task 11 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 11",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-12",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 12,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-12 - Task 12 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 12",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-13",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 13,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-13 - Task 13 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 13",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-14",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 14,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-14 - Task 14 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 14",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-15",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 15,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-15 - Task 15 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 15",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-16",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 16,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-16 - Task 16 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 16",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-17",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 17,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-17 - Task 17 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 17",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-18",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 18,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-18 - Task 18 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 18",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-19",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 19,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-19 - Task 19 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 19",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-20",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 20,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-20 - Task 20 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 20",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-21",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 21,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-21 - Task 21 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 21",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-22",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 22,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-22 - Task 22 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 22",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-23",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 23,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-23 - Task 23 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 23",
+        "unresolved_blocker_ids": []
+      },
+      {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-24",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 24,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-24 - Task 24 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 24",
+        "unresolved_blocker_ids": []
+      }
+    ]
+  },
+  "contributions": {
+    "captain": [],
+    "captain_omitted": 0,
+    "checked": 0,
+    "complete": true,
+    "counts": {
+      "captain": 0,
+      "fleet": 0,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "known": 0,
+    "missing_verdicts": 0,
+    "proven_clear": true,
+    "stale_verdicts": 0,
+    "unmeasured": 0,
+    "unreadable_records": 0,
+    "valid_until": 900
+  },
+  "fm_home": "/tmp/fm-lab.l2aVCz",
+  "generated": "2026-12-04T05:00:00Z",
+  "main_inventory": {
+    "orphan_in_flight": [
+      "task-24"
+    ],
+    "reason": "in-flight backlog item has no child metadata",
+    "unstructured_current_count": 0,
+    "valid": false
+  },
+  "roots": {
+    "config": "/tmp/fm-lab.l2aVCz/config",
+    "data": "/tmp/fm-lab.l2aVCz/data",
+    "projects": "/tmp/fm-lab.l2aVCz/projects",
+    "state": "/tmp/fm-lab.l2aVCz/state"
+  },
+  "schema": "fm-fleet-snapshot.v1",
+  "scout_reports": [],
+  "secondmate_current": {
+    "records": [
+      {
+        "active_children": [],
+        "contradiction": false,
+        "counts": {
+          "active_children": 0,
+          "decisions_open": 0,
+          "endpoints": 0,
+          "holds": 0,
+          "landed": 0,
+          "queued": 0
+        },
+        "current": {
+          "reason": "secondmate metadata is not registered",
+          "state": "unknown"
+        },
+        "decisions_open": [],
+        "endpoints": [],
+        "freshness": {
+          "age_seconds": 0,
+          "observed_at": "2026-12-04T05:00:00Z",
+          "status": "historical-event"
+        },
+        "holds": [],
+        "home": null,
+        "host": null,
+        "id": "task-03",
+        "invalidity": null,
+        "landed": [],
+        "omitted": [],
+        "parent_event": {
+          "activity_scan": {
+            "available": true,
+            "input_truncated": true,
+            "lines_in_window": 256,
+            "reasons": [
+              "line_limit"
+            ],
+            "records": [
+              {
+                "key": "default",
+                "summary": "see https://github.com/example/repo/pull/3",
+                "verb": "working"
+              }
+            ],
+            "records_in_window": 1,
+            "retained_truncated": false
+          },
+          "age_seconds": 90,
+          "note": "token provided",
+          "open_activities": [
+            {
+              "key": "default",
+              "summary": "see https://github.com/example/repo/pull/3",
+              "verb": "working"
+            }
+          ],
+          "open_decisions": [
+            {
+              "key": "pick-db",
+              "summary": "choose a database",
+              "verb": "needs-decision"
+            },
+            {
+              "key": "pick-cache",
+              "summary": "choose a cache",
+              "verb": "needs-decision"
+            }
+          ],
+          "raw": "resolved [at=1796360310] [key=need-token]: token provided"
+        },
+        "provenance": {
+          "parent_event_role": "fallback-only-not-current",
+          "selected": "parent-event-fallback",
+          "structured_home": null
+        },
+        "queued": [],
+        "reconcile_inventory": null,
+        "registered": false,
+        "remote": false,
+        "spawn_gen": null,
+        "terminal_evidence": {
+          "bytes": 0,
+          "captured": true,
+          "contradiction": false,
+          "event_note_seen": false,
+          "freshness": "fresh",
+          "lines": 0,
+          "observed_at": "2026-12-04T05:00:00Z",
+          "provenance": "parent-direct-report-terminal",
+          "reason": null,
+          "trust": "untrusted-supplement"
+        }
+      },
+      {
+        "active_children": [],
+        "contradiction": false,
+        "counts": {
+          "active_children": 0,
+          "decisions_open": 0,
+          "endpoints": 0,
+          "holds": 0,
+          "landed": 0,
+          "queued": 0
+        },
+        "current": {
+          "reason": "secondmate metadata is not registered",
+          "state": "unknown"
+        },
+        "decisions_open": [],
+        "endpoints": [],
+        "freshness": {
+          "age_seconds": 0,
+          "observed_at": "2026-12-04T05:00:00Z",
+          "status": "historical-event"
+        },
+        "holds": [],
+        "home": null,
+        "host": null,
+        "id": "task-25",
+        "invalidity": null,
+        "landed": [],
+        "omitted": [],
+        "parent_event": {
+          "activity_scan": {
+            "available": true,
+            "input_truncated": false,
+            "lines_in_window": 1,
+            "reasons": [],
+            "records": [],
+            "records_in_window": 0,
+            "retained_truncated": false
+          },
+          "age_seconds": 80,
+          "note": "brand new",
+          "open_activities": [],
+          "open_decisions": [
+            {
+              "key": "new-one",
+              "summary": "brand new",
+              "verb": "blocked"
+            }
+          ],
+          "raw": "blocked [at=1796360320] [key=new-one]: brand new"
+        },
+        "provenance": {
+          "parent_event_role": "fallback-only-not-current",
+          "selected": "parent-event-fallback",
+          "structured_home": null
+        },
+        "queued": [],
+        "reconcile_inventory": null,
+        "registered": false,
+        "remote": false,
+        "spawn_gen": null,
+        "terminal_evidence": {
+          "bytes": 0,
+          "captured": false,
+          "contradiction": false,
+          "event_note_seen": false,
+          "freshness": "unknown",
+          "lines": 0,
+          "observed_at": "2026-12-04T05:00:00Z",
+          "provenance": "parent-direct-report-terminal",
+          "reason": "terminal capture unavailable",
+          "trust": "untrusted-supplement"
+        }
+      }
+    ],
+    "registry": {
+      "available": true,
+      "complete": true,
+      "freshness": {
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "fresh"
+      },
+      "input_truncated": false,
+      "lines_in_window": 0,
+      "path": "/tmp/fm-lab.l2aVCz/data/secondmates.md",
+      "present": false,
+      "provenance": "registered-table",
+      "reason": null,
+      "reasons": [],
+      "records": [],
+      "records_in_window": 0,
+      "records_truncated": false
+    },
+    "shown": 2,
+    "total": 2,
+    "total_registered": 0,
+    "truncated": 0
+  },
+  "secondmate_guidance": {
+    "note": "For kind=secondmate, bearings selects validated structured state from that registered home; parent events and bounded terminal evidence are fallback-only supplements and never current-state authority."
+  },
+  "secondmate_landed": {
+    "partial": [],
+    "records": [],
+    "truncated": [],
+    "unreadable": [
+      "<task-03: unavailable>",
+      "<task-25: unavailable>"
+    ]
+  },
+  "tasks": [
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-01 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-01"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-01",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 1,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-01 - Task 1 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 1",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-01"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/1",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-01",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-01.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-01/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/1",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/1",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-01.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-01",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/1"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-02 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-02"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-02",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 2,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-02 - Task 2 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 2",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-02"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/2",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-02",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-02.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-02/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/2",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/2",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-02.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-02",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/2"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": "Secondmate answers come back through status/doc paths after a marked fm-send request.",
+        "send": "bin/fm-send.sh fm-task-03 '<request>'",
+        "watch": "read status/doc return channel; do not routinely fm-peek a secondmate for answers"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-03",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 3,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-03 - Task 3 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 3",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "choose a cache",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: parked · source: status-log · choose a cache",
+        "source": "status-log",
+        "state": "parked"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "unknown",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-03"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "resolved [at=1796360310] [key=need-token]: token provided",
+        "open_decisions": [
+          {
+            "key": "pick-db",
+            "summary": "choose a database",
+            "verb": "needs-decision"
+          },
+          {
+            "key": "pick-cache",
+            "summary": "choose a cache",
+            "verb": "needs-decision"
+          }
+        ],
+        "pending_decision": true,
+        "scout_report_present": false
+      },
+      "id": "task-03",
+      "kind": "secondmate",
+      "mode": "secondmate",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-03.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-03/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 90,
+            "note": "token provided",
+            "raw": "resolved [at=1796360310] [key=need-token]: token provided",
+            "state": "resolved"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-03.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-03",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/3"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-04 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-04"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-04",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 4,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-04 - Task 4 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 4",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-04"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/4",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-04",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-04.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-04/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/4",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/4",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-04.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-04",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/4"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-05 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-05"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-05",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 5,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-05 - Task 5 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 5",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-05"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/5",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-05",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-05.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-05/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/5",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/5",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-05.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-05",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/5"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-06 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-06"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-06",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 6,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-06 - Task 6 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 6",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-06"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/6",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-06",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-06.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-06/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/6",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/6",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-06.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-06",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/6"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-07 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-07"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-07",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 7,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-07 - Task 7 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 7",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-07"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "blocked [at=1796360204] [key=need-token]: need a token",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-07",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-07.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-07/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 196,
+            "note": "need a token",
+            "raw": "blocked [at=1796360204] [key=need-token]: need a token",
+            "state": "blocked"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-07.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-07",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/7"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-08 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-08"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-08",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 8,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-08 - Task 8 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 8",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-08"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/8",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-08",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-08.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-08/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/8",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/8",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-08.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-08",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/8"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-09 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-09"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-09",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 9,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-09 - Task 9 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 9",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-09"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/9",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-09",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-09.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-09/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/9",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/9",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-09.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-09",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/9"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-10 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-10"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-10",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 10,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-10 - Task 10 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 10",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-10"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/10",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-10",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-10.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-10/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/10",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/10",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-10.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-10",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/10"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-11 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-11"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-11",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 11,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-11 - Task 11 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 11",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-11"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/11",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-11",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-11.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-11/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/11",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/11",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-11.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-11",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/11"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-12 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-12"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-12",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 12,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-12 - Task 12 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 12",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-12"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/12",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-12",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-12.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-12/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/12",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/12",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-12.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-12",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/12"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-13 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-13"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-13",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 13,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-13 - Task 13 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 13",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-13"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/13",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-13",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-13.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-13/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/13",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/13",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-13.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-13",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/13"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-14 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-14"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-14",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 14,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-14 - Task 14 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 14",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-14"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/14",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-14",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-14.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-14/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/14",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/14",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-14.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-14",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/14"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-15 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-15"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-15",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 15,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-15 - Task 15 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 15",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-15"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/15",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-15",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-15.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-15/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/15",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/15",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-15.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-15",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/15"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-16 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-16"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-16",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 16,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-16 - Task 16 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 16",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-16"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/16",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-16",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-16.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-16/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/16",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/16",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-16.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-16",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/16"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-17 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-17"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-17",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 17,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-17 - Task 17 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 17",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-17"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/17",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-17",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-17.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-17/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/17",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/17",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-17.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-17",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/17"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-18 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-18"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-18",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 18,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-18 - Task 18 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 18",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-18"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/18",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-18",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-18.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-18/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/18",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/18",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-18.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-18",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/18"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-19 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-19"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-19",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 19,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-19 - Task 19 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 19",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-19"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/19",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-19",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-19.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-19/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/19",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/19",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-19.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-19",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/19"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-20 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-20"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-20",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 20,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-20 - Task 20 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 20",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-20"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/20",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-20",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-20.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-20/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/20",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/20",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-20.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-20",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/20"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-21 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-21"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-21",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 21,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-21 - Task 21 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 21",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-21"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/21",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-21",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-21.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-21/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/21",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/21",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-21.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-21",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/21"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-22 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-22"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-22",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 22,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-22 - Task 22 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 22",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-22"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/22",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-22",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-22.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-22/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/22",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/22",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-22.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-22",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/22"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-task-23 '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-task-23"
+      },
+      "backend": "tmux",
+      "backlog": {
+        "blocked_by": null,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "body_excerpt": null,
+        "body_lines": [],
+        "captain_actionable": false,
+        "checked": false,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "current_role": "worker",
+        "done": null,
+        "hold_age_days": null,
+        "hold_bucket": null,
+        "hold_kind": null,
+        "hold_reason": null,
+        "hold_set": null,
+        "hold_until": null,
+        "id": "task-23",
+        "kind": "ship",
+        "links": [],
+        "local_note": null,
+        "merged": null,
+        "order": 23,
+        "pr_url": null,
+        "priority": null,
+        "raw": "- [ ] task-23 - Task 23 (repo: alpha) (kind: ship)",
+        "repo": "alpha",
+        "report_path": null,
+        "reported": null,
+        "requires_child_metadata": true,
+        "since": null,
+        "state": "in_flight",
+        "structured": true,
+        "title": "Task 23",
+        "unresolved_blocker_ids": []
+      },
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "unknown",
+        "target": "firstmate:fm-task-23"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796360178]: see https://github.com/example/repo/pull/23",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-23",
+      "kind": "ship",
+      "mode": "ship",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-23.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-23/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 222,
+            "note": "see https://github.com/example/repo/pull/23",
+            "raw": "working [at=1796360178]: see https://github.com/example/repo/pull/23",
+            "state": "working"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-23.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-23",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "status_event",
+        "url": "https://github.com/example/repo/pull/23"
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": "Secondmate answers come back through status/doc paths after a marked fm-send request.",
+        "send": "bin/fm-send.sh fm-task-25 '<request>'",
+        "watch": "read status/doc return channel; do not routinely fm-peek a secondmate for answers"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": null,
+      "current_state": {
+        "detail": "backend target gone: firstmate:fm-task-25",
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "raw": "state: unknown · source: none · backend target gone: firstmate:fm-task-25",
+        "source": "none",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "dead",
+        "exists": false,
+        "freshness": "fresh",
+        "observed_at": "2026-12-04T05:00:00Z",
+        "status": "absent",
+        "target": "firstmate:fm-task-25"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": true,
+        "last_event_text": "blocked [at=1796360320] [key=new-one]: brand new",
+        "open_decisions": [
+          {
+            "key": "new-one",
+            "summary": "brand new",
+            "verb": "blocked"
+          }
+        ],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "task-25",
+      "kind": "secondmate",
+      "mode": "secondmate",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "/tmp/fm-lab.l2aVCz/state/task-25.meta",
+          "present": true
+        },
+        "report": {
+          "path": "/tmp/fm-lab.l2aVCz/data/task-25/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 80,
+            "note": "brand new",
+            "raw": "blocked [at=1796360320] [key=new-one]: brand new",
+            "state": "blocked"
+          },
+          "path": "/tmp/fm-lab.l2aVCz/state/task-25.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.l2aVCz/projects/wt-task-24",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    }
+  ]
+}

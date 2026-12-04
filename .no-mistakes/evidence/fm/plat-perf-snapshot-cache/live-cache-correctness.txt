@@ -1,0 +1,45 @@
+## S1 base vs cold vs warm (24 tasks x 401-line histories, real tmux server)
+entries after cold: 24
+base == cold: IDENTICAL
+cold == warm: IDENTICAL
+{"id":"task-03","open":[{"key":"pick-db","summary":"choose a database","verb":"needs-decision"}],"ev":"needs-decision [at=1796360204] [key=pick-db]: choose a database"}
+{"id":"task-07","open":[{"key":"need-token","summary":"need a token","verb":"blocked"}],"ev":"blocked [at=1796360204] [key=need-token]: need a token"}
+
+## S2 append a new keyed decision to task-03 with a warm cache
+cached == uncached: IDENTICAL
+cached == base: IDENTICAL
+{"open":["pick-db","pick-queue"],"ev":"needs-decision [at=1796360300] [key=pick-queue]: choose a queue"}
+
+## S3 same-size in-place rewrite with restored mtime (pick-queue -> pick-cache, task-03)
+size before=18990 after=18990 mtime equal: yes
+cached == uncached: IDENTICAL
+{"open":["pick-db","pick-cache"]}
+
+## S4 resolve via status + change meta kind (task-07 secondmate -> ship) + remove task-24 + add task-25
+cached == uncached: IDENTICAL
+cached == base: IDENTICAL
+task-25.entry (task-24 pruned if absent)
+{"id":"task-07","kind":"ship","open":[]}
+{"id":"task-25","kind":"secondmate","open":["new-one"]}
+
+## S5 damaged cache records: garbage, truncated, empty
+damaged-cache run == prior uncached: IDENTICAL
+fm-fleet-snapshot-task-cache v <- task-03 entry rebuilt
+
+## S6 unwritable cache dir
+rc=0
+unwritable-cache run == uncached: IDENTICAL
+## S7 files changed under the lab home by one snapshot run:
+(none) -- a warm run with unchanged inputs wrote nothing under the lab home (cold-run write footprint is not shown here)
+
+## Notes on this transcript
+- S1-S6 used a pinned clock (FM_SNAPSHOT_NOW/_EPOCH) and FM_SNAPSHOT_PARENT_ACTIVITY_TIMEOUT=60, FM_SNAPSHOT_CREW_STATE_TIMEOUT=60.
+  At load 9-12 the default 2s parent-activity read timed out on base and target alike, which is pre-existing and not caused by the cache.
+- Surface: the real bin/fm-fleet-snapshot.sh (target worktree) and the base commit via git archive, a private tmux server
+  (TMUX_TMPDIR lab dir) whose windows run `sleep`, and a marked lab FM_HOME from bin/fm-lab-home.sh with synthetic task records.
+  There is no real harness, so current_state is always unknown/pane.
+- S4 correction: the `resolved [key=need-token]` line was appended to task-03, not task-07. task-07's open set became empty
+  because its meta kind changed secondmate->ship, which triggers lifecycle clearing. S4 therefore shows a meta change,
+  a task removal with entry prune, and a task addition. It does not show resolve-via-status.
+- Teardown: fm-lab-home.sh teardown refused ("cannot confirm the lab tmux server has stopped") after kill-server;
+  `tmux -S <sock> list-sessions` confirmed no server was running, and the lab tmux dir, lab home, and scratch dir were removed by hand.

@@ -1,0 +1,18 @@
+# Live lab: 24 tasks, ~400-line status histories each, real private tmux server; default timeouts
+# load:  21:03:31 up 29 days,  9:44,  1 user,  load average: 11.83, 10.11, 8.69
+## process creations per run (strace -f clone/clone3/fork/vfork)
+run1 base=3261 target_cold=3287 target_warm=3069
+run2 base=3273 target_cold=3301 target_warm=3030
+run3 base=3231 target_cold=3314 target_warm=3036
+## wall user sys (seconds), /usr/bin/time
+run1 base=[6.73 8.18 11.16] target_cold=[7.36 8.16 11.58] target_warm=[7.09 6.66 9.77]
+run2 base=[6.60 7.56 9.77] target_cold=[6.50 7.65 9.76] target_warm=[6.55 6.59 9.66]
+run3 base=[7.19 8.08 10.97] target_cold=[7.20 8.33 11.90] target_warm=[6.42 6.94 10.55]
+run4 base=[7.30 8.40 11.54] target_cold=[7.94 8.64 12.47] target_warm=[6.79 6.77 10.47]
+run5 base=[7.43 8.46 11.59] target_cold=[7.93 8.27 11.24] target_warm=[6.69 7.36 11.68]
+# load after:  21:12:37 up 29 days,  9:53,  1 user,  load average: 12.73, 12.31, 10.48
+# Means (synthetic fixture; fork counts and CPU came from separate runs: strace vs /usr/bin/time)
+# processes per run: base ~3255, target cold ~3301 (+1.4%), target warm ~3045 (-6.5%); spread is about +/-1% run to run
+# user+sys CPU s:    base ~19.1, target cold ~19.6, target warm ~17.3 (about -10%, inside the run-to-run spread at load 9-12)
+# kernel share:      base ~57.5%, target cold ~58%, target warm ~60%; the saving is mostly user time (8.1s->6.9s), sys time 11.0s->10.4s
+# processes/second:  about 460/s in all three (wall time shrinks along with the fork count)
