@@ -1,0 +1,14 @@
+== base
+guard=2625450
+wall=30.030121519 user_ticks=67 sys_ticks=489 clk_tck=100
+retire=0
+sleep_args=['"sleep", "1"']
+ticks=20 forks=660 forks_per_tick=33.00 tick_wall=1.467s
+execs_per_tick: uname=5.00, stat=5.00, id=2.00, sleep=1.00, cat=1.00, od=1.00, tr=1.00, perl=1.00
+== target
+guard=2656972
+wall=30.013688505 user_ticks=56 sys_ticks=255 clk_tck=100
+retire=0
+sleep_args=['"sleep", "1"']
+ticks=24 forks=408 forks_per_tick=17.00 tick_wall=1.214s
+execs_per_tick: stat=2.00, sleep=1.00, cat=1.00, tr=1.00, od=1.00, perl=1.00

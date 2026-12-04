@@ -1,0 +1,16 @@
+== base (default FM_PROCEVENT_OWNER_CHECK_SECONDS unset)
+guard=2839962
+wall=32.010443664 user_ticks=18 sys_ticks=103 clk_tck=100
+retire=0
+guard-still-alive
+sleep_args=['"sleep", "7.5"']
+ticks=4 forks=132 forks_per_tick=33.00 tick_wall=7.834s
+execs_per_tick: uname=5.00, stat=5.00, id=2.00, sleep=1.00, cat=1.00, od=1.00, tr=1.00, perl=1.00
+== target (default FM_PROCEVENT_OWNER_CHECK_SECONDS unset)
+guard=2839382
+wall=46.011791540 user_ticks=13 sys_ticks=50 clk_tck=100
+retire=0
+guard-still-alive
+sleep_args=['"sleep", "15"']
+ticks=3 forks=51 forks_per_tick=17.00 tick_wall=15.237s
+execs_per_tick: stat=2.00, sleep=1.00, cat=1.00, tr=1.00, od=1.00, perl=1.00

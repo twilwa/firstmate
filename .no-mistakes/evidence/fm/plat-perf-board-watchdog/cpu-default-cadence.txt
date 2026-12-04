@@ -1,0 +1,9 @@
+== base default cadence, 90 s
+guard=3060634
+wall=90.009225322 user_ticks=29 sys_ticks=131 clk_tck=100
+retire=0
+== target default cadence, 90 s
+guard=3060452
+wall=90.010600361 user_ticks=7 sys_ticks=27 clk_tck=100
+retire=0
+guard-still-alive

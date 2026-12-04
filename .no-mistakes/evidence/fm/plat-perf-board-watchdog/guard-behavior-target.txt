@@ -1,0 +1,14 @@
+scenario=lease-expiry lease=4s check=2s source_pid=2904925 guard_pid=2904323
+source stopped after 5.2s
+guard exited
+
+scenario=state-replaced lease=4s check=2s source_pid=2911041 guard_pid=2910585
+state root replaced at +0s
+source stopped after 2.0s
+guard exited
+
+scenario=live-owner lease=4s check=2s source_pid=2913889 guard_pid=2913565
+source still running after 25.0s
+guard still running (live owner kept)
+guard exited
+
