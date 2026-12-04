@@ -4636,6 +4636,29 @@ for interval in 08 010; do
 done
 pass "a zero-prefixed decimal interval starts its listener and halves as decimal"
 
+# --- the shipped check interval ----------------------------------------------
+#
+# Every board's guard pays one check per half interval, so the shipped default
+# is a host-wide cost. It is 30 seconds - its two reads 15 seconds apart - which
+# bounds an orphaned runner at about the 600-second lease plus 34 seconds.
+HDEFAULT_INTERVAL="$TMP_ROOT/default-interval"; new_home "$HDEFAULT_INTERVAL"
+pe_register "$HDEFAULT_INTERVAL" lavish default-interval \
+  -- "$QUIET_STUB" "$HDEFAULT_INTERVAL/poll" >/dev/null
+env -u FM_PROCEVENT_OWNER_CHECK_SECONDS PATH="$INTERVAL_BIN:$PATH" \
+  INTERVAL_SLEEP_LOG="$HDEFAULT_INTERVAL/sleeps" FM_HOME="$HDEFAULT_INTERVAL" \
+  "$ROOT/bin/fm-procevent.sh" reconcile >/dev/null
+wait_for "$HDEFAULT_INTERVAL/poll.descendant" \
+  || fail "the default-interval listener never started"
+for _ in $(seq 1 100); do
+  grep -qx 15 "$HDEFAULT_INTERVAL/sleeps" 2>/dev/null && break
+  sleep 0.1
+done
+grep -qx 15 "$HDEFAULT_INTERVAL/sleeps" \
+  || fail "the guard did not sleep half of the shipped 30-second interval: $(sort -u "$HDEFAULT_INTERVAL/sleeps" 2>/dev/null | tr '\n' ' ')"
+pe "$HDEFAULT_INTERVAL" retire default-interval >/dev/null \
+  || fail "retiring the default-interval listener reported failure"
+pass "the shipped check interval is 30 seconds, read every 15"
+
 # --- one unreadable read still does not end a live runner --------------------
 #
 # The bound above was tightened by moving the guard's two reads closer together,

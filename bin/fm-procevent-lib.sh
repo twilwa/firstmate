@@ -194,8 +194,11 @@ fm_procevent_owner_lease_age() {  # <state-root>
 # looks like - falls through to fm_procevent_owner_lease_age, so every stop and
 # refusal is still decided by the exact reader. After a fall-through the exact
 # reader proves fresh, the calibration is dropped so the next check redoes it.
-# One residual: a stamp written on a different clock that lands within the
-# suspended time plus that margin ahead of the true monotonic time reads fresh.
+# Residuals: a stamp written on a different clock that lands within the
+# suspended time plus that margin ahead of the true monotonic time reads fresh;
+# and the margin assumes the kernel's own uptime, so an emulated uptime source
+# that advances slower than the boot clock or more coarsely than a centisecond
+# could prove a lease fresh up to that error past its exact expiry.
 #
 # FM_PROCEVENT_UPTIME_FILE replaces /proc/uptime, mainly for tests; an absent
 # file is the perl-only path a host without /proc/uptime takes.
