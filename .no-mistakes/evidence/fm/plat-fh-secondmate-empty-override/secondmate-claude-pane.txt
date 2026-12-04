@@ -1,0 +1,49 @@
+firstmate@vmi3582798:/tmp/fm-lab-sub.uKfslz$ export GOTMPDIR=/tmp/fm-design/gotm
+p
+export COMPACT_ADVISER_DISABLE=1
+firstmate@vmi3582798:/tmp/fm-lab-sub.uKfslz$ export COMPACT_ADVISER_DISABLE=1
+firstmate@vmi3582798:/tmp/fm-lab-sub.uKfslz$ . '/tmp/fm-design+f3bb4133a25bd26c9
+3f6871a3e3381cb7d15ac773497680cf3f0f4bf2ee22c1c/launch.s1796415865.2632568.29124
+.sh'
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-lab-sub.uKfslz
+
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-lab-sub.uKfslz
+
+
+❯ : Firstmate operational input waiting: read '/tmp/fm-lab-sub.uKfslz/state/ope
+  rational-inbox/1796415867-501d1389d8afcd4b.msg' and handle its contents as
+  Firstmate operational input.
+
+  Read 2 files, listed 1 directory (ctrl+o to expand)
+
+● Captain, shipshape.
+
+✻ Worked for 29s · done 12:25 PM
+
+❯ Lab verification for issue 106: from this home, run exactly env | grep -c
+  _OVERRIDE; bin/fm-check-unregister.sh livecheck; echo exit=$? in your Bash
+  tool and paste the raw output. Do nothing else.
+
+● Bash(env | grep -c _OVERRIDE; bin/fm-check-unregister.sh livecheck; echo
+      exit=$?)
+  ⎿  0
+     unregistered: state/livecheck.check.sh
+     exit=0
+
+● Captain, raw output:
+
+  0
+  unregistered: state/livecheck.check.sh
+  exit=0
+
+✻ Sautéed for 6s · done 12:25 PM
+
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 1 agent
+
+ls: cannot access '/tmp/fm-lab-sub.uKfslz/state/livecheck.*': No such file or directory

@@ -1,0 +1,15 @@
+# Replays the live secondmate claude agent's exact environment (read from /proc/2638414/environ)
+# — the environment every Bash tool shell of that agent inherits. cwd=/tmp/fm-lab-sub.uKfslz
+$ env | grep OVERRIDE
+(none set)
+$ bin/fm-check-register.sh labcheck
+registered: state/labcheck.check.sh
+exit=0
+$ ls state/labcheck.*
+state/labcheck.check-trust
+state/labcheck.check.sh
+$ bin/fm-check-unregister.sh labcheck
+unregistered: state/labcheck.check.sh
+exit=0
+$ ls state/labcheck.* (after)
+ls: cannot access 'state/labcheck.*': No such file or directory

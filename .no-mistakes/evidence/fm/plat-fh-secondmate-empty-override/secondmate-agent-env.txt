@@ -1,0 +1,19 @@
+## pane shell (pid 2634481) FM_* environment:
+FM_CONFIG_OVERRIDE=/tmp/fm-lab.dpx6e0/config
+FM_HOME=/tmp/fm-lab.dpx6e0
+FM_ROOT_OVERRIDE={run-worktree}
+FM_STATE_OVERRIDE=/tmp/fm-lab.dpx6e0/state
+
+## secondmate claude agent (pid 2638414) FM_* environment:
+FM_HOME=/tmp/fm-lab-sub.uKfslz
+FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=/tmp/fm-lab.dpx6e0
+FM_SUPERVISION_MODEL=autoarm
+FM_TASK_INBOX=/tmp/fm-lab.dpx6e0/state/design.inbox
+FM_TRACE_CONTEXT=off
+
+## override names present in the agent environment (set, even empty):
+FM_ROOT_OVERRIDE=absent
+FM_STATE_OVERRIDE=absent
+FM_DATA_OVERRIDE=absent
+FM_PROJECTS_OVERRIDE=absent
+FM_CONFIG_OVERRIDE=absent

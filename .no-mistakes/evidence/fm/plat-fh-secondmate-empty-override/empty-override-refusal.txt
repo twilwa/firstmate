@@ -1,0 +1,15 @@
+# T3-style secondmate thread environment: FM_STATE_OVERRIDE exported empty (documented known gap on T3)
+$ [base 6949a8ca] FM_STATE_OVERRIDE= bin/fm-check-unregister.sh t3check
+error: state directory is unavailable
+exit=1
+$ [target 17a030e7] FM_STATE_OVERRIDE= bin/fm-check-unregister.sh t3check
+error: state directory is unavailable: FM_STATE_OVERRIDE is set but empty; unset it or point it at a state directory
+exit=1
+$ ls state/t3check.*  (refusal removed nothing)
+state/t3check.check-trust
+state/t3check.check.sh
+$ [target] following the message's remedy: env -u FM_STATE_OVERRIDE bin/fm-check-unregister.sh t3check
+unregistered: state/t3check.check.sh
+exit=0
+$ ls state/t3check.*
+ls: cannot access 'state/t3check.*': No such file or directory
