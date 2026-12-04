@@ -1,0 +1,11 @@
+# S3 captain clears a call; the very next read no longer shows it (real tasks-axi, lab home)
+added sample-call
+hold rc=0
+read1 rc=0
+read1 sample-call: [{"id":"sample-call","captain_actionable":true}] generated=2026-12-04T22:08:25Z
+read2 wall=0.05s rc=0
+read2 served identical shared result (positive control: sharing active)
+answer rc=0 at 22:08:30
+read3 wall=1.25s rc=0
+read3 at 22:08:32 sample-call: [{"id":"sample-call","captain_actionable":false,"section":null}] generated=2026-12-04T22:08:31Z
+actionable captain calls in read3: 0

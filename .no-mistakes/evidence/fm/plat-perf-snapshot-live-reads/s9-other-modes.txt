@@ -1,0 +1,13 @@
+# S9 --secondmate-home-summary and --contribution-input: shared per mode, same document as base 6949a8ca
+--secondmate-home-summary new computed wall=1.00s
+--secondmate-home-summary new served wall=0.04s
+--secondmate-home-summary rc base/new/served=0/0/0 served_identical=yes matches_base=yes
+--contribution-input new computed wall=0.36s
+--contribution-input new served wall=0.04s
+--contribution-input rc base/new/served=0/0/0 served_identical=yes matches_base=yes
+total 28
+drwx------ 2 firstmate firstmate 4096 Dec  4 14:11 .
+drwxrwxr-x 4 firstmate firstmate 4096 Dec  4 14:10 ..
+-rw------- 1 firstmate firstmate 2344 Dec  4 14:11 contribution-input.result
+-rw------- 1 firstmate firstmate 8331 Dec  4 14:10 json.result
+-rw------- 1 firstmate firstmate 1872 Dec  4 14:11 secondmate-home-summary.result

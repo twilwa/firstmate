@@ -1,0 +1,8 @@
+# S4 state changes visible on the very next read
+warm: served shared copy
+after status append, task-a last note: fix implemented
+after new task-c.meta, tasks: ["task-a","task-b","task-c"]
+after removing task-c, tasks: ["task-a","task-b"]
+with review-park, task-b source: review-park
+repeat read served shared copy
+after review-park removal (fm-park resume), task-b source: pane

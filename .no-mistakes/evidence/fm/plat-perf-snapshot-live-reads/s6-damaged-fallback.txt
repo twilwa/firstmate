@@ -1,0 +1,7 @@
+# S6 damaged / garbage shared record -> live computation, same document, exit 0, no stderr noise
+reference rc=0
+truncated: rc=0 stderr_bytes=0 valid_json=yes same_as_reference=yes record_rewritten_intact=yes
+garbage-header: rc=0 stderr_bytes=0 valid_json=yes same_as_reference=yes record_rewritten_intact=yes
+wrong-key: rc=0 stderr_bytes=0 valid_json=yes same_as_reference=yes record_rewritten_intact=yes
+-- unwritable shared dir
+unwritable: rc=0 stderr_bytes=0 same_as_reference=yes

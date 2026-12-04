@@ -1,0 +1,15 @@
+# S8 four concurrent Infinitary-style callers share one computation (real tmux wrapped by a call counter)
+one live computation (sharing off) = 6 tmux calls
+caller 1 wall=1.00s rc=0
+caller 2 wall=1.08s rc=0
+caller 4 wall=1.08s rc=0
+caller 3 wall=1.08s rc=0
+four concurrent callers total = 6 tmux calls
+caller 2 output identical to caller 1
+caller 3 output identical to caller 1
+caller 4 output identical to caller 1
+valid json: yyyy
+total 20
+drwx------ 2 firstmate firstmate 4096 Dec  4 14:10 .
+drwxrwxr-x 4 firstmate firstmate 4096 Dec  4 14:10 ..
+-rw------- 1 firstmate firstmate 8331 Dec  4 14:10 json.result

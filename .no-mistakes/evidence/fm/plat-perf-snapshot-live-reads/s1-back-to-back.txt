@@ -1,0 +1,12 @@
+# S1 Infinitary-style back-to-back: bash bin/fm-fleet-snapshot.sh --json (lab FM_HOME, real private tmux)
+call1 wall=1.07s user=0.54s sys=1.07s rc=0
+call2 wall=0.04s user=0.01s sys=0.03s rc=0
+IDENTICAL bytes (6433 bytes)
+generated: 2026-12-04T22:07:58Z / 2026-12-04T22:07:58Z; now 2026-12-04T22:07:59Z
+tasks: [{"id":"task-a","state":"unknown"},{"id":"task-b","state":"unknown"}]
+total 16
+drwx------ 2 firstmate firstmate 4096 Dec  4 14:07 .
+drwxrwxr-x 4 firstmate firstmate 4096 Dec  4 14:07 ..
+-rw------- 1 firstmate firstmate 6562 Dec  4 14:07 json.result
+fm-fleet-snapshot-shared.v1 1796422078 00000000000000006562
+key 8843e8fb988b2ec215343a6e999730243b008520e3b97f1ba7cb3bbb

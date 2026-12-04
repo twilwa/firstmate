@@ -1,0 +1,21 @@
+# S5 staleness bound <=15s (age = request time - computation start); ceiling enforced even when a caller asks for 60
+-- caller setting: FM_X_UNUSED=1
+A: request=22:09:42 generated=22:09:42 SERVED-SHARED-COPY-OF-A
+B: request=22:09:55 generated=22:09:42 SERVED-SHARED-COPY-OF-A
+C: request=22:10:00 generated=22:10:00 FRESH-COMPUTATION
+-- caller setting: FM_SNAPSHOT_SHARED_MAX_AGE=60
+A: request=22:10:01 generated=22:10:01 SERVED-SHARED-COPY-OF-A
+B: request=22:10:15 generated=22:10:01 SERVED-SHARED-COPY-OF-A
+C: request=22:10:20 generated=22:10:20 FRESH-COMPUTATION
+-- bound as stated in --help:
+Every output mode is shared by concurrent and back-to-back callers through
+state/fleet-snapshot-shared between callers with identical FM_* settings: a
+result is served only while no state record the computation reads and no
+backlog input changed since its computation began and that computation began
+less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default and ceiling 15; 0 turns
+sharing off) before the call; a caller finding another computation in progress
+waits for it up to FM_SNAPSHOT_SHARED_WAIT seconds (default 90). Any unprovable
+or damaged shared result means a live computation.
+-- bound as stated in docs/configuration.md:
+113:- The fleet snapshot's shared result under `state/fleet-snapshot-shared/`, served to every caller with identical `FM_*` settings for at most 15 seconds and invalidated by any change to the backlog or to a state record the snapshot reads (the same header owns its key, format, and staleness bound).
+3840:FM_SNAPSHOT_SHARED_MAX_AGE=15   # seconds a shared fleet snapshot result stays servable after its computation began; 15 is also the ceiling, 0 makes every call compute live

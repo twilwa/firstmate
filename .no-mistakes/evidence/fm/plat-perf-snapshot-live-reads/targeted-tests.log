@@ -1,0 +1,74 @@
+=== fm-fleet-snapshot-shared-result
+1..10
+ok - a back-to-back caller receives the first caller's result without recomputing
+ok - status, task inventory, and turn-end changes are visible on the very next read
+ok - a review-park record removed just now is gone from the very next read
+ok - shared records are private and store no FM_* setting's value
+ok - a backlog change is visible on the very next read
+ok - a captain call cleared just now is absent from the very next read
+ok - a shared result older than its staleness bound is recomputed
+ok - a damaged shared result falls back to a live read of the same document
+ok - concurrent callers share one computation
+ok - a snapshot observes a herdr task without starting a herdr server
+FM_TEST_COMPLETE
+=== fm-fleet-snapshot-shared-result rc=0 secs=45
+=== fm-fleet-snapshot-task-cache
+1..11
+ok - warm snapshot is byte-identical to an uncached run and reuses unchanged rows
+ok - a changed status line recomputes that task's row
+ok - a same-size rewrite with a restored mtime still recomputes the row
+ok - changed metadata recomputes that task's row
+ok - new tasks appear, removed tasks disappear, and a reused id gets a fresh row
+ok - a status change between the key read and the capture recomputes the row
+ok - garbage, truncated, wrong-version, and empty cache records are discarded and rebuilt
+ok - a matching-key record with invalid cached JSON is recomputed and rewritten
+ok - a code identity change mid-run computes rows fresh and writes no cache entry
+ok - an input with a whole-second time is computed fresh and never cached
+ok - scout report pointers keep their ids, paths, and order
+FM_TEST_COMPLETE
+=== fm-fleet-snapshot-task-cache rc=0 secs=149
+=== fm-fleet-snapshot-view
+1..18
+ok - empty fleet snapshot and view use explicit absence markers
+ok - fixture snapshot covers task rows, backlog rows, pointers, stable ordering, and emission-time event age
+ok - home-summary excludes kind=secondmate from unowned_current and terminal_in_flight
+ok - undated captain holds age after a configurable threshold, decided only from structured fields
+ok - captain-hold buckets are total, mutually exclusive, and never decided by prose
+ok - main_inventory discloses orphan/unstructured and clears when inventory is consistent
+ok - backlog normalization preserves strict roles and resolves every blocker compatibly
+ok - snapshot event hints follow reconciled current state
+ok - durable fold keeps an open decision past a later unrelated event
+ok - a live secondmate endpoint preserves unrelated open decisions
+ok - durable captain-held transfer closes the duplicate live status decision
+ok - durable fold clears a decision only on a keyed resolution
+ok - a completed scout's stale decision surfaces as a report pointer, not pending
+ok - a scout still parked at a decision stays pending (terminal clear does not over-fire)
+ok - snapshot includes durable scout reports after teardown
+ok - snapshot parses tasks-axi rows and respects operational overrides
+ok - fleet view renders the snapshot without secondmate peek guidance
+ok - fleet view renders secondmate agent liveness
+FM_TEST_COMPLETE
+=== fm-fleet-snapshot-view rc=0 secs=52
+=== fm-fleet-snapshot-contribution-input
+ok - contribution-input propagates a failing jq assembly as a non-zero exit
+=== fm-fleet-snapshot-contribution-input rc=0 secs=2
+=== fm-home-summary-refresh
+ok - watcher-carried status append publishes the real home summary
+ok - large backlog snapshots and home-summary publication stay within exec limits
+ok - fleet snapshot transport does not require or mutate operational state
+ok - parent snapshot consumes large child ledgers without argument transport
+ok - live watcher cadence bounds publication staleness without signals
+ok - fleet snapshot consumes the published local ledger by default
+ok - writer kill and replacement preserve an atomic JSON ledger
+ok - best-effort publication logs and continues
+Terminated
+ok - best-effort refresh bounds publication lock acquisition
+Terminated
+ok - best-effort refresh bounds validation and publication
+ok - best-effort refresh bounds state initialization
+ok - best-effort refresh logs worker termination
+ok - best-effort refresh bounds failure reporting fallback
+ok - valid publication ignores an unavailable failure record
+ok - publication completes on a home carrying accumulated status history
+ok - a refresh killed while collecting keeps the last complete summary
+Terminated

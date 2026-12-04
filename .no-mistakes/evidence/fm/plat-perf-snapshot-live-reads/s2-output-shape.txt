@@ -1,0 +1,10 @@
+# S2 output shape: base 6949a8ca vs change, same lab home, pinned clock
+base rc=0
+new rc=0
+new (served) rc=0
+served copy identical to computed
+IDENTICAL key-path structure (131 distinct paths)
+37c37
+<     "fm_root": "/tmp/fm-drive/base",
+---
+>     "fm_root": "{run-worktree}",

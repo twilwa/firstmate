@@ -1,0 +1,17 @@
+# S10 snapshot observing a Herdr-backed task whose lab session server (fm-lab-snapnostart-3473873-3775) is stopped never starts it
+jq: parse error: Invalid numeric literal at line 1, column 5
+-- before: lab session listed? 
+snapshot (FM_SNAPSHOT_SHARED_MAX_AGE=0) wall=1.82s rc=0
+row: [{"id":"mate-h","state":"unknown","source":"none"}]
+snapshot (FM_SNAPSHOT_SHARED_MAX_AGE=15) wall=1.73s rc=0
+row: [{"id":"mate-h","state":"unknown","source":"none"}]
+-- herdr calls made by the snapshots (real herdr via logging wrapper):
+      6 pane get w1:p1 --session fm-lab-snapnostart-3473873-3775
+      8 status --json --session fm-lab-snapnostart-3473873-3775
+no 'herdr server' call was made
+jq: parse error: Invalid numeric literal at line 1, column 5
+-- after: lab session listed? 
+no herdr process for fm-lab-snapnostart-3473873-3775
+-- after (re-checked with JSON listing):
+{"lab_session_entries":[],"total_sessions":3}
+status --json for the lab session: {"status":"not_running","running":false,"version":null,"protocol":null,"capabilities":null,"compatible":null,"endpoint_compatible":null,"socket":"~/.config/herdr/sessions/fm-lab-snapnostart-3473873-3775/herdr.sock","session":"fm-lab-snapnostart-3473873-3775","restart_needed":false,"server_binary_stale":false}

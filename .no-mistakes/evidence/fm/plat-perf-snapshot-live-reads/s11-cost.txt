@@ -1,0 +1,10 @@
+# S11 cost of one --json call on the lab home (2 tmux tasks + 1 backlog record), 3 runs each
+base 6949a8ca           wall=0.97s user=0.51s sys=1.06s
+base 6949a8ca           wall=1.00s user=0.50s sys=1.09s
+base 6949a8ca           wall=1.16s user=0.61s sys=1.22s
+change, sharing off      wall=0.99s user=0.52s sys=0.98s
+change, sharing off      wall=0.94s user=0.49s sys=1.03s
+change, sharing off      wall=1.04s user=0.56s sys=1.01s
+change, shared (default) wall=0.05s user=0.01s sys=0.03s
+change, shared (default) wall=0.04s user=0.02s sys=0.02s
+change, shared (default) wall=0.04s user=0.01s sys=0.03s
