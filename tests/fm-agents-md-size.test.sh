@@ -13,7 +13,7 @@ set -u
 # shrinks until this is lowered to its new size in the same change. Raise it
 # only when growth is unavoidable, with the reason in that change's commit
 # message.
-AGENTS_MD_MAX_BYTES=55105
+AGENTS_MD_MAX_BYTES=55468
 
 TMP_ROOT=$(fm_test_tmproot fm-agents-md-size) && [ -n "$TMP_ROOT" ] && [ -d "$TMP_ROOT" ] \
   || fail "could not create a temporary root for fixtures"

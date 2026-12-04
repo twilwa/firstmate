@@ -7,6 +7,7 @@ Load this with the selected tool reference for dispatch, start, or adapter verif
 Use the router's detection and safety sections for static crew and secondmate harness resolution and all explicit overrides.
 `config/crew-dispatch.json` can override that static default for one crewmate or scout with concrete harness, model, and effort axes, plus an optional Claude route.
 For a profile array, load `quota-array-dispatch` after establishing harness and provider facts here.
+When the spawn reviews or verifies another lane's work, including a repeat review round, prefer among the candidates this resolution leaves eligible a model family different from the builder's; a same-family reviewer is a disclosed exception in the backlog note, and this preference changes no dispatch or review-policy configuration.
 When the opt-in `bin/fm-dispatch-resolve.sh` is on, its `clear` answer already names the concrete axes; `docs/configuration.md` "Typed dispatch resolution" owns that contract.
 
 `../secondmate-provisioning/SKILL.md` owns inherited local material.

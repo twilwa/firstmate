@@ -1,7 +1,7 @@
 ---
 name: stuck-crewmate-recovery
 description: >-
-  Load when the session-start digest reports an ordinary direct report's endpoint dead or its metadata has no window, after a stale wake, looping pane, repeated confusion, an answered-by-brief question, an unresponsive crewmate, or a failed steer, after observing a defeated Claude or Codex bypass, and when a live crewmate reports its no-mistakes pipeline dead, unreachable, or timed out.
+  Load at a whole-task budget review, at the third review or fix round on one theme, before fanning one task out into parallel lanes, when the session-start digest reports an ordinary direct report's endpoint dead or its metadata has no window, after a stale wake, looping pane, repeated confusion, an answered-by-brief question, an unresponsive crewmate, or a failed steer, after observing a defeated Claude or Codex bypass, and when a live crewmate reports its no-mistakes pipeline dead, unreachable, or timed out.
 user-invocable: false
 metadata:
   internal: true
@@ -20,6 +20,12 @@ Interrupt, stop, and relaunch a worker through `bin/fm-control.sh <task-id> inte
 That plane covers workers running in this home; a remotely placed secondmate is refused by name and reconciled through `secondmate-provisioning` instead.
 Load `harness-adapters` before a resume command or a harness-specific skill invocation, and whenever the adapter's own quirks matter.
 The target window's harness is recorded as `harness=` in `state/<id>.meta`.
+
+## Is another round worth it?
+
+At a whole-task budget review, at a lane's third review or fix round on one theme, and before fanning one task out into parallel lanes, the lane's own supervisor asks: what did the last round learn, and will another one change what ships?
+Before fanning out, first ask the call that will gate the lanes' result, such as the merge or scope decision, rather than parking several parallel lanes behind one closed gate.
+If another round will not change what ships, stop, narrow, or change approach; escalate to the captain only when that changes scope.
 
 ## Managed approval failover
 
