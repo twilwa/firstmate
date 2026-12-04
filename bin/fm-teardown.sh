@@ -317,12 +317,14 @@
 #     hours with no live task meta to attribute them to once teardown had
 #     already removed it). reap_task_worktree_processes finds every process
 #     whose CURRENT WORKING DIRECTORY is this task's own worktree or tasktmp
-#     root via `lsof -a -d cwd` (cheap: bounded by process count, not by
-#     walking the worktree's file tree) and sends TERM, then KILL after a short
-#     grace period to any survivor whose process identity still matches. Both
-#     roots are unique per task and never
-#     shared, so this can never reach another task's or the primary's
-#     processes. Idempotent: nothing left to find is a silent no-op.
+#     root from one pass over the /proc cwd links, or one `lsof -a -d cwd`
+#     scan where /proc is unavailable, covering both roots per pass (cheap:
+#     bounded by process count, not by walking the worktree's file tree;
+#     FM_PROC_ROOT_OVERRIDE replaces /proc in tests) and sends TERM, then
+#     KILL after a short grace period to any survivor whose process identity
+#     still matches. Both roots are unique per task and never shared, so this
+#     can never reach another task's or the primary's processes. Idempotent:
+#     nothing left to find is a silent no-op.
 #   Fix 3 - sweep abandoned remote job workers. A remote job worker started
 #     from a worktree's own bin/ outlives that worktree's removal without
 #     being reachable by Fix 2, because its working directory is wherever it
@@ -2489,14 +2491,56 @@ conclude_task_no_mistakes_run() {  # <worktree>
 }
 
 # Fix 2 (see script header): pids of every process whose CURRENT WORKING
-# DIRECTORY is exactly $1 or under it, from one bounded system-wide `lsof -a
-# -d cwd` scan (never the recursive +D file-tree walk, which lsof itself
-# documents as slow). Never $$ (this script's own pid). Empty output when
-# nothing matches; failure means the scan could not establish a safe result.
-pids_with_cwd_under() {  # <dir>
-  local dir=$1 out pid path line
-  [ -n "$dir" ] && [ -d "$dir" ] || return 0
-  dir=$(cd "$dir" && pwd -P) || return 1
+# DIRECTORY is exactly one of the canonical directories passed or under one,
+# from ONE pass over the process table however many directories are passed.
+# Never $$ (this script's own pid). Empty output when nothing matches; failure
+# means the scan could not establish a safe result. A process whose cwd cannot
+# be read (another user's, or one that exited mid-scan) is not under any
+# directory, as with lsof's unreadable-name entries; only a whole-scan failure
+# refuses. task_pids_under_roots picks the /proc pass when its process root
+# offers self/cwd, and otherwise the lsof pass.
+#
+# The /proc pass runs in one subshell that changes directory through each
+# <pid>/cwd link, so no process is spawned per pid; the subshell's own pid is
+# skipped because its cwd moves with the scan. When the change of directory
+# fails or yields no path (cwd deleted, or not searchable) for a process this
+# user owns whose link still resolves, readlink supplies the path lsof would
+# print; a link that cannot resolve (a zombie, or a process this user may not
+# inspect) would fail readlink too, so it is skipped without spawning one.
+# Completes only when at least one entry was readable, which a working /proc
+# always offers.
+task_cwd_scan_pids_proc() {  # <proc-root> <canonical-dir>...
+  local proc_root=$1
+  shift
+  (
+    seen=0
+    for entry in "$proc_root"/[0-9]*; do
+      pid=${entry##*/}
+      case "$pid" in ''|*[!0-9]*) continue ;; esac
+      if cd -P -- "$entry/cwd" 2>/dev/null && [ "$PWD" != "$entry/cwd" ]; then
+        cwd=$PWD
+      elif [ -O "$entry" ] && [ -e "$entry/cwd" ] \
+         && cwd=$(readlink -- "$entry/cwd" 2>/dev/null) && [ -n "$cwd" ]; then
+        :
+      else
+        continue
+      fi
+      seen=1
+      [ "$pid" != "$$" ] && [ "$pid" != "${BASHPID:-$$}" ] || continue
+      for dir in "$@"; do
+        case "$cwd" in
+          "$dir"|"$dir"/*) printf '%s\n' "$pid"; break ;;
+        esac
+      done
+    done
+    [ "$seen" -eq 1 ]
+  )
+}
+
+# One bounded system-wide `lsof -a -d cwd` scan (never the recursive +D
+# file-tree walk, which lsof itself documents as slow), for hosts without /proc.
+task_cwd_scan_pids_lsof() {  # <canonical-dir>...
+  local out pid path line dir
   out=$(lsof -a -d cwd -Fpn 2>/dev/null) || return 1
   [ -n "$out" ] || return 0
   pid=
@@ -2510,11 +2554,12 @@ pids_with_cwd_under() {  # <dir>
       n*)
         [ -n "$pid" ] || return 1
         path=${line#n}
-        case "$path" in
-          "$dir"|"$dir"/*)
-            [ -n "$pid" ] && [ "$pid" != "$$" ] && printf '%s\n' "$pid"
-            ;;
-        esac
+        [ "$pid" != "$$" ] || continue
+        for dir in "$@"; do
+          case "$path" in
+            "$dir"|"$dir"/*) printf '%s\n' "$pid"; break ;;
+          esac
+        done
         ;;
       '') ;;
       *) return 1 ;;
@@ -2554,19 +2599,33 @@ task_pid_list_contains() {  # <pid-list> <pid>
   printf '%s\n' "$1" | grep -Fxq "$2"
 }
 
+# One cwd scan pass for every existing directory passed, through
+# FM_PROC_ROOT_OVERRIDE (default /proc) when it offers self/cwd and lsof
+# otherwise. On failure TASK_PIDS_FAILED_DIR names the directory that could not
+# be resolved, or the first existing directory when the scan itself failed, and
+# TASK_CWD_SCAN names the scan for the refusal.
 task_pids_under_roots() {  # <dir>...
   TASK_PIDS=
   TASK_PIDS_FAILED_DIR=
-  local dir dir_pids pids=""
+  TASK_CWD_SCAN=lsof
+  local dir canonical first="" pids proc_root=${FM_PROC_ROOT_OVERRIDE:-/proc}
+  local -a roots=()
+  [ ! -L "$proc_root/self/cwd" ] || TASK_CWD_SCAN="$proc_root cwd scan"
   for dir in "$@"; do
-    [ -n "$dir" ] || continue
-    if ! dir_pids=$(pids_with_cwd_under "$dir"); then
+    [ -n "$dir" ] && [ -d "$dir" ] || continue
+    if ! canonical=$(cd "$dir" && pwd -P); then
       TASK_PIDS_FAILED_DIR=$dir
       return 1
     fi
-    pids="$pids
-$dir_pids"
+    [ -n "$first" ] || first=$dir
+    roots+=("$canonical")
   done
+  [ "${#roots[@]}" -gt 0 ] || return 0
+  if [ "$TASK_CWD_SCAN" = lsof ]; then
+    pids=$(task_cwd_scan_pids_lsof "${roots[@]}") || { TASK_PIDS_FAILED_DIR=$first; return 1; }
+  else
+    pids=$(task_cwd_scan_pids_proc "$proc_root" "${roots[@]}") || { TASK_PIDS_FAILED_DIR=$first; return 1; }
+  fi
   TASK_PIDS=$(printf '%s\n' "$pids" | grep -E '^[0-9]+$' | sort -un || true)
 }
 
@@ -2618,7 +2677,7 @@ reap_task_backend_process_group() {  # <label>
 # - both unique per task and never shared - before either is removed. TERM
 # first, then KILL after a short grace period for anything still alive; a
 # process that exits on its own between the two passes is simply absent from
-# the recheck. A missing lsof uses the backend process-group fallback; an lsof
+# the recheck. A missing lsof uses the backend process-group fallback; a cwd
 # scan error refuses before destructive teardown.
 reap_task_worktree_processes() {  # <label> <dir>...
   local label=$1 pids pid identity current_pids i pass=1 max_passes=3
@@ -2630,7 +2689,7 @@ reap_task_worktree_processes() {  # <label> <dir>...
   fi
   while [ "$pass" -le "$max_passes" ]; do
     if ! task_pids_under_roots "$@"; then
-      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
       return 1
     fi
     pids=$TASK_PIDS
@@ -2641,7 +2700,7 @@ reap_task_worktree_processes() {  # <label> <dir>...
       [ -n "$pid" ] || continue
       if ! identity=$(task_process_identity "$pid"); then
         if ! task_pids_under_roots "$@"; then
-          echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+          echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
           return 1
         fi
         if task_pid_list_contains "$TASK_PIDS" "$pid"; then
@@ -2660,7 +2719,7 @@ EOF
       continue
     fi
     if ! task_pids_under_roots "$@"; then
-      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
       return 1
     fi
     current_pids=$TASK_PIDS
@@ -2675,7 +2734,7 @@ EOF
     done
     sleep 1
     if ! task_pids_under_roots "$@"; then
-      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+      echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
       return 1
     fi
     current_pids=$TASK_PIDS
@@ -2693,7 +2752,7 @@ EOF
     if [ "${#remaining_pids[@]}" -gt 0 ]; then
       echo "teardown: force-killing leaked $label process(es) for $ID: ${remaining_pids[*]}" >&2
       if ! task_pids_under_roots "$@"; then
-        echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+        echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
         return 1
       fi
       current_pids=$TASK_PIDS
@@ -2709,7 +2768,7 @@ EOF
     pass=$((pass + 1))
   done
   if ! task_pids_under_roots "$@"; then
-    echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID (lsof failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
+    echo "REFUSED: cannot determine leaked processes under ${TASK_PIDS_FAILED_DIR:-<missing>} for $ID ($TASK_CWD_SCAN failed); preserving the worktree/tasktmp for manual inspection or retry." >&2
     return 1
   fi
   [ -z "$TASK_PIDS" ] && return 0

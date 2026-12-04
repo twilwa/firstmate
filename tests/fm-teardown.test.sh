@@ -2880,6 +2880,7 @@ test_lsof_error_never_clears_index_lock() {
   touch -t 200001010000 "$lock"
 
   set +e
+  FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" \
   FM_STALE_WORKTREE_LOCK_RETRY_WAIT_SECS=0 FM_STALE_WORKTREE_LOCK_AGE_SECS=1 \
     run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr"
   rc=$?
@@ -5548,7 +5549,8 @@ EOF
   chmod +x "$case_dir/fakebin/lsof" "$case_dir/fakebin/treehouse"
 
   rc=0
-  run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+  FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" \
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
 
   expect_code 1 "$rc" "lsof-error-refusal: teardown should refuse"
   assert_grep "REFUSED: cannot determine leaked processes under $case_dir/wt for task-x1 (lsof failed)" "$case_dir/stderr" \
@@ -5783,6 +5785,181 @@ EOF
   ! grep -q REFUSED "$case_dir/stderr" || \
     fail "identity-exit-convergence: a disappeared process caused teardown refusal"
   pass "a process exiting during identity lookup does not block teardown"
+}
+
+# A fake process table for the cleanup's cwd scan: "$1/self/cwd" marks the
+# root as a usable /proc, and add_fake_proc_entry adds "<root>/<pid>/cwd"
+# links. The fake lsof renders the same table in lsof's -Fpn shape (an entry
+# whose link no longer resolves becomes lsof's unreadable-name form) and logs
+# each cwd scan, so one fixture drives both the /proc pass and the lsof
+# fallback.
+make_fake_proc_root() {  # <proc-root>
+  mkdir -p "$1/self"
+  ln -s / "$1/self/cwd"
+}
+
+add_fake_proc_entry() {  # <proc-root> <pid> <cwd-target>
+  mkdir -p "$1/$2"
+  ln -s "$3" "$1/$2/cwd"
+}
+
+add_lsof_from_fake_proc_root() {  # <case-dir> <proc-root>
+  local case_dir=$1 proc_root=$2
+  cat > "$case_dir/fakebin/lsof" <<EOF
+#!/usr/bin/env bash
+case " \$* " in
+  *" -d cwd "*) ;;
+  *) exit 1 ;;
+esac
+printf 'scan\n' >> '$case_dir/lsof-cwd.log'
+for entry in '$proc_root'/[0-9]*; do
+  [ -d "\$entry" ] || continue
+  printf 'p%s\n' "\${entry##*/}"
+  if target=\$(cd -P "\$entry/cwd" 2>/dev/null && pwd); then
+    printf 'n%s\n' "\$target"
+  elif [ -e "\$entry/cwd" ] && target=\$(readlink "\$entry/cwd"); then
+    printf 'n%s\n' "\$target"
+  else
+    printf 'n%s/cwd (readlink: Permission denied)\n' "\$entry"
+  fi
+done
+EOF
+  chmod +x "$case_dir/fakebin/lsof"
+}
+
+# A real process that drops its own fake process-table cwd link when it gets
+# TERM, the way a real process leaves /proc and lsof output when it exits. An
+# optional directory gets its mode restored first, so a case can sit a process
+# in an unsearchable directory that cleanup must still be able to remove.
+start_fake_proc_process() {  # <proc-root> [dir-to-restore]; prints the pid
+  perl -e '
+    my ($root, $dir) = @ARGV;
+    $SIG{TERM} = sub { chmod 0755, $dir if defined $dir; unlink "$root/$$/cwd"; exit 0; };
+    sleep 300;
+  ' "$@" >/dev/null 2>&1 &
+  printf '%s\n' "$!"
+}
+
+# One scan pass serves every directory being reaped, on the /proc path and the
+# lsof fallback alike: a process under either root (exactly or below it) is
+# reaped, including one whose cwd is a directory the cleanup cannot enter (its
+# path still comes from the link, as lsof reports it), a process in a sibling
+# directory whose name merely starts with the worktree's name is left alone,
+# an unreadable process entry is not under any root, and the /proc pass never
+# runs lsof.
+test_cwd_scan_reaps_every_root_from_one_pass_with_path_boundary() {
+  local mode case_dir rc proc_root wt_pid tmp_pid locked_pid locked sibling_pid sibling_alive survivors pid scans failed=0
+  for mode in proc lsof; do
+    (
+    case_dir=$(make_case "cwd-scan-boundary-$mode")
+    write_meta "$case_dir" no-mistakes ship
+    printf '%s\n' "tasktmp=$case_dir/tasktmp" >> "$case_dir/state/task-x1.meta"
+    mkdir -p "$case_dir/tasktmp/sub" "$case_dir/tasktmp/locked" "$case_dir/wt-sibling"
+    locked=$(cd "$case_dir/tasktmp/locked" && pwd -P)
+    land_shippable_commit "$case_dir"
+    proc_root="$case_dir/proc"
+    make_fake_proc_root "$proc_root"
+    add_lsof_from_fake_proc_root "$case_dir" "$proc_root"
+    wt_pid=$(start_fake_proc_process "$proc_root")
+    tmp_pid=$(start_fake_proc_process "$proc_root")
+    locked_pid=$(start_fake_proc_process "$proc_root" "$locked")
+    sibling_pid=$(start_fake_proc_process "$proc_root")
+    add_fake_proc_entry "$proc_root" "$wt_pid" "$case_dir/wt"
+    add_fake_proc_entry "$proc_root" "$tmp_pid" "$case_dir/tasktmp/sub"
+    add_fake_proc_entry "$proc_root" "$locked_pid" "$locked"
+    add_fake_proc_entry "$proc_root" "$sibling_pid" "$case_dir/wt-sibling"
+    chmod 000 "$locked"
+    add_fake_proc_entry "$proc_root" 999999990 "$case_dir/gone"
+    sleep 0.2
+
+    rc=0
+    if [ "$mode" = proc ]; then
+      FM_PROC_ROOT_OVERRIDE="$proc_root" \
+        run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    else
+      FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" \
+        run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+    fi
+
+    [ ! -d "$locked" ] || chmod 755 "$locked"
+    survivors=
+    for pid in "$wt_pid" "$tmp_pid" "$locked_pid"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        survivors="$survivors $pid"
+        kill -KILL "$pid" 2>/dev/null || true
+      fi
+    done
+    sibling_alive=0
+    if kill -0 "$sibling_pid" 2>/dev/null; then
+      sibling_alive=1
+      kill -KILL "$sibling_pid" 2>/dev/null || true
+    fi
+    expect_code 0 "$rc" "cwd-scan-boundary-$mode: teardown should succeed: $(cat "$case_dir/stderr")"
+    [ -z "$survivors" ] || fail "cwd-scan-boundary-$mode: processes under the worktree or tasktmp survived:$survivors"
+    [ "$sibling_alive" -eq 1 ] || fail "cwd-scan-boundary-$mode: a process in the sibling directory $case_dir/wt-sibling was reaped"
+    scans=0
+    [ ! -f "$case_dir/lsof-cwd.log" ] || scans=$(wc -l < "$case_dir/lsof-cwd.log" | tr -d ' ')
+    if [ "$mode" = proc ]; then
+      [ "$scans" -eq 0 ] || fail "cwd-scan-boundary-proc: the /proc pass ran $scans lsof cwd scan(s)"
+    else
+      [ "$scans" -gt 0 ] || fail "cwd-scan-boundary-lsof: the fallback never ran lsof"
+    fi
+    ) || failed=$((failed + 1))
+  done
+  [ "$failed" -eq 0 ] || fail "$failed cwd-scan boundary mode(s) failed"
+  pass "one cwd scan pass reaps processes under the worktree and tasktmp, honors the path boundary, and the /proc pass never runs lsof"
+}
+
+# Where /proc is unavailable the fallback still runs ONE lsof per scan pass,
+# matching every directory against its output, rather than one per directory.
+test_lsof_fallback_runs_one_scan_per_pass_for_every_root() {
+  local case_dir rc scans
+  case_dir=$(make_case lsof-fallback-one-scan)
+  write_meta "$case_dir" no-mistakes ship
+  printf '%s\n' "tasktmp=$case_dir/tasktmp" >> "$case_dir/state/task-x1.meta"
+  mkdir -p "$case_dir/tasktmp"
+  land_shippable_commit "$case_dir"
+  make_fake_proc_root "$case_dir/proc"
+  add_lsof_from_fake_proc_root "$case_dir" "$case_dir/proc"
+
+  rc=0
+  FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" \
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 0 "$rc" "lsof-fallback-one-scan: teardown should succeed: $(cat "$case_dir/stderr")"
+  scans=0
+  [ ! -f "$case_dir/lsof-cwd.log" ] || scans=$(wc -l < "$case_dir/lsof-cwd.log" | tr -d ' ')
+  [ "$scans" -eq 1 ] || fail "lsof-fallback-one-scan: a clean cleanup of worktree plus tasktmp ran $scans lsof cwd scans, want 1"
+  pass "the lsof fallback covers the worktree and tasktmp with one scan per pass"
+}
+
+# A /proc that is present but yields no readable process entry cannot prove
+# nothing is left under the worktree, so the cleanup refuses and keeps the task.
+test_incomplete_proc_scan_refuses_before_removal() {
+  local case_dir rc
+  case_dir=$(make_case proc-scan-refusal)
+  write_meta "$case_dir" no-mistakes ship
+  land_shippable_commit "$case_dir"
+  make_fake_proc_root "$case_dir/proc"
+  mkdir -p "$case_dir/proc/999999991"
+  add_lsof_no_holder "$case_dir"
+  cat > "$case_dir/fakebin/treehouse" <<EOF
+#!/usr/bin/env bash
+printf 'return\n' >> "$case_dir/treehouse.log"
+EOF
+  chmod +x "$case_dir/fakebin/treehouse"
+
+  rc=0
+  FM_PROC_ROOT_OVERRIDE="$case_dir/proc" \
+    run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
+
+  expect_code 1 "$rc" "proc-scan-refusal: teardown should refuse"
+  assert_grep "REFUSED: cannot determine leaked processes under $case_dir/wt for task-x1" "$case_dir/stderr" \
+    "proc-scan-refusal: teardown did not explain the scan refusal"
+  assert_present "$case_dir/wt" "proc-scan-refusal: teardown removed the worktree"
+  assert_present "$case_dir/state/task-x1.meta" "proc-scan-refusal: teardown removed task metadata"
+  assert_absent "$case_dir/treehouse.log" "proc-scan-refusal: teardown returned the worktree"
+  pass "a /proc scan that reads no process entry refuses teardown and preserves the task"
 }
 
 test_run_abort_precedes_process_reap_precedes_worktree_removal() {
@@ -6506,8 +6683,9 @@ test_status_archive_nested_secondmate_children() {
   pass "forced secondmate retirement preserves two descendant levels and refuses linked child directories"
 }
 
-# A fake lsof marks the first reaper scan and writes the worker's last change
-# after the initial landed-work proof. No real endpoint or pool is touched.
+# A fake lsof marks the first reaper scan (pinned to the lsof pass) and writes
+# the worker's last change after the initial landed-work proof. No real
+# endpoint or pool is touched.
 test_work_written_at_reap_boundary_is_preserved() {
   local backend change case_dir rc before kind replay_rc failed=0
   for backend in orca tmux; do
@@ -6568,10 +6746,10 @@ SH
       chmod +x "$case_dir/fakebin/lsof" "$case_dir/fakebin/treehouse" "$case_dir/fakebin/orca"
       rc=0
       if [ "$change" = force ]; then
-        FM_HOME="$case_dir" FM_REAP_CASE="$case_dir" FM_REAP_CHANGE="$change" \
+        FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" FM_HOME="$case_dir" FM_REAP_CASE="$case_dir" FM_REAP_CHANGE="$change" \
           run_teardown "$case_dir" --force > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
       else
-        FM_HOME="$case_dir" FM_REAP_CASE="$case_dir" FM_REAP_CHANGE="$change" \
+        FM_PROC_ROOT_OVERRIDE="$case_dir/no-proc" FM_HOME="$case_dir" FM_REAP_CASE="$case_dir" FM_REAP_CHANGE="$change" \
           run_teardown "$case_dir" > "$case_dir/stdout" 2> "$case_dir/stderr" || rc=$?
       fi
       assert_present "$case_dir/reap-boundary" "$backend/$change: did not reach the reaper: $(cat "$case_dir/stderr")"
@@ -6794,4 +6972,7 @@ test_exec_changed_process_is_still_reaped
 test_process_spawned_during_grace_is_reaped_on_later_pass
 test_persistent_scan_refuses_after_bounded_retries
 test_process_exit_during_identity_lookup_does_not_refuse
+test_cwd_scan_reaps_every_root_from_one_pass_with_path_boundary
+test_lsof_fallback_runs_one_scan_per_pass_for_every_root
+test_incomplete_proc_scan_refuses_before_removal
 test_run_abort_precedes_process_reap_precedes_worktree_removal
