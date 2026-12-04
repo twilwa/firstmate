@@ -1,0 +1,20 @@
+== tests/fm-brief.test.sh rc=0
+ok - fm-brief.sh: ship and scout scaffolds make omitted Herdr intent fail-visible
+ok - fm-brief.sh: relative directory inputs ignore CDPATH, render stable absolute charter paths, or fail loudly
+ok - fm-brief.sh: the home brief include lands last on ship and scout, verbatim, and fails closed
+ok - fm-brief.sh: ref-format-valid shell metacharacters stay literal in generated branch commands
+ok - fm-brief.sh: every crewmate scaffold forbids administering the shared worktree pool
+== tests/fm-agents-md-size.test.sh rc=0
+ok - a file one byte under the ceiling is refused until the ceiling is lowered
+FM_TEST_COMPLETE
+== tests/fm-supervision-instructions.test.sh rc=0
+ok - grok rendered command sources the effective x-mode config
+ok - pi supervision snippet renders the effective extension path
+== tests/fm-harness-adapter-references.test.sh rc=0
+ok - harness adapter routing artifact is normalized and every target is readable
+== tests/fm-documentation-audiences.test.sh rc=0
+ok - classification, setup routing, and maintained-prose scope fail safely
+ok - required documentation owner pointers cannot silently disappear
+ok - local links resolve while dates, versions, commands, and incident prose remain semantically reviewed
+== bin/fm-doc-audience-check.sh rc=0
+fm-doc-audience-check: ok surfaces=150 local_links=1300

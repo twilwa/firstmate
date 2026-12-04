@@ -1,0 +1,15 @@
+AGENTS.md before (e0d1ec80): 447 lines, 55105 bytes
+AGENTS.md after  (HEAD):     448 lines, 55468 bytes
+16:AGENTS_MD_MAX_BYTES=55468
+
+Candidate -> file:
+C1  HEAD:.agents/skills/stuck-crewmate-recovery/SKILL.md:24:## Is another round worth it?
+C2  HEAD:AGENTS.md:183:Before dispatching, check this home's live lanes and backlog for the same question; before commissioning an investigation, also consult existing reports and established evidence.
+C2b  HEAD:AGENTS.md:300:4. For `heartbeat:`, review the whole fleet from the structured fleet view, reconcile suspicious tasks and PR state, check for duplicate work only across the homes this home routed work to, update the backlog, and never report an unchanged fleet as progress.
+C3  HEAD:AGENTS.md:294:   A finding that changes another live lane's premise goes, that same turn, to that lane's own supervisor: its steering inbox for this home's direct report, the secondmate that owns it, or else up the parent channel for the common ancestor to route down - never lane to lane.
+C4  HEAD:.agents/skills/scout-completion/SKILL.md:12:At cleanup, record one outcome word in the backlog note beside the completion link: acted on, ruled something out, duplicated, unused, or can't tell yet; this is a trial ending 2027-01-04, against a baseline of about 20% can't tell yet.
+C5  HEAD:bin/fm-brief.sh:860:It must also name the one claim you are least sure of and what would falsify it, so the next checker reads that first.
+C6  HEAD:.agents/skills/harness-adapters/references/common/dispatch.md:10:When the spawn reviews or verifies another lane's work, including a repeat review round, prefer among the candidates this resolution leaves eligible a model family different from the builder's; this preference changes no dispatch or review-policy configuration.
+
+Recorded decision check (no 'disclosed exception' clause in C6):
+(absent)
