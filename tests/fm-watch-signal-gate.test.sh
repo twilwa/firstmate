@@ -202,13 +202,14 @@ memo_scan_cpu_ms() { # <dir>
     [ -z "$SIGNAL_SCAN_OUT" ] || { echo "unexpected wake: $SIGNAL_SCAN_OUT" >&2; exit 1; }
     memo=$SIGNAL_SCAN_MEMO
     TIMEFORMAT="%3U %3S"
-    t=$( { time watch_scan_signals >/dev/null 2>&1; } 2>&1 )
+    { time watch_scan_signals >/dev/null 2>&1; } 2> "$2/scan.time"
     [ -z "$SIGNAL_SCAN_OUT" ] || { echo "unexpected wake: $SIGNAL_SCAN_OUT" >&2; exit 1; }
     [ "$SIGNAL_SCAN_MEMO" = "$memo" ] || { echo "the memo changed between settled scans" >&2; exit 1; }
     case "$memo" in *$'"'"'\t'"'"'*) ;; *) echo "the gate never keyed an input" >&2; exit 1 ;; esac
-    set -- $t
+    read -r u_s s_s < "$2/scan.time" || { echo "no scan timing" >&2; exit 1; }
+    set -- "$u_s" "$s_s"
     echo $(( (10#${1%.*} * 1000 + 10#${1#*.}) + (10#${2%.*} * 1000 + 10#${2#*.}) ))
-  ' _ "$ROOT"
+  ' _ "$ROOT" "$1"
 }
 
 # The memoized scan runs on every poll, so its own lookup cost must not grow

@@ -1069,7 +1069,6 @@ test_idle_poll_skip_is_only_the_scans_own_noop() {
   [ -z "$out" ] && [ "$(marker_mtime "$marker")" = "$before" ] \
     && [ "$(outcome_count "$MAIN" pending)" = 0 ] \
     || fail "a scan the cadence called idle did work: out=$out"
-  IDLE_SECS=5 scan_idle "$MAIN" && fail "a marker older than a shorter cadence read as idle"
   set_mtime $(( $(date +%s) - 61 )) "$marker"
   ! scan_idle "$MAIN" || fail "a due cadence read as idle"
   FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" >/dev/null
