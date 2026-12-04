@@ -288,22 +288,24 @@ osc_load_libs() {
   LIBS_LOADED=1
 }
 
-# osc_activity -> busy or idle from fm_busy_classify; 1 when unknown. Backend
-# and target let the classifier reach a harness whose only activity source is
-# its rendered pane.
+# osc_activity sets OSC_ACT to busy or idle from fm_busy_classify; 1 when
+# unknown. Backend and target let the classifier reach a harness whose only
+# activity source is its rendered pane. It sets a variable rather than
+# printing so the watcher's tick captures the classifier only once.
 osc_activity() { # <harness> <task> <state> [backend] [target]
   local act
+  OSC_ACT=
   act=$(fm_busy_classify "${4:-}" "${5:-}" "$1" "$2" "$3" 2>/dev/null) || return 1
   act=${act%% *}
-  case "$act" in busy | idle) printf '%s' "$act" ;; *) return 1 ;; esac
+  case "$act" in busy | idle) OSC_ACT=$act ;; *) return 1 ;; esac
 }
 
-# osc_mark <status-file> -> its line count, the append position a later
-# line must pass to be newer than this reading; 0 when absent or empty.
+# osc_mark <status-file> sets OSC_MARK to its line count, the append position
+# a later line must pass to be newer than this reading; 0 when absent or empty.
 osc_mark() {
   local n
   n=$(grep -c '' "$1" 2>/dev/null) || n=${n:-0}
-  printf '%s' "${n:-0}"
+  OSC_MARK=${n:-0}
 }
 
 # osc_ledger_wait <kind> <msg> <act> <backend> sets the record for one of
@@ -338,9 +340,19 @@ osc_plan() { # <task> <kind> <state> <busy|idle|unknown> [busy-mark] [backend]
   W_KIND=
   W_MSG=
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
-  line=$(status_open_decisions "$file" "$kind" 2>/dev/null | tail -n 1)
-  verb=$(printf '%s' "$line" | cut -f2)
-  note=$(printf '%s' "$line" | cut -f3- | tr '\t\r\n' '   ')
+  # The newest open decision's "<key>\t<verb>\t<note>" fields, split with
+  # builtins: this runs on every watcher tick.
+  line=$(status_open_decisions "$file" "$kind" 2>/dev/null)
+  line=${line##*$'\n'}
+  case "$line" in
+    *$'\t'*)
+      note=${line#*$'\t'}
+      verb=${note%%$'\t'*}
+      case "$note" in *$'\t'*) note=${note#*$'\t'} ;; *) note= ;; esac
+      ;;
+    *) verb=$line note=$line ;;
+  esac
+  note=${note//[$'\t\r\n']/ }
   case "$verb" in
     needs-decision)
       osc_ledger_wait question "Needs your decision: $note" "$act" "$backend"
@@ -354,9 +366,10 @@ osc_plan() { # <task> <kind> <state> <busy|idle|unknown> [busy-mark] [backend]
       ;;
   esac
   line=$(last_status_line "$file" 2>/dev/null)
-  verb=$(status_line_verb "$line" 2>/dev/null) || verb=
-  note=$(status_line_note "$line" 2>/dev/null) || note=
-  note=$(printf '%s' "$note" | tr '\t\r\n' '   ')
+  verb='' note=''
+  status_line_verb "$line" verb 2>/dev/null || verb=
+  status_line_note "$line" note 2>/dev/null || note=
+  note=${note//[$'\t\r\n']/ }
   if [ "$verb" = "$held" ]; then
     osc_ledger_wait question "Needs your decision: $note" "$act" "$backend"
     return 0
@@ -397,7 +410,7 @@ osc_plan() { # <task> <kind> <state> <busy|idle|unknown> [busy-mark] [backend]
 # record untouched.
 osc_final() {
   if [ -z "${last:-}" ] \
-    && ! osc_activity "$WATCH_HARNESS" "$WATCH_TASK" "$WATCH_STATE" "$WATCH_BACKEND" "$WATCH_TARGET" >/dev/null; then
+    && ! osc_activity "$WATCH_HARNESS" "$WATCH_TASK" "$WATCH_STATE" "$WATCH_BACKEND" "$WATCH_TARGET"; then
     return 0
   fi
   osc_plan "$WATCH_TASK" "$WATCH_KIND" "$WATCH_STATE" idle
@@ -406,6 +419,20 @@ osc_final() {
     *) W_STATE=idle W_KIND='' W_MSG='' ;;
   esac
   printf '%s' "$(osc_seq "$W_STATE" "$W_KIND" "$WATCH_TITLE" "$W_MSG")" >&3 2>/dev/null
+}
+
+# osc_watch_seq sets WATCH_SEQ to the record for W_STATE, W_KIND and W_MSG,
+# encoding it only when that plan differs from the previous tick's: the title
+# is fixed for the watcher's life, and an unchanged plan encodes to the same
+# bytes, so a steady tick reuses them instead of re-encoding.
+WATCH_PLAN=
+WATCH_SEQ=
+osc_watch_seq() {
+  local plan="$W_STATE:$W_KIND:$W_MSG"
+  if [ -z "$WATCH_SEQ" ] || [ "$plan" != "$WATCH_PLAN" ]; then
+    WATCH_SEQ=$(osc_seq "$W_STATE" "$W_KIND" "$WATCH_TITLE" "$W_MSG")
+    WATCH_PLAN=$plan
+  fi
 }
 
 osc_watch() { # --task --kind --state --harness [--backend] [--target] [--owned 1] --parent
@@ -454,10 +481,15 @@ osc_watch() { # --task --kind --state --harness [--backend] [--target] [--owned 
       osc_final
       break
     fi
-    if act=$(osc_activity "$WATCH_HARNESS" "$WATCH_TASK" "$WATCH_STATE" "$WATCH_BACKEND" "$WATCH_TARGET"); then
-      [ "$act" = busy ] && busy_mark=$(osc_mark "$WATCH_STATE/$WATCH_TASK.status")
+    if osc_activity "$WATCH_HARNESS" "$WATCH_TASK" "$WATCH_STATE" "$WATCH_BACKEND" "$WATCH_TARGET"; then
+      act=$OSC_ACT
+      if [ "$act" = busy ]; then
+        osc_mark "$WATCH_STATE/$WATCH_TASK.status"
+        busy_mark=$OSC_MARK
+      fi
       osc_plan "$WATCH_TASK" "$WATCH_KIND" "$WATCH_STATE" "$act" 0 "$WATCH_BACKEND"
-      seq=$(osc_seq "$W_STATE" "$W_KIND" "$WATCH_TITLE" "$W_MSG")
+      osc_watch_seq
+      seq=$WATCH_SEQ
       if [ "$seq" != "$last" ]; then
         printf '%s' "$seq" >&3 2>/dev/null
         last=$seq
@@ -480,7 +512,8 @@ osc_watch() { # --task --kind --state --harness [--backend] [--target] [--owned 
       # running.
       if [ -n "$last" ]; then
         osc_plan "$WATCH_TASK" "$WATCH_KIND" "$WATCH_STATE" unknown "$busy_mark" "$WATCH_BACKEND"
-        seq=$(osc_seq "$W_STATE" "$W_KIND" "$WATCH_TITLE" "$W_MSG")
+        osc_watch_seq
+        seq=$WATCH_SEQ
         if [ "$seq" != "$last" ]; then
           printf '%s' "$seq" >&3 2>/dev/null
           last=$seq
