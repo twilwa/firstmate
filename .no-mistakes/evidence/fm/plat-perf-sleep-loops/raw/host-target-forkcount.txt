@@ -1,0 +1,1 @@
+window=30.0s host_tree_forks=29 (0.97/s) host_direct=29 arm_tree_forks=1664 (55.43/s)

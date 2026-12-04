@@ -1,0 +1,6 @@
+1..3
+ok - host: a parked host waits on its arm without polling and reads its close within the bound
+ok - host: an attended wake the branch may take is handled on the engine, and its routine outcome never wakes main
+ok - host: a host stopped right after a handled wake exits and leaves the wake queue usable
+FM_TEST_COMPLETE
+rc=0

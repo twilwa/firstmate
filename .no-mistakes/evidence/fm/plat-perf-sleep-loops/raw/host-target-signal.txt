@@ -1,0 +1,6 @@
+poll=5 host_exit_after_TERM=0.742s
+host_rc=143
+host_record_present=no
+arm_alive=no
+--- host.out tail
+watcher: started pid=2294704 (beacon fresh)

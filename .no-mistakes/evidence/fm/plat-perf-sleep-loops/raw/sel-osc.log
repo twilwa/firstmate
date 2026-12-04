@@ -1,0 +1,8 @@
+1..5
+ok - steady ticks: the heartbeat resends the record without re-encoding it
+ok - same state: a changed message under an unchanged state is still emitted
+ok - mapping: working while a turn runs, done after it, done as the final record
+ok - mapping: captain-held stays question-blocked until superseded
+ok - mapping: a paused worker reports working or idle from its busy state
+FM_TEST_COMPLETE
+rc=0
