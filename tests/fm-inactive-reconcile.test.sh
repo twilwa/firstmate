@@ -1042,6 +1042,60 @@ test_nonterminal_and_captain_held_states_do_not_report() {
   pass "nonterminal and captain-held workers remain outside inactive terminal reporting"
 }
 
+# The watcher asks fm_inactive_reconcile_scan_idle before each poll's scan and
+# starts no scan when it says idle, so idle must mean the scan's own no-op and
+# must end as soon as the cadence falls due or the home's shape owes per-poll
+# work.
+scan_idle() { # <home>
+  FM_INACTIVE_RECONCILE_SECS=${IDLE_SECS:-60} bash -c '. "$1"; fm_inactive_reconcile_scan_idle "$2" "$3"' _ \
+    "$ROOT/bin/fm-inactive-reconcile-lib.sh" "$1" "$1/state"
+}
+
+marker_mtime() { # <path>
+  stat -c %Y "$1" 2>/dev/null || /usr/bin/stat -f %m "$1"
+}
+
+test_idle_poll_skip_is_only_the_scans_own_noop() {
+  local marker before out
+  make_world idle-skip; write_child "$MAIN" child 'done: green'
+  marker="$MAIN/state/.inactive-outcome-reconcile"
+  ! scan_idle "$MAIN" || fail "a home with no scan marker read as idle"
+  FM_FAKE_CREW_STATE='working' run_reconcile "$MAIN" >/dev/null
+  [ -f "$marker" ] || fail "the first scan wrote no marker"
+  set_mtime $(( $(date +%s) - 10 )) "$marker"
+  scan_idle "$MAIN" || fail "a marker younger than the cadence did not read as idle"
+  before=$(marker_mtime "$marker")
+  out=$(FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN")
+  [ -z "$out" ] && [ "$(marker_mtime "$marker")" = "$before" ] \
+    && [ "$(outcome_count "$MAIN" pending)" = 0 ] \
+    || fail "a scan the cadence called idle did work: out=$out"
+  IDLE_SECS=5 scan_idle "$MAIN" && fail "a marker older than a shorter cadence read as idle"
+  set_mtime $(( $(date +%s) - 61 )) "$marker"
+  ! scan_idle "$MAIN" || fail "a due cadence read as idle"
+  FM_FAKE_CREW_STATE='done' run_reconcile "$MAIN" >/dev/null
+  [ "$(outcome_count "$MAIN" pending)" = 1 ] || fail "the due scan did not reconcile the child"
+  set_mtime $(( $(date +%s) - 10 )) "$marker"
+  scan_idle "$MAIN" || fail "the re-freshened marker did not read as idle"
+  IDLE_SECS=abc scan_idle "$MAIN" && fail "an invalid cadence read as idle"
+  IDLE_SECS=59 scan_idle "$MAIN" && fail "an out-of-range cadence read as idle"
+  FM_INACTIVE_RECONCILE_BUDGET_SECS=0 scan_idle "$MAIN" && fail "an invalid budget read as idle"
+  mv "$marker" "$marker.real"; ln -s .inactive-outcome-reconcile.real "$marker"
+  ! scan_idle "$MAIN" || fail "a symlinked marker read as idle"
+  rm -f "$marker"; mv "$marker.real" "$marker"
+  mv "$MAIN/state/terminal-outcomes" "$MAIN/state/outcomes.real"
+  ! scan_idle "$MAIN" || fail "a missing outcome directory read as idle"
+  ln -s outcomes.real "$MAIN/state/terminal-outcomes"
+  ! scan_idle "$MAIN" || fail "a symlinked outcome directory read as idle"
+  rm -f "$MAIN/state/terminal-outcomes"; mv "$MAIN/state/outcomes.real" "$MAIN/state/terminal-outcomes"
+  scan_idle "$MAIN" || fail "the restored home did not read as idle"
+  bind_secondmate local
+  mkdir -p "$MATE/state/terminal-outcomes"; cp -p "$marker" "$MATE/state/.inactive-outcome-reconcile"
+  ! scan_idle "$MATE" || fail "a secondmate home, which owes a per-poll ledger delivery, read as idle"
+  printf 'x\n' > "$MAIN/.fm-secondmate-home"
+  ! scan_idle "$MAIN" || fail "an invalid secondmate marker, which owes a diagnostic, read as idle"
+  pass "the watcher skips the inactive scan only when the scan itself would do nothing"
+}
+
 # The actual watcher poll invokes the helper, while an idle secondmate remains
 # exempt from wedge escalation and emits no false wake.
 test_watcher_hook_and_idle_secondmate_exemption() {
@@ -1545,6 +1599,7 @@ test_relaunch_cannot_replace_metadata_during_state_snapshot
 test_heartbeat_cap_does_not_delay_reconciliation
 test_scan_marker_replaces_symlink_safely
 test_nonterminal_and_captain_held_states_do_not_report
+test_idle_poll_skip_is_only_the_scans_own_noop
 test_watcher_hook_and_idle_secondmate_exemption
 test_watcher_poll_delivers_child_ledger_line_to_parent
 test_stalled_state_read_is_bounded_and_scan_progresses

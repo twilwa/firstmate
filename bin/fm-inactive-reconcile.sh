@@ -40,7 +40,9 @@
 # delivered or nothing is owed, and non-zero when the parent channel could not
 # be written, so teardown refuses instead of discarding an undelivered outcome.
 # The cadence-gated scan below then evaluates at most once per
-# FM_INACTIVE_RECONCILE_SECS (default 900, valid 60..1800) per home, except
+# FM_INACTIVE_RECONCILE_SECS (default 900, valid 60..1800) per home (the
+# cadence test lives in bin/fm-inactive-reconcile-lib.sh, which the watcher
+# also asks so it starts no scan process on a poll with nothing due), except
 # that --startup performs the same scan immediately in the locked session
 # start's deferred worker. Each scan uses an aggregate
 # FM_INACTIVE_RECONCILE_BUDGET_SECS deadline (default 10, valid 1..30) and
@@ -135,6 +137,8 @@ CREW_STATE_BIN="${FM_INACTIVE_CREW_STATE_BIN:-$SCRIPT_DIR/fm-crew-state.sh}"
 . "$SCRIPT_DIR/fm-wake-lib.sh"
 # shellcheck source=bin/fm-classify-lib.sh
 . "$SCRIPT_DIR/fm-classify-lib.sh"
+# shellcheck source=bin/fm-inactive-reconcile-lib.sh
+. "$SCRIPT_DIR/fm-inactive-reconcile-lib.sh"
 # shellcheck source=bin/fm-parent-channel-lib.sh
 . "$SCRIPT_DIR/fm-parent-channel-lib.sh"
 # shellcheck source=bin/fm-timeout-lib.sh
@@ -174,10 +178,7 @@ else
 fi
 
 reconcile_now() {
-  case "${FM_INACTIVE_RECONCILE_NOW:-}" in
-    ''|*[!0-9]*) date +%s ;;
-    *) printf '%s\n' "$FM_INACTIVE_RECONCILE_NOW" ;;
-  esac
+  fm_inactive_reconcile_now
 }
 
 clean_field() {
@@ -316,12 +317,7 @@ last_activity_age() { # <meta> <status> <turn-ended>
 }
 
 scan_marker_age() {
-  local now m
-  [ -e "$SCAN_MARKER" ] && [ ! -L "$SCAN_MARKER" ] || { printf '999999\n'; return; }
-  now=$(reconcile_now)
-  m=$(file_mtime "$SCAN_MARKER" 2>/dev/null || true)
-  case "$m" in ''|*[!0-9]*) printf '999999\n'; return ;; esac
-  if [ "$now" -lt "$m" ]; then printf '0\n'; else printf '%s\n' $((now - m)); fi
+  fm_inactive_reconcile_marker_age "$SCAN_MARKER"
 }
 
 scan_marker_cursor() {

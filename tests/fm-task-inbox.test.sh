@@ -1165,6 +1165,42 @@ test_watcher_nonbusy_attempt_resets_busy_streak() {
   pass "watcher: a non-busy $mode delivery breaks the busy streak and preserves the attempt ladder"
 }
 
+# The watcher skips the ladder check for a task whose inbox
+# fm_task_inbox_quiet calls quiet, so quiet must mean the check would print
+# quiet and change nothing, and every inbox carrying a record or ladder
+# bookkeeping must still get the check.
+test_quiet_inbox_is_only_a_noop_ladder_check() {
+  local base="$TMP_ROOT/quiet-parity" state cfg dir c rc out before after quiet_set=''
+  for c in missing empty handled-only seq-only retry-no-config msg ring escalated busy retry-config; do
+    rm -rf "$base"
+    state="$base/state"; cfg="$base/config"; dir="$state/t1.inbox"
+    mkdir -p "$state" "$cfg"
+    [ "$c" = missing ] || mkdir -p "$dir/handled"
+    case "$c" in
+      handled-only) printf 'x\n' > "$dir/handled/0001.msg" ;;
+      seq-only) printf '3\n' > "$dir/.seq" ;;
+      retry-no-config) printf '0001.msg\n' > "$dir/.retry-ring" ;;
+      msg) printf 'x\n' > "$dir/0001.msg" ;;
+      ring) printf '0001.msg\t1\t0\t0\n' > "$dir/.ring-state" ;;
+      escalated) printf '0001.msg\n' > "$dir/.escalated" ;;
+      busy) printf '1\n' > "$dir/.busy-state" ;;
+      retry-config) printf '0001.msg\n' > "$dir/.retry-ring"; : > "$cfg/wait-no-turns" ;;
+    esac
+    rc=0
+    FM_CONFIG_OVERRIDE="$cfg" inbox_lib "$state" fm_task_inbox_quiet "$state" t1 || rc=$?
+    [ "$rc" -eq 0 ] || continue
+    quiet_set="$quiet_set $c"
+    before=$(find "$base" -print | LC_ALL=C sort)
+    out=$(FM_CONFIG_OVERRIDE="$cfg" inbox_lib "$state" fm_task_inbox_due_action "$state" t1)
+    after=$(find "$base" -print | LC_ALL=C sort)
+    [ "$out" = quiet ] || fail "$c: quiet inbox's ladder check printed '$out'"
+    [ "$before" = "$after" ] || fail "$c: quiet inbox's ladder check changed the inbox"
+  done
+  [ "$quiet_set" = ' missing empty handled-only seq-only retry-no-config' ] \
+    || fail "quiet inboxes were:$quiet_set"
+  pass "a quiet inbox skips only a ladder check that would print quiet and change nothing"
+}
+
 test_watcher_quiet_on_healthy_inbox() {
   local dir state out log pid
   dir=$(setup_watch_case healthy)
@@ -1545,6 +1581,7 @@ test_watcher_successor_escalation_stays_quiet missing
 test_watcher_successor_escalation_stays_quiet unwritable
 test_watcher_nonbusy_attempt_resets_busy_streak protected
 test_watcher_nonbusy_attempt_resets_busy_streak failed
+test_quiet_inbox_is_only_a_noop_ladder_check
 test_watcher_quiet_on_healthy_inbox
 test_watcher_ack_silences_unwritable_ladder
 test_watcher_surfaces_unwritable_ladder
