@@ -155,102 +155,24 @@ fm_procevent_owner_lease_touch() {  # <state-root>
   fi
 }
 
-# Read the lease stamp once into the named variable, so every later check of
-# one guard pass judges that single snapshot. Fails when the lease is absent or
-# unreadable, which is what a removed home looks like from inside a surviving
-# runner.
-fm_procevent_owner_lease_value_to() {  # <output-variable> <state-root>
-  local _fm_lv_path _fm_lv_value
-  fm_procevent_owner_lease_path_to _fm_lv_path "$2"
-  [ -f "$_fm_lv_path" ] && [ ! -L "$_fm_lv_path" ] || return 1
-  IFS= read -r _fm_lv_value < "$_fm_lv_path" || return 1
-  printf -v "$1" '%s' "$_fm_lv_value"
-}
-
-# Judge one stamp against the true monotonic clock. Stores its age in whole
-# seconds, and the clock reading it was judged against, in the named variables.
-# Fails for a malformed stamp or one dated ahead of that clock.
-fm_procevent_owner_lease_judge_to() {  # <age-variable> <now-variable> <stamp>
-  local _fm_lj_out
-  _fm_lj_out=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
+# Seconds since the last refresh, stored in the named variable. Fails when the
+# lease is absent or unreadable, which is what a removed home looks like from
+# inside a surviving runner.
+fm_procevent_owner_lease_age_to() {  # <output-variable> <state-root>
+  local _fm_la_lease _fm_la_value _fm_la_age
+  fm_procevent_owner_lease_path_to _fm_la_lease "$2"
+  [ -f "$_fm_la_lease" ] && [ ! -L "$_fm_la_lease" ] || return 1
+  IFS= read -r _fm_la_value < "$_fm_la_lease" || return 1
+  _fm_la_age=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
     use strict;
     use warnings;
     my $value = shift;
     $value =~ /\A[0-9]+(?:\.[0-9]+)?\z/ or exit 1;
     my $now = clock_gettime(CLOCK_MONOTONIC);
     $now >= $value or exit 1;
-    printf "%d %.6f\n", int($now - $value), $now;
-  ' "$3") || return 1
-  [[ $_fm_lj_out =~ ^([0-9]+)\ ([0-9]+\.[0-9]{6})$ ]] || return 1
-  printf -v "$1" '%s' "${BASH_REMATCH[1]}"
-  printf -v "$2" '%s' "${BASH_REMATCH[2]}"
-}
-
-# --- lease freshness without a clock process ----------------------------------
-# A runner's guard checks the lease every half interval on every board, so the
-# clock read is on a per-host hot path. The lease stamp stays CLOCK_MONOTONIC
-# from perl, because that is the format every reader understands, including a
-# guard still running older code after an update.
-#
-# Linux's /proc/uptime is CLOCK_BOOTTIME: the monotonic clock plus time spent
-# suspended, so it never runs behind it. Each exact check reads uptime BEFORE
-# perl reads the monotonic clock, and records the difference as the guard's
-# calibration. Later readings add one uptime resolution step (uptime truncates
-# to a centisecond) plus a microsecond (perl rounds its reading to one), so
-# uptime minus the calibration is never earlier than the true monotonic time,
-# and the stamp is truncated to whole microseconds: an age computed here is
-# never younger than the exact age.
-#
-# The builtin clock only ever vouches for a stamp the exact reader has already
-# accepted. A stamp the guard has not seen before is judged once, on the same
-# snapshot it read, against the true monotonic clock; only then is it
-# remembered, so a stamp dated ahead of that clock is refused even after a
-# suspend has pushed the builtin estimate ahead of the true time. Every later
-# check of the remembered stamp is builtin-only while it is provably fresh.
-# Anything the builtin clock cannot prove - a new stamp, no native uptime
-# (macOS), or an age past the lease, which is also what a suspend since the
-# last calibration looks like - goes to the exact reader, which also
-# recalibrates, so every stop and refusal is still decided by it. An owner that
-# refreshes between checks therefore costs one exact read per new stamp.
-#
-# Only the kernel's own /proc/uptime is read as this clock. Any non-empty
-# FM_PROCEVENT_UPTIME_FILE (an alternate source, mainly for tests) turns the
-# builtin clock off and is never opened: an emulated source that stopped
-# advancing would otherwise freeze the age and keep an orphaned runner alive.
-_FM_PROCEVENT_CLOCK_OFFSET_US=
-_FM_PROCEVENT_CLOCK_STAMP=
-
-# Store a non-negative decimal of at most twelve integer digits, as whole
-# microseconds with further digits dropped, in the named variable.
-fm_procevent_decimal_us_to() {  # <output-variable> <decimal>
-  local LC_ALL=C _fm_dec_frac
-  [[ ${2-} =~ ^([0-9]{1,12})(\.([0-9]+))?$ ]] || return 1
-  _fm_dec_frac="${BASH_REMATCH[3]}000000"
-  _fm_dec_frac=${_fm_dec_frac:0:6}
-  printf -v "$1" '%s' "$(( 10#${BASH_REMATCH[1]} * 1000000 + 10#$_fm_dec_frac ))"
-}
-
-# Store the native uptime clock in whole microseconds in the named variable.
-# Only the kernel's exact centisecond format is accepted, because the
-# calibration margin is one centisecond.
-fm_procevent_uptime_us_to() {  # <output-variable>
-  local LC_ALL=C _fm_up_now _fm_up_rest
-  [ -z "${FM_PROCEVENT_UPTIME_FILE:-}" ] || return 1
-  { IFS=' ' read -r _fm_up_now _fm_up_rest; } 2>/dev/null < /proc/uptime || return 1
-  [[ $_fm_up_now =~ ^[0-9]{1,12}\.[0-9]{2}$ ]] || return 1
-  fm_procevent_decimal_us_to "$1" "$_fm_up_now"
-}
-
-# True only when a stamp is provably fresh by the calibrated uptime clock.
-# False means "not proved here", never "stale".
-fm_procevent_owner_lease_fresh_fast() {  # <stamp> <lease-seconds>
-  local value_us up_us now_us
-  [ -n "$_FM_PROCEVENT_CLOCK_OFFSET_US" ] || return 1
-  fm_procevent_decimal_us_to value_us "$1" || return 1
-  fm_procevent_uptime_us_to up_us || return 1
-  now_us=$((up_us + 10001 - _FM_PROCEVENT_CLOCK_OFFSET_US))
-  [ "$now_us" -ge "$value_us" ] || return 1
-  [ $(( (now_us - value_us) / 1000000 )) -le $((10#$2)) ]
+    printf "%d\n", int($now - $value);
+  ' "$_fm_la_value") || return 1
+  printf -v "$1" '%s' "$_fm_la_age"
 }
 
 # How long a runner keeps going with no activity in its owning home. The default
@@ -410,26 +332,11 @@ fm_procevent_launch_floor_wait() {  # <state-root> <source-id> <registration-ide
   return 0
 }
 
-# True while the owning home is provably still active. Call it in the caller's
-# own shell so the calibration above persists across checks.
+# True while the owning home is provably still active.
 fm_procevent_owner_alive() {  # <state-root> <lease-seconds>
-  local value up_us age now now_us
-  fm_procevent_owner_lease_value_to value "$1" || return 1
-  if [ -n "$value" ] && [ "$value" = "$_FM_PROCEVENT_CLOCK_STAMP" ] \
-    && fm_procevent_owner_lease_fresh_fast "$value" "$2"; then
-    return 0
-  fi
-  fm_procevent_uptime_us_to up_us || up_us=
-  fm_procevent_owner_lease_judge_to age now "$value" || return 1
-  [ "$age" -le "$2" ] || return 1
-  # This snapshot is proved not ahead of the true clock: remember it, and
-  # recalibrate from the same exact reading.
-  _FM_PROCEVENT_CLOCK_STAMP=$value
-  _FM_PROCEVENT_CLOCK_OFFSET_US=
-  if [ -n "$up_us" ] && fm_procevent_decimal_us_to now_us "$now"; then
-    _FM_PROCEVENT_CLOCK_OFFSET_US=$((up_us - now_us))
-  fi
-  return 0
+  local age
+  fm_procevent_owner_lease_age_to age "$1" || return 1
+  [ "$age" -le "$2" ]
 }
 
 # --- ownership --------------------------------------------------------------
