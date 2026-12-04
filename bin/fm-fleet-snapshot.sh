@@ -28,8 +28,9 @@
 # report presence, the observation time and every age, and the reconciliation
 # that clears open decisions from current state. Entries are written to a
 # temporary file and renamed, so readers never see a partial record; an entry
-# whose header, key, field order, or end marker does not match exactly is
-# discarded and rebuilt, and an entry whose task left the inventory is pruned.
+# whose header, key, field order, or end marker does not match exactly, or
+# whose cached open decisions are not a JSON array, is discarded and rebuilt,
+# and an entry whose task left the inventory is pruned.
 # A degraded observation (a generation change or a failed read) is never
 # written. An unwritable directory or an unreadable identity leaves the run
 # uncached, never wrong. Cached and uncached runs print the same document.
@@ -655,6 +656,10 @@ snapshot_task_generation_is_current() {  # <captured-meta> <id>
 
 # --- per-task row cache (contract in the header) ------------------------------
 SNAPSHOT_TASK_CACHE_HEADER='fm-fleet-snapshot-task-cache v1'
+# One JSON string, and the cached open-decision array built from it.
+SNAPSHOT_TASK_CACHE_JSON_STRING_RE='"([^"\\[:cntrl:]]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"'
+SNAPSHOT_TASK_CACHE_OPEN_OBJ_RE='\{"key":'"$SNAPSHOT_TASK_CACHE_JSON_STRING_RE"',"verb":'"$SNAPSHOT_TASK_CACHE_JSON_STRING_RE"',"summary":'"$SNAPSHOT_TASK_CACHE_JSON_STRING_RE"'\}'
+SNAPSHOT_TASK_CACHE_OPEN_RE='^\[('"$SNAPSHOT_TASK_CACHE_OPEN_OBJ_RE"'(,'"$SNAPSHOT_TASK_CACHE_OPEN_OBJ_RE"')*)?\]$'
 SNAPSHOT_TASK_CACHE_DIR=$STATE/fleet-snapshot-task-cache
 SNAPSHOT_TASK_CACHE_KEYS=()
 SNAPSHOT_TASK_KEYS=()
@@ -795,7 +800,11 @@ snapshot_task_cache_read() {  # <id> <key>
   case "$cached_event_present" in true|false) ;; *) return 1 ;; esac
   case "$cached_event_epoch" in null) ;; ''|*[!0-9]*) return 1 ;; esac
   case "$cached_open_decisions" in \[*\]) ;; *) return 1 ;; esac
-  [ "$n" -eq 10 ]
+  [ "$n" -eq 10 ] || return 1
+  # The row is rendered with --argjson, so an invalid payload would abort every
+  # snapshot until the inputs change. Accept only the exact compact shape the
+  # fold writes, an array of {key,verb,summary} JSON strings, without a fork.
+  [[ $cached_open_decisions =~ $SNAPSHOT_TASK_CACHE_OPEN_RE ]]
 }
 
 # Best effort: a failed write leaves the next run uncached for this task.

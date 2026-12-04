@@ -331,6 +331,30 @@ test_damaged_cache_is_discarded_and_rebuilt() {
   pass "garbage, truncated, wrong-version, and empty cache records are discarded and rebuilt"
 }
 
+test_invalid_cached_json_under_matching_key_is_rebuilt() {
+  local home fakebin cache entry after line
+  home=$(make_home bad-json)
+  fakebin=$(make_fakebin "$home")
+  cache="$home/state/fleet-snapshot-task-cache"
+  snap "$home" "$fakebin" >/dev/null || fail "priming snapshot failed"
+  # Inputs stay unchanged, so every key still matches: only validating the
+  # payload itself can keep this record from being trusted.
+  for entry in "$cache"/mate-a.entry "$cache"/mate-b.entry; do
+    [ -f "$entry" ] || fail "fixture premise: no cache record at $entry"
+    sed 's/^open_decisions .*/open_decisions [garbage]/' "$entry" > "$entry.bad" && mv "$entry.bad" "$entry"
+  done
+  after=$(snap "$home" "$fakebin") || fail "snapshot with an invalid cached payload failed"
+  assert_same_as_uncached "$home" "$fakebin" "$after" "invalid cached payload"
+  for entry in "$cache"/mate-a.entry "$cache"/mate-b.entry; do
+    line=$(sed -n 's/^open_decisions //p' "$entry")
+    printf '%s' "$line" | "$REAL_JQ" -e 'type == "array"' >/dev/null 2>&1 \
+      || fail "the invalid cache record was not rewritten: $entry holds open_decisions $line"
+  done
+  after=$(snap "$home" "$fakebin") || fail "snapshot after the rebuild failed"
+  assert_same_as_uncached "$home" "$fakebin" "$after" "rebuilt cache record"
+  pass "a matching-key record with invalid cached JSON is recomputed and rewritten"
+}
+
 test_scout_reports_match_uncached_listing() {
   local home fakebin out
   home=$(make_home reports)
@@ -358,4 +382,5 @@ fm_test_run \
   test_new_and_removed_tasks \
   test_input_changed_during_capture_is_recomputed \
   test_damaged_cache_is_discarded_and_rebuilt \
+  test_invalid_cached_json_under_matching_key_is_rebuilt \
   test_scout_reports_match_uncached_listing
