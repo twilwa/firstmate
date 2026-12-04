@@ -1,0 +1,9 @@
+[1796388458.125] root={run-worktree} home=/tmp/fm-pe-perf.juYoO8/t-replace lease=600 check=2 scenario=replace
+registered: src-t-replace (lavish)
+reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+reconcile rc=0
+[1796388460.398] guard running
+[1796388460.465] source child running
+[1796388460.480] state root replaced at same path (new inode), lease copied fresh: old inode 825438 new inode 825513
+[1796388462.433] source child stopped 2s after trigger
+[1796388462.572] guard exited

@@ -1,0 +1,4 @@
+# guard sleep durations exec'd under shipped defaults (FM_PROCEVENT_OWNER_CHECK_SECONDS unset)
+base:      18 ["sleep", "0.05"]      22 ["sleep", "0.1"]       1 ["sleep", "100000"]      19 ["sleep", "7.5"] 
+target:      16 ["sleep", "0.05"]      20 ["sleep", "0.1"]       1 ["sleep", "100000"]      11 ["sleep", "15"] 
+(0.05/0.1 are reconcile/start confirm polls; 100000 is the stub source child; 7.5 vs 15 is the guard's half-interval)

@@ -1,0 +1,7 @@
+# strace -f -ff of each owner-watchdog subtree (clone/fork/vfork/execve), base b4d36dec vs target 6ad08c04, shipped defaults (lease 600, check unset)
+base: guard pid 1562119; steady-state window 147.3s over 18 ticks (configured half-interval 7.5s)
+  processes created by the guard subtree: 594 -> 33.0 per tick, 4.032 per second
+  programs exec'd in window: {'sleep': 18, 'perl': 18, 'stat': 90, 'uname': 90, 'id': 36, 'tr': 18, 'od': 18, 'cat': 18}
+target: guard pid 1562151; steady-state window 138.2s over 9 ticks (configured half-interval 15.0s)
+  processes created by the guard subtree: 153 -> 17.0 per tick, 1.107 per second
+  programs exec'd in window: {'sleep': 9, 'perl': 9, 'stat': 18, 'tr': 9, 'od': 9, 'cat': 9}

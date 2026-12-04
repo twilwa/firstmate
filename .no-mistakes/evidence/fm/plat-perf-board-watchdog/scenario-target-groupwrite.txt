@@ -1,0 +1,9 @@
+[1796388462.661] root={run-worktree} home=/tmp/fm-pe-perf.juYoO8/t-groupwrite lease=600 check=2 scenario=groupwrite
+registered: src-t-groupwrite (lavish)
+reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+reconcile rc=0
+[1796388464.732] guard running
+[1796388464.804] source child running
+[1796388464.816] state root made group-writable (mode 770); lease still fresh
+[1796388466.489] source child stopped 2s after trigger
+[1796388466.888] guard exited

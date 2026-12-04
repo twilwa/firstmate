@@ -1,0 +1,9 @@
+[1796388417.462] root={run-worktree} home=/tmp/fm-pe-perf.juYoO8/t-orphan lease=3 check=2 scenario=orphan
+registered: src-t-orphan (lavish)
+reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+reconcile rc=0
+[1796388419.428] guard running
+[1796388419.496] source child running
+[1796388419.504] owner stops refreshing the lease (no further reconcile)
+[1796388424.609] source child stopped 5s after trigger
+[1796388424.768] guard exited

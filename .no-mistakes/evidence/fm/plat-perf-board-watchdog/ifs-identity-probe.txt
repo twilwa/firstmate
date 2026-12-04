@@ -1,0 +1,16 @@
+# state-root identity under default IFS vs a caller IFS of $'\n\t' (state root /tmp/fm-pe-perf.juYoO8/t-orphan/state, mode 700 uid 1001 dev 2049 inode 825005)
+-- base default IFS:
+private=yes
+/tmp/fm-pe-perf.juYoO8/t-orphan/state	2049	825005	1001	700
+-- base IFS=$'\n\t':
+private=yes
+/tmp/fm-pe-perf.juYoO8/t-orphan/state	2049	825005	1001	700
+-- target default IFS:
+private=yes
+/tmp/fm-pe-perf.juYoO8/t-orphan/state	2049	825005	1001	700
+-- target IFS=$'\n\t':
+private=yes
+/tmp/fm-pe-perf.juYoO8/t-orphan/state	2049	825005	1001	700
+# after chmod 750 (not exact 0700): target, exact-mode check:
+private=no
+/tmp/fm-pe-perf.juYoO8/t-orphan/state	2049	825005	1001	750

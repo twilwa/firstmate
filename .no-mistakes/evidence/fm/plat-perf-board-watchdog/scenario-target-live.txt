@@ -1,0 +1,9 @@
+[1796388424.909] root={run-worktree} home=/tmp/fm-pe-perf.juYoO8/t-live lease=3 check=2 scenario=live
+registered: src-t-live (lavish)
+reconciled: published=0 started=1 stopped=0 uncertain=0 failed=0
+reconcile rc=0
+[1796388427.006] guard running
+[1796388427.077] source child running
+[1796388427.086] owner refreshes lease via reconcile every 1s for 20s
+[1796388457.356] after 20s (>6x lease) with live owner: guard and child still running (PASS)
+retired: src-t-live
