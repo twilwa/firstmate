@@ -328,6 +328,29 @@ hold_source_lock_then_handle() {  # <home> <source-id> <sequence> <ready-file> <
   HOLDER_PID=$!
 }
 
+# --- stat-field parsing does not depend on the caller's IFS -----------------
+# The state-root checks read device, inode, mode and owner from one stat call.
+# A shell that sources these helpers with an IFS lacking a space must still see
+# a private 0700 directory as private and get the same identity tuple.
+IFS_STATE=$(mkdir -p "$TMP_ROOT/ifs-home/state" && cd -P -- "$TMP_ROOT/ifs-home/state" && pwd -P)
+chmod 700 "$IFS_STATE"
+ifs_probe() {  # <ifs or "default">
+  FM_HOME="$TMP_ROOT/ifs-home" bash -c '
+    . "$1/bin/fm-pr-lib.sh"
+    . "$1/bin/fm-wake-lib.sh"
+    . "$1/bin/fm-procevent-lib.sh"
+    [ "$2" = default ] || IFS=$2
+    fm_procevent_private_directory_valid "$3" 1 || { printf "refused\n"; exit 1; }
+    fm_procevent_claim_state_root_identity "$3"
+  ' _ "$ROOT" "$1" "$IFS_STATE"
+}
+ifs_default=$(ifs_probe default) || fail "a private 0700 state root was refused under the default IFS ($ifs_default)"
+ifs_narrow=$(ifs_probe $'\n\t') \
+  || fail "a caller's IFS without a space made a private 0700 state root read as not private ($ifs_narrow)"
+[ "$ifs_narrow" = "$ifs_default" ] \
+  || fail "a caller's IFS without a space changed the state-root identity ('$ifs_narrow' vs '$ifs_default')"
+pass "state-root stat fields parse the same under a caller's IFS without a space"
+
 # --- inert with nothing configured ------------------------------------------
 IDLE="$TMP_ROOT/idle"; mkdir -p "$IDLE"
 out=$(pe "$IDLE" list)
@@ -4631,6 +4654,29 @@ for interval in 08 010; do
   printf 'decimal interval: %s halves to %ss and its listener started\n' "$interval" "$expected_half"
 done
 pass "a zero-prefixed decimal interval starts its listener and halves as decimal"
+
+# --- the shipped check interval ----------------------------------------------
+#
+# Every board's guard pays one check per half interval, so the shipped default
+# is a host-wide cost. It is 30 seconds - its two reads 15 seconds apart - which
+# bounds an orphaned runner at about the 600-second lease plus 34 seconds.
+HDEFAULT_INTERVAL="$TMP_ROOT/default-interval"; new_home "$HDEFAULT_INTERVAL"
+pe_register "$HDEFAULT_INTERVAL" lavish default-interval \
+  -- "$QUIET_STUB" "$HDEFAULT_INTERVAL/poll" >/dev/null
+env -u FM_PROCEVENT_OWNER_CHECK_SECONDS PATH="$INTERVAL_BIN:$PATH" \
+  INTERVAL_SLEEP_LOG="$HDEFAULT_INTERVAL/sleeps" FM_HOME="$HDEFAULT_INTERVAL" \
+  "$ROOT/bin/fm-procevent.sh" reconcile >/dev/null
+wait_for "$HDEFAULT_INTERVAL/poll.descendant" \
+  || fail "the default-interval listener never started"
+for _ in $(seq 1 100); do
+  grep -qx 15 "$HDEFAULT_INTERVAL/sleeps" 2>/dev/null && break
+  sleep 0.1
+done
+grep -qx 15 "$HDEFAULT_INTERVAL/sleeps" \
+  || fail "the guard did not sleep half of the shipped 30-second interval: $(sort -u "$HDEFAULT_INTERVAL/sleeps" 2>/dev/null | tr '\n' ' ')"
+pe "$HDEFAULT_INTERVAL" retire default-interval >/dev/null \
+  || fail "retiring the default-interval listener reported failure"
+pass "the shipped check interval is 30 seconds, read every 15"
 
 # --- one unreadable read still does not end a live runner --------------------
 #
