@@ -43,17 +43,31 @@ SH
 printf 'x\n' >> "\${FM_TEST_JQ_COUNT:-/dev/null}"
 exec '$REAL_JQ' "\$@"
 SH
-  # With FM_TEST_STAT_APPEND set, the first identity read appends
-  # FM_TEST_STAT_LINE to that file once it has printed, so the file changes
+  # With FM_TEST_STAT_APPEND set, the first identity read that names that file
+  # appends FM_TEST_STAT_LINE to it once it has printed, so the file changes
   # after its cache key was read and before the task's worker captures it.
+  # With FM_TEST_STAT_TOUCH set, the FM_TEST_STAT_TOUCH_AT-th identity read
+  # rewrites that file's times once it has printed, so the code's identity
+  # changes at a chosen point of the run.
   cat > "$fb/stat" <<SH
 #!/usr/bin/env bash
 '$REAL_STAT' "\$@"
 rc=\$?
-if [ -n "\${FM_TEST_STAT_APPEND:-}" ] && [ "\${3:-}" = '%d|%i|%s|%y|%z|%n' ] \\
-  && [ ! -e "\$FM_TEST_STAT_APPEND.appended" ]; then
-  : > "\$FM_TEST_STAT_APPEND.appended"
-  printf '%s\\n' "\$FM_TEST_STAT_LINE" >> "\$FM_TEST_STAT_APPEND"
+[ "\${3:-}" = '%d|%i|%s|%y|%z|%n' ] || exit \$rc
+if [ -n "\${FM_TEST_STAT_APPEND:-}" ] && [ ! -e "\$FM_TEST_STAT_APPEND.appended" ]; then
+  for arg in "\$@"; do
+    if [ "\$arg" = "\$FM_TEST_STAT_APPEND" ]; then
+      : > "\$FM_TEST_STAT_APPEND.appended"
+      printf '%s\\n' "\$FM_TEST_STAT_LINE" >> "\$FM_TEST_STAT_APPEND"
+      break
+    fi
+  done
+fi
+if [ -n "\${FM_TEST_STAT_TOUCH:-}" ]; then
+  printf 'x\\n' >> "\$FM_TEST_STAT_TOUCH.count"
+  if [ "\$(wc -l < "\$FM_TEST_STAT_TOUCH.count")" -eq "\${FM_TEST_STAT_TOUCH_AT:-1}" ]; then
+    touch "\$FM_TEST_STAT_TOUCH"
+  fi
 fi
 exit \$rc
 SH
@@ -98,7 +112,7 @@ EOF
 snap() {
   local home=$1 fakebin=$2 out
   out=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_SNAPSHOT_NOW=$NOW FM_SNAPSHOT_NOW_EPOCH=$NOW_EPOCH \
-    "$SNAPSHOT" --json) || return 1
+    "${SNAP_SCRIPT:-$SNAPSHOT}" --json) || return 1
   printf '%s\n' "$out" | "$REAL_JQ" -S .
 }
 
@@ -355,6 +369,75 @@ test_invalid_cached_json_under_matching_key_is_rebuilt() {
   pass "a matching-key record with invalid cached JSON is recomputed and rewritten"
 }
 
+# entries_digest <cache-dir>: every entry's name, bytes, and modification time,
+# so a test can tell whether a run wrote any entry.
+entries_digest() {
+  local entry
+  for entry in "$1"/*.entry; do
+    [ -f "$entry" ] || continue
+    printf '%s %s %s\n' "${entry##*/}" "$(cksum < "$entry")" "$("$REAL_STAT" -c %Y.%y "$entry" 2>/dev/null)"
+  done
+}
+
+test_code_changed_mid_run_is_not_cached() {
+  local home fakebin code cache before after case_at
+  if [ "$(uname -s)" = Darwin ]; then
+    pass "skip: the identity-read seam uses GNU stat from PATH"
+    return 0
+  fi
+  for case_at in 1 2; do
+    home=$(make_home code-change-$case_at)
+    fakebin=$(make_fakebin "$home")
+    code=$TMP_ROOT/code-$case_at
+    mkdir -p "$code"
+    cp -R "$ROOT/bin" "$code/bin"
+    local SNAP_SCRIPT=$code/bin/fm-fleet-snapshot.sh
+    cache="$home/state/fleet-snapshot-task-cache"
+    snap "$home" "$fakebin" >/dev/null || fail "at $case_at: priming snapshot failed"
+    # A changed input makes mate-b a miss, so this run would normally write.
+    printf '%s\n' 'working [at=1784546000]: moved on' >> "$home/state/mate-b.status"
+    before=$(entries_digest "$cache")
+    [ -n "$before" ] || fail "at $case_at: fixture premise: priming wrote no cache entries"
+    # Identity read 1 is the start-of-run code identity, read 2 the key read:
+    # touching the classifier after read 1 changes the code before keys are
+    # built, and after read 2 changes it between the key read and the write.
+    after=$(FM_TEST_STAT_TOUCH="$code/bin/fm-classify-lib.sh" FM_TEST_STAT_TOUCH_AT=$case_at \
+      snap "$home" "$fakebin") || fail "at $case_at: snapshot with a code change mid-run failed"
+    [ -e "$code/bin/fm-classify-lib.sh.count" ] || fail "at $case_at: fixture premise: no identity read was seen"
+    [ "$(entries_digest "$cache")" = "$before" ] \
+      || fail "at $case_at: a run whose code changed mid-run wrote the cache"
+    printf '%s' "$after" | "$REAL_JQ" -e '
+      .tasks[] | select(.id == "mate-b") | .paths.status_log.last_event.state == "working"
+    ' >/dev/null || fail "at $case_at: the changed task was not computed fresh: $after"
+    assert_same_as_uncached "$home" "$fakebin" "$after" "code change at identity read $case_at"
+  done
+  pass "a code identity change mid-run computes rows fresh and writes no cache entry"
+}
+
+test_whole_second_times_are_never_cached() {
+  local home fakebin cache after
+  home=$(make_home whole-second)
+  fakebin=$(make_fakebin "$home")
+  cache="$home/state/fleet-snapshot-task-cache"
+  touch -t 202607201100.00 "$home/state/mate-a.status"
+  snap "$home" "$fakebin" >/dev/null || fail "first snapshot failed"
+  [ ! -e "$cache/mate-a.entry" ] || fail "a status file with a whole-second time was cached"
+  [ -e "$cache/mate-b.entry" ] || fail "fixture premise: the sub-second task was not cached"
+  # A same-size rewrite that restores the same whole-second time is what a
+  # whole-second key could not see; with no key it must still show up.
+  sed 's/choose an API shape/choose an API shapf/' "$home/state/mate-a.status" > "$home/state/mate-a.status.new"
+  mv "$home/state/mate-a.status.new" "$home/state/mate-a.status"
+  touch -t 202607201100.00 "$home/state/mate-a.status"
+  after=$(snap "$home" "$fakebin") || fail "snapshot after the restored-time rewrite failed"
+  printf '%s' "$after" | "$REAL_JQ" -e '
+    .tasks[] | select(.id == "mate-a") | .hints.open_decisions[] | select(.key == "api-shape")
+    | .summary == "choose an API shapf"
+  ' >/dev/null || fail "a whole-second rewrite was served from a stale row: $after"
+  [ ! -e "$cache/mate-a.entry" ] || fail "a whole-second status file was cached on the second run"
+  assert_same_as_uncached "$home" "$fakebin" "$after" "whole-second status time"
+  pass "an input with a whole-second time is computed fresh and never cached"
+}
+
 test_scout_reports_match_uncached_listing() {
   local home fakebin out
   home=$(make_home reports)
@@ -383,4 +466,6 @@ fm_test_run \
   test_input_changed_during_capture_is_recomputed \
   test_damaged_cache_is_discarded_and_rebuilt \
   test_invalid_cached_json_under_matching_key_is_rebuilt \
+  test_code_changed_mid_run_is_not_cached \
+  test_whole_second_times_are_never_cached \
   test_scout_reports_match_uncached_listing

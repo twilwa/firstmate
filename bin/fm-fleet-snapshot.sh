@@ -15,11 +15,15 @@
 # only the row parts derived from the task's metadata and status files: the last
 # status event (raw, verb, note, emission epoch), the status-derived PR URL, and
 # the open-decision fold before lifecycle reconciliation. It is keyed on the
-# identity (device, inode, size, modification and change time with sub-second
-# precision where stat reports it) of both input files, plus the identity of this
-# script and bin/fm-classify-lib.sh, the classifier's fold version, and the
-# resolve verb, captain-held verb, and reserved key prefix overrides; any key
-# difference recomputes the entry. The input identities are read before the
+# identity (device, inode, size, modification and change time) of both input
+# files, plus the identity of this script and bin/fm-classify-lib.sh, the
+# classifier's fold version, and the resolve verb, captain-held verb, and
+# reserved key prefix overrides; any key difference recomputes the entry. An
+# input whose modification or change time has no nonzero sub-second part (a
+# coarse-timestamp filesystem, or a time restored to a whole second) is never
+# keyed, so that task is computed fresh. The code identity is taken once before
+# any library is sourced; when the code's identity at key time or at write time
+# differs from it, the run neither reads nor writes the cache. The input identities are read before the
 # files are captured and read again after the status file is captured; a hit
 # requires them to be unchanged across the capture, and a task whose inputs
 # changed meanwhile is computed from its captured copies and not written. Live
@@ -244,6 +248,70 @@ case "$FM_SNAPSHOT_UNDATED_HOLD_AGE_DAYS" in
     exit 2
     ;;
 esac
+
+# Print "<dev>|<inode>|<size>|<mtime>|<ctime>|<path>" for each named file that
+# stat can read, following symlinks as the capture copy does, in argument order.
+# One process for the whole inventory; missing files print nothing. GNU prints
+# local time, so UTC keeps one file's identity the same for every caller's TZ.
+snapshot_identity_lines() {  # <file>...
+  if [ "${OSTYPE#darwin}" != "$OSTYPE" ]; then
+    LC_ALL=C /usr/bin/stat -L -f '%d|%i|%z|%Fm|%Fc|%N' -- "$@" 2>/dev/null
+  else
+    LC_ALL=C TZ=UTC0 stat -L -c '%d|%i|%s|%y|%z|%n' -- "$@" 2>/dev/null
+  fi
+  return 0
+}
+
+# Split one snapshot_identity_lines line into snapshot_ident_path and
+# snapshot_ident; a line without all five identity fields fails.
+snapshot_identity_parse() {  # <line>
+  local rest=$1
+  [ -n "$rest" ] || return 1
+  rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
+  snapshot_ident_path=$rest
+  snapshot_ident=${1%"|$rest"}
+  case "$snapshot_ident" in *'|'*'|'*'|'*'|'*) return 0 ;; esac
+  return 1
+}
+
+# Succeed when an identity's modification and change times both carry a
+# nonzero sub-second part. A whole-second time cannot tell a rewrite within the
+# same second apart, so such an input is never keyed.
+snapshot_ident_subsecond() {  # <ident>
+  local rest=$1 t frac
+  rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
+  for t in "${rest%%|*}" "${rest#*|}"; do
+    case "$t" in *.*) ;; *) return 1 ;; esac
+    frac=${t#*.}
+    frac=${frac%% *}
+    case "$frac" in *[1-9]*) ;; *) return 1 ;; esac
+  done
+  return 0
+}
+
+# Print "<script ident>;<classifier ident>" for the code a cache key names, or
+# nothing when either identity is unreadable or lacks sub-second times.
+snapshot_code_ident() {
+  local identities line script_ident='' lib_ident=''
+  identities=$(snapshot_identity_lines "$SCRIPT_DIR/fm-fleet-snapshot.sh" "$SCRIPT_DIR/fm-classify-lib.sh")
+  while IFS= read -r line; do
+    snapshot_identity_parse "$line" || continue
+    snapshot_ident_subsecond "$snapshot_ident" || return 0
+    case "$snapshot_ident_path" in
+      "$SCRIPT_DIR/fm-fleet-snapshot.sh") script_ident=$snapshot_ident ;;
+      "$SCRIPT_DIR/fm-classify-lib.sh") lib_ident=$snapshot_ident ;;
+    esac
+  done <<EOF
+$identities
+EOF
+  [ -n "$script_ident" ] && [ -n "$lib_ident" ] || return 0
+  printf '%s;%s\n' "$script_ident" "$lib_ident"
+}
+
+# The row cache names the code that computed a row by this identity, taken once
+# before any fold function is sourced; a run whose code identity later differs
+# from it neither reads nor writes the cache (contract in the header).
+SNAPSHOT_TASK_CACHE_CODE_START=$(snapshot_code_ident)
 
 # shellcheck source=bin/fm-backend.sh
 # shellcheck disable=SC1091
@@ -665,31 +733,6 @@ SNAPSHOT_TASK_CACHE_DIR=$STATE/fleet-snapshot-task-cache
 SNAPSHOT_TASK_CACHE_KEYS=()
 SNAPSHOT_TASK_KEYS=()
 
-# Print "<dev>|<inode>|<size>|<mtime>|<ctime>|<path>" for each named file that
-# stat can read, following symlinks as the capture copy does, in argument order.
-# One process for the whole inventory; missing files print nothing. GNU prints
-# local time, so UTC keeps one file's identity the same for every caller's TZ.
-snapshot_identity_lines() {  # <file>...
-  if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
-    LC_ALL=C /usr/bin/stat -L -f '%d|%i|%z|%Fm|%Fc|%N' -- "$@" 2>/dev/null
-  else
-    LC_ALL=C TZ=UTC0 stat -L -c '%d|%i|%s|%y|%z|%n' -- "$@" 2>/dev/null
-  fi
-  return 0
-}
-
-# Split one snapshot_identity_lines line into snapshot_ident_path and
-# snapshot_ident; a line without all five identity fields fails.
-snapshot_identity_parse() {  # <line>
-  local rest=$1
-  [ -n "$rest" ] || return 1
-  rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
-  snapshot_ident_path=$rest
-  snapshot_ident=${1%"|$rest"}
-  case "$snapshot_ident" in *'|'*'|'*'|'*'|'*) return 0 ;; esac
-  return 1
-}
-
 # Succeed when <key> still ends with the current identities of the task's live
 # metadata and status files, built under the same rules as
 # snapshot_task_cache_keys.
@@ -752,12 +795,16 @@ $identities
 EOF
   [ -n "${file_idents[0]:-}" ] && [ -n "${file_idents[1]:-}" ] || return 0
   code_ident="${file_idents[0]};${file_idents[1]}"
+  [ -n "$SNAPSHOT_TASK_CACHE_CODE_START" ] && [ "$code_ident" = "$SNAPSHOT_TASK_CACHE_CODE_START" ] \
+    || return 0
   index=0
   while [ "$index" -lt "$#" ]; do
     local meta_i=$((2 + index * 2)) status_i=$((3 + index * 2)) meta_ident status_ident
     meta_ident=${file_idents[meta_i]:-}
     status_ident=${file_idents[status_i]:-}
-    if [ -z "$meta_ident" ]; then
+    if [ -z "$meta_ident" ] || ! snapshot_ident_subsecond "$meta_ident"; then
+      SNAPSHOT_TASK_CACHE_KEYS[index]=''
+    elif [ -n "$status_ident" ] && ! snapshot_ident_subsecond "$status_ident"; then
       SNAPSHOT_TASK_CACHE_KEYS[index]=''
     else
       if [ -z "$status_ident" ]; then
@@ -812,6 +859,8 @@ snapshot_task_cache_read() {  # <id> <key>
 snapshot_task_cache_write() {  # <id> <key> <present> <raw> <verb> <note> <epoch> <pr> <open-json>
   local id=$1 key=$2 dir=$SNAPSHOT_TASK_CACHE_DIR value tmp
   [ -n "$key" ] || return 0
+  # Code replaced after this run sourced its fold: never store its rows.
+  [ "$(snapshot_code_ident)" = "$SNAPSHOT_TASK_CACHE_CODE_START" ] || return 0
   for value in "$@"; do
     case "$value" in *$'\n'*) return 0 ;; esac
   done
