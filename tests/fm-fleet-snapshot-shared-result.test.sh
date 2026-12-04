@@ -19,6 +19,10 @@ REAL_JQ=$(type -P jq 2>/dev/null) || { echo "skip: jq not found"; exit 0; }
 # exercise it, so each run states its own bound.
 unset FM_SNAPSHOT_SHARED_MAX_AGE
 
+TASKS_AXI_BIN=$(command -v tasks-axi || true)
+# shellcheck source=tests/captain-hold-helpers.sh
+. "$(dirname "${BASH_SOURCE[0]}")/captain-hold-helpers.sh"
+
 # A fake herdr that records every call and reports its server stopped, so any
 # attempt to start one shows up as a `server` call in the log.
 make_herdr_home() {  # <name>
@@ -44,6 +48,174 @@ SH
   printf '%s\n' "$home"
 }
 
+# A home with two tmux-backed tasks. The fake tmux counts its calls, so a test
+# tells a computed snapshot (which observes every task's endpoint) from a
+# served shared result (which observes nothing) by the work a run does.
+make_tmux_home() {  # <name>
+  local home=$TMP_ROOT/$1 fb
+  mkdir -p "$home/state" "$home/data" "$home/config" "$home/projects/wt-a" "$home/projects/wt-b"
+  fb=$(fm_fakebin "$home")
+  cat > "$fb/tmux" <<SH
+#!/usr/bin/env bash
+printf 'x\\n' >> '$home/tmux.count'
+case "\${1:-}" in
+  list-windows) sed -n 's/^window=[^:]*://p' '$home'/state/*.meta ;;
+  display-message) printf 'codex\\n' ;;
+  capture-pane) printf 'all quiet\\n> \\n' ;;
+esac
+exit 0
+SH
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$fb/no-mistakes"
+  chmod +x "$fb/tmux" "$fb/no-mistakes"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
+  fm_write_meta "$home/state/task-a.meta" "window=firstmate:fm-task-a" \
+    "worktree=$home/projects/wt-a" "project=alpha" "harness=codex" "kind=ship" "mode=ship"
+  printf 'working [at=1784540000]: started\n' > "$home/state/task-a.status"
+  fm_write_meta "$home/state/task-b.meta" "window=firstmate:fm-task-b" \
+    "worktree=$home/projects/wt-b" "project=alpha" "harness=codex" "kind=ship" "mode=ship"
+  printf 'working [at=1784541000]: started\n' > "$home/state/task-b.status"
+  printf '%s\n' "$home"
+}
+
+# snap <home> [NAME=value...]: one snapshot with the default shared bound.
+snap() {
+  local home=$1
+  shift
+  env PATH="$home/fakebin:$PATH" FM_HOME="$home" "$@" "$SNAPSHOT" --json
+}
+
+tmux_calls() {  # <home>
+  if [ -f "$1/tmux.count" ]; then wc -l < "$1/tmux.count" | tr -d ' '; else printf '0'; fi
+}
+
+test_back_to_back_callers_share_one_result() {
+  local home first second before
+  home=$(make_tmux_home back-to-back)
+  first=$(snap "$home") || fail "first snapshot failed"
+  before=$(tmux_calls "$home")
+  [ "$before" -gt 0 ] || fail "the first snapshot observed no endpoint, so sharing is unprovable"
+  second=$(snap "$home") || fail "second snapshot failed"
+  [ "$(tmux_calls "$home")" = "$before" ] || fail "the second caller recomputed instead of sharing the first result"
+  [ "$second" = "$first" ] || fail "the shared result differs from the computed one"
+  pass "a back-to-back caller receives the first caller's result without recomputing"
+}
+
+last_event_note() {  # <snapshot-json> <task-id>
+  # shellcheck disable=SC2016 # $id is a jq variable.
+  printf '%s' "$1" | "$REAL_JQ" -r --arg id "$2" '.tasks[] | select(.id == $id) | .paths.status_log.last_event.note'
+}
+
+test_status_and_task_changes_invalidate_the_shared_result() {
+  local home out before
+  home=$(make_tmux_home invalidate-state)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  printf 'working [at=1784542000]: fix implemented\n' >> "$home/state/task-a.status"
+  out=$(snap "$home") || fail "snapshot after a status append failed"
+  [ "$(last_event_note "$out" task-a)" = "fix implemented" ] \
+    || fail "a status event was not visible on the next read: $(last_event_note "$out" task-a)"
+  fm_write_meta "$home/state/task-c.meta" "window=firstmate:fm-task-c" \
+    "worktree=$home/projects/wt-a" "project=alpha" "harness=codex" "kind=ship" "mode=ship"
+  out=$(snap "$home") || fail "snapshot after a new task failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '.tasks | map(.id) == ["task-a","task-b","task-c"]' >/dev/null \
+    || fail "a new task was not visible on the next read: $out"
+  rm -f "$home/state/task-b.meta" "$home/state/task-b.status"
+  out=$(snap "$home") || fail "snapshot after a task removal failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '.tasks | map(.id) == ["task-a","task-c"]' >/dev/null \
+    || fail "a removed task was still reported on the next read: $out"
+  printf 'turn ended\n' > "$home/state/task-a.turn-ended"
+  snap "$home" >/dev/null || fail "snapshot after a first turn-end failed"
+  before=$(tmux_calls "$home")
+  printf 'turn ended again\n' > "$home/state/task-a.turn-ended"
+  snap "$home" >/dev/null || fail "snapshot after a turn-end failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a turn-end record change did not invalidate the shared result"
+  pass "status, task inventory, and turn-end changes are visible on the very next read"
+}
+
+test_backlog_change_invalidates_the_shared_result() {
+  local home out
+  home=$(make_tmux_home invalidate-backlog)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  printf '## In flight\n\n## Queued\n- [ ] new-work - New work (repo: alpha) (kind: ship)\n\n## Done\n' \
+    > "$home/data/backlog.md"
+  out=$(snap "$home") || fail "snapshot after a backlog change failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "new-work")] | length == 1' >/dev/null \
+    || fail "a backlog change was not visible on the next read: $out"
+  pass "a backlog change is visible on the very next read"
+}
+
+test_cleared_captain_call_is_gone_on_the_next_read() {
+  local home out
+  command -v tasks-axi >/dev/null 2>&1 || { pass "skip: tasks-axi not found"; return 0; }
+  home=$(make_home cleared-call)
+  tasks_in "$home" add sample-call "Choose the option" --kind ship --repo sample >/dev/null \
+    || fail "could not create the captain call"
+  run_captain "$home" hold sample-call --reason "captain choice pending" >/dev/null \
+    || fail "could not hold the call for the captain"
+  out=$(snap "$home") || fail "snapshot with the open call failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "sample-call" and .captain_actionable == true)] | length == 1' \
+    >/dev/null || fail "the open captain call was not actionable before the answer: $out"
+  printf 'Captain chose the option.\n' > "$home/decision.txt"
+  run_captain "$home" answer sample-call --decision-file "$home/decision.txt" >/dev/null \
+    || fail "the captain's answer was not recorded"
+  out=$(snap "$home") || fail "snapshot right after the answer failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "sample-call" and .captain_actionable == true)] | length == 0' \
+    >/dev/null || fail "a captain call cleared just now is still open on the next read: $out"
+  pass "a captain call cleared just now is absent from the very next read"
+}
+
+test_expired_shared_result_is_recomputed() {
+  local home before
+  home=$(make_tmux_home expired)
+  snap "$home" FM_SNAPSHOT_SHARED_MAX_AGE=1 >/dev/null || fail "warming snapshot failed"
+  before=$(tmux_calls "$home")
+  sleep 2
+  snap "$home" FM_SNAPSHOT_SHARED_MAX_AGE=1 >/dev/null || fail "snapshot after the bound failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a result older than its bound was served"
+  pass "a shared result older than its staleness bound is recomputed"
+}
+
+test_damaged_shared_result_falls_back_to_a_live_read() {
+  local home first out entry before pin
+  home=$(make_tmux_home damaged)
+  # A pinned clock keeps every age equal, so the two documents compare whole.
+  pin="FM_SNAPSHOT_NOW=2026-07-20T12:00:00Z FM_SNAPSHOT_NOW_EPOCH=1784548800"
+  # shellcheck disable=SC2086 # $pin is two NAME=value words.
+  first=$(snap "$home" $pin) || fail "warming snapshot failed"
+  for entry in "$home"/state/fleet-snapshot-shared/*; do
+    [ -f "$entry" ] || continue
+    # Drop the tail of the document while the header and key stay whole.
+    head -c "$(( $(wc -c < "$entry") - 10 ))" "$entry" > "$entry.cut" && mv "$entry.cut" "$entry"
+  done
+  before=$(tmux_calls "$home")
+  # shellcheck disable=SC2086 # $pin is two NAME=value words.
+  out=$(snap "$home" $pin) || fail "snapshot over a damaged shared result failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a damaged shared result was not recomputed"
+  [ "$(printf '%s' "$out" | "$REAL_JQ" -S .)" = "$(printf '%s' "$first" | "$REAL_JQ" -S .)" ] \
+    || fail "the live fallback printed a different document"
+  pass "a damaged shared result falls back to a live read of the same document"
+}
+
+test_concurrent_callers_share_one_computation() {
+  local home twin single i out first=''
+  twin=$(make_tmux_home concurrent-twin)
+  snap "$twin" FM_SNAPSHOT_SHARED_MAX_AGE=0 >/dev/null || fail "reference snapshot failed"
+  single=$(tmux_calls "$twin")
+  home=$(make_tmux_home concurrent)
+  for i in 1 2 3 4; do
+    snap "$home" > "$home/out.$i" &
+  done
+  wait
+  for i in 1 2 3 4; do
+    out=$(cat "$home/out.$i")
+    [ -n "$out" ] || fail "concurrent caller $i printed nothing"
+    [ -n "$first" ] || first=$out
+    [ "$out" = "$first" ] || fail "concurrent callers received different results"
+  done
+  [ "$(tmux_calls "$home")" = "$single" ] \
+    || fail "four concurrent callers computed $(tmux_calls "$home") tmux calls of work, one computation makes $single"
+  pass "concurrent callers share one computation"
+}
+
 test_snapshot_never_starts_a_herdr_server() {
   local home out
   home=$(make_herdr_home herdr-no-start)
@@ -59,4 +231,11 @@ test_snapshot_never_starts_a_herdr_server() {
 }
 
 fm_test_run \
+  test_back_to_back_callers_share_one_result \
+  test_status_and_task_changes_invalidate_the_shared_result \
+  test_backlog_change_invalidates_the_shared_result \
+  test_cleared_captain_call_is_gone_on_the_next_read \
+  test_expired_shared_result_is_recomputed \
+  test_damaged_shared_result_falls_back_to_a_live_read \
+  test_concurrent_callers_share_one_computation \
   test_snapshot_never_starts_a_herdr_server

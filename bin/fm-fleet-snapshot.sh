@@ -7,8 +7,41 @@
 # mutate backlog state, or write reports. Its default ledger collector may
 # atomically refresh parent-side cached copies of remote home summaries under
 # state/secondmate-summary-cache, and every task observation may atomically
-# refresh the per-task row cache below; those observational cache writes are its
+# refresh the per-task row cache below, and every output mode may atomically
+# publish the shared result below; those observational cache writes are its
 # only fleet-state mutations.
+#
+# Shared result (producer-owned internal record; never hand-edit it):
+# state/fleet-snapshot-shared holds one <mode>.result per output mode (json,
+# secondmate-home-summary, contribution-input), so concurrent and back-to-back
+# callers share one computation. Staleness bound: a result is served only when
+# its computation began less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default
+# 15, and never more than 15) before the caller asked, so a served document's
+# `generated` time is at most 15 seconds older than the request. It is also
+# served only while its key still matches exactly: the mode, every FM_*
+# setting, and the identity (device, inode, size, modification and change time)
+# of this script, bin/fm-classify-lib.sh, bin/fm-crew-state.sh,
+# bin/fm-backend.sh, data/backlog.md, and every state/*.meta, *.status,
+# *.turn-ended, and state/decision-bindings/* record, read before the
+# computation starts. Any change to those files, or a task added or removed,
+# therefore invalidates it before the next read; other inputs (live endpoints,
+# reports, remote homes) are covered by the staleness bound alone. A record is
+# one fixed-width header line (format tag, computation start epoch, total file
+# size), one key line, then the document exactly as the computation printed it;
+# it is written under a temporary name and renamed, so a reader never sees a
+# partial record. A missing, damaged, resized, version-mismatched, mismatched,
+# or expired record, an input without sub-second times, or an unwritable
+# directory makes the call compute live exactly as before. One caller at a time
+# computes, holding <mode>.computing ("<pid> <start-epoch>", created
+# exclusively); others whose request that computation can still serve wait for
+# it at most FM_SNAPSHOT_SHARED_WAIT seconds (default 90), and otherwise, or
+# when it fails, compute live themselves. Only a successful computation's stdout
+# is shared: exit status 0 and the same document, with no stderr, for a served
+# caller. FM_SNAPSHOT_SHARED_MAX_AGE=0 turns sharing off.
+#
+# Every backend read in this process tree is non-starting
+# (FM_BACKEND_HERDR_NO_START=1), so a snapshot never starts or waits on a Herdr
+# server.
 #
 # Per-task row cache (producer-owned internal record; never hand-edit it):
 # state/fleet-snapshot-task-cache holds one <id>.entry per task. An entry stores
@@ -43,7 +76,8 @@
 #
 # Top-level fields:
 #   schema: stable schema id.
-#   generated: UTC observation time for this fresh command execution.
+#   generated: UTC observation time at which the computation of this document
+#     began; a shared result's is at most 15 seconds before the request.
 #   fm_home: resolved operational home.
 #   roots: resolved root/config/data/state/projects directories.
 #   backlog: {path,present,records[]} where records are ordered as written in
@@ -170,23 +204,6 @@ DATA="${FM_DATA_OVERRIDE:-$FM_HOME/data}"
 CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 PROJECTS="${FM_PROJECTS_OVERRIDE:-$FM_HOME/projects}"
 BACKLOG="$DATA/backlog.md"
-SNAPSHOT_NOW=${FM_SNAPSHOT_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
-if [ -n "${FM_SNAPSHOT_NOW_EPOCH:-}" ]; then
-  SNAPSHOT_EPOCH=$FM_SNAPSHOT_NOW_EPOCH
-else
-  SNAPSHOT_EPOCH=$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$SNAPSHOT_NOW" +%s 2>/dev/null \
-    || date -u -d "$SNAPSHOT_NOW" +%s 2>/dev/null \
-    || date +%s)
-fi
-case "$SNAPSHOT_EPOCH" in ''|*[!0-9]*) SNAPSHOT_EPOCH=$(date +%s) ;; esac
-# The observation date gates captain-hold deferral: a `hold-until` date still in
-# the future keeps a captain hold out of captain_actionable until it is due
-# (tasks-axi's own contract: the hold is inactive on and after that date).
-SNAPSHOT_TODAY=${SNAPSHOT_NOW%%T*}
-case "$SNAPSHOT_TODAY" in
-  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) : ;;
-  *) SNAPSHOT_TODAY=$(date -u +%Y-%m-%d) ;;
-esac
 
 # Cross-home bounds are explicit so one broken or unexpectedly large home cannot
 # hang or explode the parent snapshot.
@@ -290,6 +307,245 @@ snapshot_ident_subsecond() {  # <ident>
   return 0
 }
 
+# --- shared result (contract in the header) -----------------------------------
+FM_SNAPSHOT_SHARED_MAX_AGE=${FM_SNAPSHOT_SHARED_MAX_AGE:-15}
+FM_SNAPSHOT_SHARED_WAIT=${FM_SNAPSHOT_SHARED_WAIT:-90}
+case "$FM_SNAPSHOT_SHARED_MAX_AGE" in
+  ''|*[!0-9]*)
+    echo "fm-fleet-snapshot: FM_SNAPSHOT_SHARED_MAX_AGE must be a non-negative integer" >&2
+    exit 2
+    ;;
+esac
+validate_positive_bound FM_SNAPSHOT_SHARED_WAIT "$FM_SNAPSHOT_SHARED_WAIT"
+# 15 seconds is the ceiling, not only the default.
+[ "$FM_SNAPSHOT_SHARED_MAX_AGE" -le 15 ] || FM_SNAPSHOT_SHARED_MAX_AGE=15
+SNAPSHOT_SHARED_HEADER=fm-fleet-snapshot-shared.v1
+SNAPSHOT_SHARED_DIR=$STATE/fleet-snapshot-shared
+SNAPSHOT_SHARED_TMP=
+SNAPSHOT_SHARED_MARKER=
+
+# printf's %(...)T is a bash 4.2 builtin; stock macOS Bash 3.2 still forks date.
+if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 2 ]; }; then
+  snapshot_shared_now() { printf -v "$1" '%(%s)T' -1; }
+else
+  snapshot_shared_now() { printf -v "$1" '%s' "$(date +%s)"; }
+fi
+
+# Set snapshot_shared_key to the one-line invalidation key for <mode> and
+# snapshot_shared_size to the size of that mode's published result (empty when
+# absent). Fails, leaving sharing off for this run, when any tracked input's
+# identity is unreadable, lacks sub-second times, or cannot be put on one line.
+snapshot_shared_key_read() {  # <mode>
+  local mode=$1 entry="$SNAPSHOT_SHARED_DIR/$1.result" name value env_part='' ids='' path line identities
+  local -a files=()
+  snapshot_shared_key='' snapshot_shared_size=''
+  # Every FM_* setting can change the document, so each is part of the key.
+  for name in ${!FM_@}; do
+    [ "$name" != FM_SNAPSHOT_SHARED_INNER ] || continue
+    printf -v value '%q' "${!name}"
+    env_part="$env_part $name=$value"
+  done
+  files=("$SCRIPT_DIR/fm-fleet-snapshot.sh" "$SCRIPT_DIR/fm-classify-lib.sh" \
+    "$SCRIPT_DIR/fm-crew-state.sh" "$SCRIPT_DIR/fm-backend.sh")
+  for path in "$BACKLOG" "$STATE"/*.meta "$STATE"/*.status "$STATE"/*.turn-ended \
+    "$STATE"/decision-bindings/*; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    files[${#files[@]}]=$path
+  done
+  files[${#files[@]}]=$entry
+  identities=$(snapshot_identity_lines "${files[@]}")
+  while IFS= read -r line; do
+    snapshot_identity_parse "$line" || return 1
+    if [ "$snapshot_ident_path" = "$entry" ]; then
+      value=${snapshot_ident#*|}; value=${value#*|}
+      snapshot_shared_size=${value%%|*}
+      continue
+    fi
+    snapshot_ident_subsecond "$snapshot_ident" || return 1
+    case "$line" in *$'\t'*) return 1 ;; esac
+    ids="$ids"$'\t'"$line"
+  done <<KEYEOF
+$identities
+KEYEOF
+  # The four code files always exist; a shorter list means a failed read.
+  case "$ids" in *"|$SCRIPT_DIR/fm-backend.sh"*) ;; *) return 1 ;; esac
+  case "$env_part" in *$'\n'*) return 1 ;; esac
+  snapshot_shared_key="mode=$mode env=[$env_part] inputs=[$ids]"
+}
+
+# Print <mode>'s published result and succeed when it is intact, carries the
+# current key, and its computation began less than FM_SNAPSHOT_SHARED_MAX_AGE
+# seconds before <request-epoch>; anything else is a miss that prints nothing.
+snapshot_shared_serve() {  # <mode> <request-epoch>
+  local entry="$SNAPSHOT_SHARED_DIR/$1.result" request=$2 header key start size age
+  [ -n "$snapshot_shared_size" ] && [ -f "$entry" ] && [ ! -L "$entry" ] || return 1
+  {
+    IFS= read -r header || return 1
+    IFS= read -r key || return 1
+    case "$header" in
+      "$SNAPSHOT_SHARED_HEADER "[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]" "*) ;;
+      *) return 1 ;;
+    esac
+    start=${header#"$SNAPSHOT_SHARED_HEADER "}
+    size=${start#* }
+    start=${start%% *}
+    case "$size" in ''|*[!0-9]*) return 1 ;; esac
+    start=$((10#$start)) size=$((10#$size))
+    [ "$size" = "$snapshot_shared_size" ] || return 1
+    [ "$key" = "key $snapshot_shared_key" ] || return 1
+    age=$((request - start))
+    [ "$age" -ge 0 ] && [ "$age" -lt "$FM_SNAPSHOT_SHARED_MAX_AGE" ] || return 1
+    cat || exit 1
+  } < "$entry"
+}
+
+snapshot_shared_release() {
+  local owner=''
+  [ -z "$SNAPSHOT_SHARED_TMP" ] || rm -f -- "$SNAPSHOT_SHARED_TMP" 2>/dev/null
+  if [ -n "$SNAPSHOT_SHARED_MARKER" ]; then
+    read -r owner _ < "$SNAPSHOT_SHARED_MARKER" 2>/dev/null
+    [ "$owner" != "$$" ] || rm -f -- "$SNAPSHOT_SHARED_MARKER" 2>/dev/null
+  fi
+  SNAPSHOT_SHARED_TMP='' SNAPSHOT_SHARED_MARKER=''
+}
+
+# Claim <mode>'s computing marker, "<pid> <start-epoch>", with an exclusive
+# create. A marker whose recorded owner is no longer alive is removed and
+# claimed once more.
+snapshot_shared_claim() {  # <mode> <start-epoch>
+  local marker="$SNAPSHOT_SHARED_DIR/$1.computing" owner='' attempt
+  for attempt in 1 2; do
+    if ( set -C; printf '%s %s\n' "$$" "$2" > "$marker" ) 2>/dev/null; then
+      SNAPSHOT_SHARED_MARKER=$marker
+      return 0
+    fi
+    [ "$attempt" = 1 ] || return 1
+    owner=''
+    read -r owner _ < "$marker" 2>/dev/null
+    case "$owner" in ''|*[!0-9]*) ;; *) kill -0 "$owner" 2>/dev/null && return 1 ;; esac
+    rm -f -- "$marker" 2>/dev/null
+  done
+  return 1
+}
+
+# Wait, at most FM_SNAPSHOT_SHARED_WAIT seconds, while another live caller
+# computes <mode>. Fails at once when that computation began too long before
+# <request-epoch> to ever be served to this caller.
+snapshot_shared_wait() {  # <mode> <request-epoch>
+  local marker="$SNAPSHOT_SHARED_DIR/$1.computing" owner started now deadline
+  snapshot_shared_now now
+  deadline=$((now + FM_SNAPSHOT_SHARED_WAIT))
+  while [ -e "$marker" ]; do
+    owner='' started=''
+    read -r owner started _ < "$marker" 2>/dev/null
+    case "$started" in
+      ''|*[!0-9]*) ;;
+      *) [ $(($2 - started)) -lt "$FM_SNAPSHOT_SHARED_MAX_AGE" ] || return 1 ;;
+    esac
+    case "$owner" in ''|*[!0-9]*) ;; *) kill -0 "$owner" 2>/dev/null || return 0 ;; esac
+    snapshot_shared_now now
+    [ "$now" -lt "$deadline" ] || return 1
+    sleep 0.25
+  done
+}
+
+# Compute <mode> once in a child run appending to the prepared temporary
+# record, publish it atomically when it succeeded,
+# and print it with the child's exit status. Only the child's stdout is shared;
+# its stderr reaches this caller directly.
+snapshot_shared_compute() {  # <mode> <arg> <start-epoch>
+  local mode=$1 arg=$2 start=$3 rc=0 publish=0 size child header stale owner
+  # A caller killed outright leaves its temporary file; drop those whose owner is gone.
+  for stale in "$SNAPSHOT_SHARED_DIR"/.*.tmp; do
+    [ -f "$stale" ] || continue
+    owner=${stale%.tmp}
+    owner=${owner##*.}
+    case "$owner" in ''|*[!0-9]*) continue ;; esac
+    kill -0 "$owner" 2>/dev/null || rm -f -- "$stale" 2>/dev/null
+  done
+  trap 'kill "$child" 2>/dev/null; snapshot_shared_release; exit 143' TERM
+  trap 'kill "$child" 2>/dev/null; snapshot_shared_release; exit 130' INT
+  trap 'kill "$child" 2>/dev/null; snapshot_shared_release; exit 129' HUP
+  FM_SNAPSHOT_SHARED_INNER=1 "$BASH" "$SCRIPT_DIR/fm-fleet-snapshot.sh" "$arg" >> "$SNAPSHOT_SHARED_TMP" &
+  child=$!
+  wait "$child" || rc=$?
+  trap - TERM INT HUP
+  if [ "$rc" -eq 0 ] && size=$(LC_ALL=C wc -c < "$SNAPSHOT_SHARED_TMP" 2>/dev/null); then
+    size=${size//[!0-9]/}
+    # Rewrite the fixed-width header in place with the complete file's size.
+    printf -v header '%s %010d %020d' "$SNAPSHOT_SHARED_HEADER" "$start" "$size"
+    printf '%s' "$header" 1<> "$SNAPSHOT_SHARED_TMP" 2>/dev/null && publish=1
+  fi
+  # The open descriptor keeps reading the record after the rename publishes it.
+  # shellcheck disable=SC2094
+  {
+    IFS= read -r header
+    IFS= read -r header
+    [ "$publish" = 0 ] || mv -f -- "$SNAPSHOT_SHARED_TMP" "$SNAPSHOT_SHARED_DIR/$mode.result" 2>/dev/null
+    cat
+  } < "$SNAPSHOT_SHARED_TMP"
+  snapshot_shared_release
+  return "$rc"
+}
+
+# Serve or compute the shared result for <arg>, or return to run live in this
+# process: sharing is off, its inputs cannot be proven, or another caller's
+# computation outlasted the wait.
+snapshot_shared_main() {  # <arg>
+  local arg=$1 mode request start rc header
+  case "$arg" in
+    --json) mode=json ;;
+    --secondmate-home-summary) mode=secondmate-home-summary ;;
+    --contribution-input) mode=contribution-input ;;
+    *) return 0 ;;
+  esac
+  snapshot_shared_now request
+  [ -d "$SNAPSHOT_SHARED_DIR" ] || mkdir -p -- "$SNAPSHOT_SHARED_DIR" 2>/dev/null || return 0
+  [ -w "$SNAPSHOT_SHARED_DIR" ] || return 0
+  snapshot_shared_key_read "$mode" || return 0
+  snapshot_shared_serve "$mode" "$request" && exit 0
+  snapshot_shared_now start
+  if snapshot_shared_claim "$mode" "$start"; then
+    SNAPSHOT_SHARED_TMP="$SNAPSHOT_SHARED_DIR/.$mode.$$.tmp"
+    printf -v header '%s %010d %020d' "$SNAPSHOT_SHARED_HEADER" "$start" 0
+    if ! printf '%s\nkey %s\n' "$header" "$snapshot_shared_key" > "$SNAPSHOT_SHARED_TMP" 2>/dev/null; then
+      snapshot_shared_release
+      return 0
+    fi
+    snapshot_shared_compute "$mode" "$arg" "$start"
+    rc=$?
+    exit "$rc"
+  fi
+  snapshot_shared_wait "$mode" "$request" || return 0
+  snapshot_shared_key_read "$mode" || return 0
+  snapshot_shared_serve "$mode" "$request" && exit 0
+  return 0
+}
+
+if [ -n "${FM_SNAPSHOT_SHARED_INNER:-}" ]; then
+  unset FM_SNAPSHOT_SHARED_INNER
+elif [ "$FM_SNAPSHOT_SHARED_MAX_AGE" -gt 0 ] && [ "$#" -le 1 ]; then
+  snapshot_shared_main "${1:---json}"
+fi
+
+SNAPSHOT_NOW=${FM_SNAPSHOT_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+if [ -n "${FM_SNAPSHOT_NOW_EPOCH:-}" ]; then
+  SNAPSHOT_EPOCH=$FM_SNAPSHOT_NOW_EPOCH
+else
+  SNAPSHOT_EPOCH=$(date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$SNAPSHOT_NOW" +%s 2>/dev/null \
+    || date -u -d "$SNAPSHOT_NOW" +%s 2>/dev/null \
+    || date +%s)
+fi
+case "$SNAPSHOT_EPOCH" in ''|*[!0-9]*) SNAPSHOT_EPOCH=$(date +%s) ;; esac
+# The observation date gates captain-hold deferral: a `hold-until` date still in
+# the future keeps a captain hold out of captain_actionable until it is due
+# (tasks-axi's own contract: the hold is inactive on and after that date).
+SNAPSHOT_TODAY=${SNAPSHOT_NOW%%T*}
+case "$SNAPSHOT_TODAY" in
+  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) : ;;
+  *) SNAPSHOT_TODAY=$(date -u +%Y-%m-%d) ;;
+esac
+
 # Print "<script ident>;<classifier ident>" for the code a cache key names, or
 # nothing when either identity is unreadable or lacks sub-second times.
 snapshot_code_ident() {
@@ -343,8 +599,15 @@ usage: fm-fleet-snapshot.sh --json
 
 Print a structured snapshot of the firstmate fleet.
 JSON is the stable machine-readable output contract. The default snapshot
-refreshes only its parent-side remote-summary cache and its per-task row cache as
-observational side effects.
+refreshes only its parent-side remote-summary cache, its per-task row cache, and
+its shared result as observational side effects.
+Every output mode is shared by concurrent and back-to-back callers through
+state/fleet-snapshot-shared: a result is served only while no task record or
+backlog input changed since its computation began and that computation began
+less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default and ceiling 15; 0 turns
+sharing off) before the call; a caller finding another computation in progress
+waits for it up to FM_SNAPSHOT_SHARED_WAIT seconds (default 90). Any unprovable
+or damaged shared result means a live computation.
 
 --contribution-input emits the canonical local backlog/tasks ownership pair only,
 without worker observations or cross-home collection.
@@ -420,19 +683,15 @@ meta_value() {  # <meta-file> <key>
 # A local read that hits the bound folds to state unknown.
 crew_state_json() {  # <id> [<captured-meta>] [<captured-status>]
   local id=$1 captured_meta=${2:-} captured_status=${3:-} raw rest state source detail sep
+  # Assignments before the function call reach the read's environment without
+  # an extra env process.
   raw=$(
-    fm_run_timed "$FM_SNAPSHOT_CREW_STATE_TIMEOUT" \
-      env FM_ROOT_OVERRIDE="$FM_ROOT" \
-      FM_HOME="$FM_HOME" \
-      FM_STATE_OVERRIDE="$STATE" \
-      FM_CREW_STATE_META_OVERRIDE="$captured_meta" \
-      FM_CREW_STATE_STATUS_OVERRIDE="$captured_status" \
-      FM_DATA_OVERRIDE="$DATA" \
-      FM_PROJECTS_OVERRIDE="$PROJECTS" \
-      FM_CONFIG_OVERRIDE="$CONFIG" \
-      "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null || true
+    FM_ROOT_OVERRIDE="$FM_ROOT" FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+      FM_CREW_STATE_META_OVERRIDE="$captured_meta" FM_CREW_STATE_STATUS_OVERRIDE="$captured_status" \
+      FM_DATA_OVERRIDE="$DATA" FM_PROJECTS_OVERRIDE="$PROJECTS" FM_CONFIG_OVERRIDE="$CONFIG" \
+      fm_run_timed "$FM_SNAPSHOT_CREW_STATE_TIMEOUT" "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null || true
   )
-  raw=$(printf '%s\n' "$raw" | head -1)
+  raw=${raw%%$'\n'*}
   sep=' · '
   state=unknown
   source=none
@@ -712,13 +971,24 @@ snapshot_mark_optional_present() {  # <source> <destination>
   : > "$destination"
 }
 
+# fm_meta_get's last-value read into <var> without a command substitution.
+snapshot_meta_value_to() {  # <var> <meta-file> <key>
+  local line found=''
+  if [ -f "$2" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in "$3="*) found=${line#*=} ;; esac
+    done < "$2" 2>/dev/null || true
+  fi
+  printf -v "$1" '%s' "$found"
+}
+
 snapshot_task_generation_is_current() {  # <captured-meta> <id>
   local captured_meta=$1 id=$2 current_meta captured_gen current_gen captured_contents current_contents
   current_meta="$STATE/$id.meta"
   [ -f "$current_meta" ] || return 1
-  captured_gen=$(meta_value "$captured_meta" spawn_gen)
+  snapshot_meta_value_to captured_gen "$captured_meta" spawn_gen
   if [ -n "$captured_gen" ]; then
-    current_gen=$(meta_value "$current_meta" spawn_gen)
+    snapshot_meta_value_to current_gen "$current_meta" spawn_gen
     [ "$current_gen" = "$captured_gen" ]
   else
     # Legacy metadata has no generation token. Exact equality is the strongest
@@ -927,7 +1197,6 @@ prefetch_task_observations() {  # <meta> <id> [<cache-key>]
   status_capture="$SNAPSHOT_TASK_DIR/$id.status"
   report_path="$DATA/$id/report.md"
   report_capture="$SNAPSHOT_TASK_DIR/$id.report"
-  kind=$(meta_value "$meta" kind)
   [ -n "$kind" ] || kind=ship
 
   snapshot_task_generation_is_current "$meta" "$id" || generation_current=0
@@ -1295,11 +1564,12 @@ task_json_row() {  # <captured-meta> <id>
 }
 
 task_json_lines() {
-  local index=0
+  local index=0 id
   local -a row_files=()
   [ "$SNAPSHOT_TASK_META_COUNT" -gt 0 ] || { jq -n '[]'; return; }
   while [ "$index" -lt "$SNAPSHOT_TASK_META_COUNT" ]; do
-    row_files[index]="$SNAPSHOT_TASK_DIR/$(basename "${SNAPSHOT_TASK_METAS[index]}" .meta).row"
+    id=${SNAPSHOT_TASK_METAS[index]##*/}
+    row_files[index]="$SNAPSHOT_TASK_DIR/${id%.meta}.row"
     index=$((index + 1))
   done
   jq -s 'sort_by(.id)' "${row_files[@]}"
