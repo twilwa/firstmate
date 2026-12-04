@@ -109,6 +109,7 @@ Each effective `FM_HOME` contains private operational directories.
 - Inactive terminal-outcome receipts under `state/terminal-outcomes/`.
 - Enabled extension working namespaces under `state/extensions/`.
 - Parent-side remote ledger copies under `state/secondmate-summary-cache/`.
+- The fleet snapshot's per-task row cache under `state/fleet-snapshot-task-cache/` ([`bin/fm-fleet-snapshot.sh` header](../bin/fm-fleet-snapshot.sh) owns its key, format, and lifecycle).
 - One-shot Bearings reconcile requests under `state/reconcile-notify/`.
 - Private secondmate config-reread generations with their retry and quarantine state.
 - Per-task steering-inbox records under `state/<id>.inbox/` (`bin/fm-task-inbox-lib.sh`).
