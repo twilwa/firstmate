@@ -935,9 +935,10 @@ prefetch_task_observations() {  # <meta> <id> [<cache-key>]
 # run in batches of up to FM_SNAPSHOT_LOCAL_READ_CONCURRENCY tasks and each batch
 # waits for its slowest task, so a fleet pays its slowest task once per batch
 # rather than every task's no-mistakes response window and status history in
-# series, while every command bound remains owned by fm-timeout-lib.sh. The fold
-# still scans each task's whole history, so a batch's cost grows with its longest
-# accumulated history.
+# series, while every command bound remains owned by fm-timeout-lib.sh. The
+# status-history fold runs only on a row-cache miss, when the task's metadata or
+# status changed; the bounded current-state read still scans the task's whole
+# history on every run, so a batch's cost still grows with its longest history.
 prefetch_task_current_states() {
   local meta captured_meta id key active=0 index=0 glob_index=0 rc=0
   local -a pids=() glob_metas=()
