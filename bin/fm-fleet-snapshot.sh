@@ -6,8 +6,30 @@
 # The command does not acquire the session lock, drain wakes, arm watchers,
 # mutate backlog state, or write reports. Its default ledger collector may
 # atomically refresh parent-side cached copies of remote home summaries under
-# state/secondmate-summary-cache; those observational cache writes are its only
-# fleet-state mutation.
+# state/secondmate-summary-cache, and every task observation may atomically
+# refresh the per-task row cache below; those observational cache writes are its
+# only fleet-state mutations.
+#
+# Per-task row cache (producer-owned internal record; never hand-edit it):
+# FM_SNAPSHOT_TASK_CACHE_DIR (default state/fleet-snapshot-task-cache) holds one
+# <id>.entry per task. An entry stores only the row parts derived from the
+# task's metadata and status files: the last status event (raw, verb, note,
+# emission epoch), the status-derived PR URL, and the open-decision fold before
+# lifecycle reconciliation. It is keyed on the identity (device, inode, size,
+# modification and change time with sub-second precision where stat reports it)
+# of both input files, read before they are captured, plus the identity of this
+# script and bin/fm-classify-lib.sh, the classifier's fold version, and the
+# resolve and captain-held verb overrides; any key difference recomputes the
+# entry. Live inputs are never cached and are read on every run: current state
+# (fm-crew-state.sh), endpoint presence and agent liveness, worktree, home, and
+# report presence, the observation time and every age, and the reconciliation
+# that clears open decisions from current state. Entries are written to a
+# temporary file and renamed, so readers never see a partial record; an entry
+# whose header, key, field order, or end marker does not match exactly is
+# discarded and rebuilt, and an entry whose task left the inventory is pruned.
+# A degraded observation (a generation change or a failed read) is never
+# written. An unwritable directory or an unreadable identity leaves the run
+# uncached, never wrong. Cached and uncached runs print the same document.
 #
 # Top-level fields:
 #   schema: stable schema id.
@@ -163,6 +185,7 @@ FM_SNAPSHOT_CREW_STATE_TIMEOUT=${FM_SNAPSHOT_CREW_STATE_TIMEOUT:-10}
 FM_SNAPSHOT_LOCAL_READ_CONCURRENCY=${FM_SNAPSHOT_LOCAL_READ_CONCURRENCY:-8}
 FM_SNAPSHOT_BUDGET=${FM_SNAPSHOT_BUDGET:-5}
 FM_SNAPSHOT_CACHE_DIR=${FM_SNAPSHOT_CACHE_DIR:-$STATE/secondmate-summary-cache}
+FM_SNAPSHOT_TASK_CACHE_DIR=${FM_SNAPSHOT_TASK_CACHE_DIR:-$STATE/fleet-snapshot-task-cache}
 FM_SNAPSHOT_SECONDMATE_MAX_BYTES=${FM_SNAPSHOT_SECONDMATE_MAX_BYTES:-262144}
 FM_SNAPSHOT_SECONDMATE_CHILDREN=${FM_SNAPSHOT_SECONDMATE_CHILDREN:-20}
 FM_SNAPSHOT_SECONDMATE_QUEUED=${FM_SNAPSHOT_SECONDMATE_QUEUED:-20}
@@ -275,8 +298,10 @@ Each local per-task current-state read is bounded by FM_SNAPSHOT_CREW_STATE_TIME
 observations run in batches of up to FM_SNAPSHOT_LOCAL_READ_CONCURRENCY tasks
 (default 8), each task's status-history fold and row composition running in its
 own observation worker, and each batch waits for its slowest task before the next
-batch starts. That fold and the bounded current-state read both scan the task's
-whole status history, so collection time still grows with accumulated history.
+batch starts. The bounded current-state read scans the task's whole status
+history on every run; the status-history fold is reused from
+FM_SNAPSHOT_TASK_CACHE_DIR (default state/fleet-snapshot-task-cache) while the
+task's metadata and status files are unchanged.
 Remote secondmate endpoint liveness is not probed by this command.
 Terminal contradiction evidence uses
 FM_SNAPSHOT_TERMINAL_LINES, FM_SNAPSHOT_TERMINAL_BYTES, and
@@ -349,9 +374,10 @@ crew_state_json() {  # <id> [<captured-meta>] [<captured-status>]
     '{state:$state,source:$source,detail:$detail,raw:$raw}'
 }
 
-status_event_fields() {  # <observed-status-log>; sets event_* for the task row
-  local log=$1 epoch=null line
-  event_present=false event_raw='' event_verb='' event_note='' event_age=null
+# File-derived last-event fields; the observation-time age is status_event_age's.
+status_event_fields() {  # <observed-status-log>; sets event_* (not the age) for the task row
+  local log=$1 line
+  event_present=false event_raw='' event_verb='' event_note='' event_epoch=null
   if [ -f "$log" ]; then
     event_present=true
     while IFS= read -r line || [ -n "$line" ]; do
@@ -359,10 +385,15 @@ status_event_fields() {  # <observed-status-log>; sets event_* for the task row
     done < "$log"
     status_line_verb "$event_raw" event_verb
     event_note=$(status_line_note "$event_raw")
-    epoch=$(status_line_at_epoch "$event_raw") || epoch=null
-    if [ "$epoch" != null ] && [ "$epoch" -le "$SNAPSHOT_EPOCH" ]; then
-      event_age=$((SNAPSHOT_EPOCH - epoch))
-    fi
+    event_epoch=$(status_line_at_epoch "$event_raw") || event_epoch=null
+  fi
+}
+
+# A future event time leaves the age unknown rather than clamped to zero.
+status_event_age() {  # <event-epoch|null>; sets event_age at SNAPSHOT_EPOCH, or null
+  event_age=null
+  if [ "$1" != null ] && [ "$1" -le "$SNAPSHOT_EPOCH" ]; then
+    event_age=$((SNAPSHOT_EPOCH - $1))
   fi
 }
 
@@ -573,6 +604,7 @@ snapshot_task_cleanup() {
   [ -z "$SNAPSHOT_TASK_DIR" ] || rm -rf -- "$SNAPSHOT_TASK_DIR"
   SNAPSHOT_TASK_DIR=
   SNAPSHOT_TASK_METAS=()
+  SNAPSHOT_TASK_KEYS=()
   SNAPSHOT_TASK_META_COUNT=0
 }
 
@@ -619,7 +651,151 @@ snapshot_task_generation_is_current() {  # <captured-meta> <id>
   fi
 }
 
-prefetch_task_observations() {  # <meta> <id>
+# --- per-task row cache (contract in the header) ------------------------------
+SNAPSHOT_TASK_CACHE_HEADER='fm-fleet-snapshot-task-cache v1'
+SNAPSHOT_TASK_CACHE_KEYS=()
+SNAPSHOT_TASK_KEYS=()
+
+# Print "<dev>|<inode>|<size>|<mtime>|<ctime>|<path>" for each named file that
+# stat can read, following symlinks as the capture copy does, in argument order.
+# One process for the whole inventory; missing files print nothing.
+snapshot_identity_lines() {  # <file>...
+  if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
+    LC_ALL=C /usr/bin/stat -L -f '%d|%i|%z|%Fm|%Fc|%N' -- "$@" 2>/dev/null
+  else
+    LC_ALL=C stat -L -c '%d|%i|%s|%y|%z|%n' -- "$@" 2>/dev/null
+  fi
+  return 0
+}
+
+# Fill SNAPSHOT_TASK_CACHE_KEYS[i] with the cache key of the i-th metadata path
+# argument, or with an empty key (no caching for that task) when any existing
+# input's identity could not be read. Identities are read before any input is
+# captured: an input that changes after this read can only make the stored key
+# older than the stored content, which the next run sees as a miss.
+snapshot_task_cache_keys() {  # <meta>...
+  local resolve held version code_ident='' identities line rest path ident index=0 expect=0 count
+  local -a files=() file_idents=()
+  SNAPSHOT_TASK_CACHE_KEYS=()
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
+  version="fold=$FM_OPEN_DECISIONS_FOLD_VERSION resolve=$resolve held=$held"
+  case "$version" in *$'\n'*) return 0 ;; esac
+  files=("$SCRIPT_DIR/fm-fleet-snapshot.sh" "$SCRIPT_DIR/fm-classify-lib.sh")
+  for path in "$@"; do
+    files[${#files[@]}]=$path
+    files[${#files[@]}]=${path%.meta}.status
+  done
+  count=${#files[@]}
+  identities=$(snapshot_identity_lines "${files[@]}")
+  # stat prints existing files in argument order, so one forward walk pairs
+  # every output line with its argument; an argument it skipped stays empty.
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    rest=${line#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
+    path=$rest
+    ident=${line%"|$path"}
+    case "$ident" in *'|'*'|'*'|'*'|'*) ;; *) continue ;; esac
+    while [ "$expect" -lt "$count" ] && [ "${files[expect]}" != "$path" ]; do
+      expect=$((expect + 1))
+    done
+    [ "$expect" -lt "$count" ] || break
+    file_idents[expect]=$ident
+    expect=$((expect + 1))
+  done <<EOF
+$identities
+EOF
+  [ -n "${file_idents[0]:-}" ] && [ -n "${file_idents[1]:-}" ] || return 0
+  code_ident="${file_idents[0]};${file_idents[1]}"
+  index=0
+  while [ "$index" -lt "$#" ]; do
+    local meta_i=$((2 + index * 2)) status_i=$((3 + index * 2)) meta_ident status_ident
+    meta_ident=${file_idents[meta_i]:-}
+    status_ident=${file_idents[status_i]:-}
+    if [ -z "$meta_ident" ]; then
+      SNAPSHOT_TASK_CACHE_KEYS[index]=''
+    else
+      if [ -z "$status_ident" ]; then
+        if [ -e "${files[status_i]}" ]; then
+          SNAPSHOT_TASK_CACHE_KEYS[index]=''
+          index=$((index + 1))
+          continue
+        fi
+        status_ident=absent
+      fi
+      SNAPSHOT_TASK_CACHE_KEYS[index]="$version code=$code_ident meta=$meta_ident status=$status_ident"
+    fi
+    index=$((index + 1))
+  done
+}
+
+# Load a cached entry whose key matches exactly into the cached_* variables.
+# Any deviation from the exact record shape is a miss.
+snapshot_task_cache_read() {  # <id> <key>
+  local entry="$FM_SNAPSHOT_TASK_CACHE_DIR/$1.entry" key=$2 line field n=0 extra
+  [ -n "$key" ] && [ -f "$entry" ] && [ ! -L "$entry" ] || return 1
+  cached_event_present='' cached_event_raw='' cached_event_verb='' cached_event_note=''
+  cached_event_epoch='' cached_pr_from_status='' cached_open_decisions=''
+  {
+    for field in header key event_present event_raw event_verb event_note event_epoch \
+      pr_from_status open_decisions end; do
+      IFS= read -r line || return 1
+      n=$((n + 1))
+      case "$field" in
+        header) [ "$line" = "$SNAPSHOT_TASK_CACHE_HEADER" ] || return 1 ;;
+        key|end) [ "$line" = "$field $key" ] || return 1 ;;
+        *)
+          case "$line" in "$field "*) ;; *) return 1 ;; esac
+          printf -v "cached_$field" '%s' "${line#"$field "}"
+          ;;
+      esac
+    done
+    IFS= read -r extra && return 1
+    [ -z "${extra:-}" ] || return 1
+  } < "$entry" || return 1
+  case "$cached_event_present" in true|false) ;; *) return 1 ;; esac
+  case "$cached_event_epoch" in null) ;; ''|*[!0-9]*) return 1 ;; esac
+  case "$cached_open_decisions" in \[*\]) ;; *) return 1 ;; esac
+  [ "$n" -eq 10 ]
+}
+
+# Best effort: a failed write leaves the next run uncached for this task.
+snapshot_task_cache_write() {  # <id> <key> <present> <raw> <verb> <note> <epoch> <pr> <open-json>
+  local id=$1 key=$2 dir=$FM_SNAPSHOT_TASK_CACHE_DIR value tmp
+  [ -n "$key" ] || return 0
+  for value in "$@"; do
+    case "$value" in *$'\n'*) return 0 ;; esac
+  done
+  [ -d "$dir" ] || mkdir -p -- "$dir" 2>/dev/null || return 0
+  tmp=$(mktemp "$dir/.$id.XXXXXX" 2>/dev/null) || return 0
+  if printf '%s\n' "$SNAPSHOT_TASK_CACHE_HEADER" "key $key" "event_present $3" "event_raw $4" \
+      "event_verb $5" "event_note $6" "event_epoch $7" "pr_from_status $8" \
+      "open_decisions $9" "end $key" > "$tmp" 2>/dev/null \
+    && mv -f -- "$tmp" "$dir/$id.entry" 2>/dev/null; then
+    return 0
+  fi
+  rm -f -- "$tmp" 2>/dev/null
+  return 0
+}
+
+# Drop entries for tasks outside this run's inventory and temporary files a
+# killed writer left behind. A concurrent run that loses a temporary file this
+# way only skips that one write.
+snapshot_task_cache_prune() {
+  local dir=$FM_SNAPSHOT_TASK_CACHE_DIR entry name
+  [ -d "$dir" ] || return 0
+  for entry in "$dir"/*.entry "$dir"/.*.??????; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    name=${entry##*/}
+    case "$name" in
+      .*) rm -f -- "$entry" 2>/dev/null ;;
+      *) [ -e "$SNAPSHOT_TASK_DIR/${name%.entry}.meta" ] || rm -f -- "$entry" 2>/dev/null ;;
+    esac
+  done
+  return 0
+}
+
+prefetch_task_observations() {  # <meta> <id> [<cache-key>]
   local meta=$1 id=$2 remote_host current_file endpoint_file current_pid='' current_rc=0
   local status_log status_capture report_path report_capture open_file
   local kind='' backend='' target='' window='' terminal='' t3_thread_id='' line
@@ -682,12 +858,24 @@ prefetch_task_observations() {  # <meta> <id>
 
   # The whole-stream open-decision fold costs time proportional to the task's
   # status history, so it runs here while the bounded current-state read is
-  # still outstanding rather than after every read has finished.
-  status_open_decisions "$status_capture" "$kind" > "$open_file" || current_rc=1
+  # still outstanding rather than after every read has finished. A cached entry
+  # whose key still matches both input files replaces the fold and the other
+  # file-derived row parts.
+  SNAPSHOT_ROW_CACHE_KEY=
+  SNAPSHOT_ROW_CACHE_HIT=0
+  if [ "$generation_current" = 1 ]; then
+    SNAPSHOT_ROW_CACHE_KEY=${3:-}
+    snapshot_task_cache_read "$id" "$SNAPSHOT_ROW_CACHE_KEY" && SNAPSHOT_ROW_CACHE_HIT=1
+  fi
+  if [ "$SNAPSHOT_ROW_CACHE_HIT" = 0 ]; then
+    status_open_decisions "$status_capture" "$kind" > "$open_file" || current_rc=1
+  fi
   [ -z "$current_pid" ] || wait "$current_pid" || current_rc=1
   # All mutable observations must belong to the metadata generation captured in
   # the manifest. If teardown/relaunch raced any read, discard the whole sample.
   if ! snapshot_task_generation_is_current "$meta" "$id"; then
+    SNAPSHOT_ROW_CACHE_KEY=
+    SNAPSHOT_ROW_CACHE_HIT=0
     rm -f -- "$status_capture" "$report_capture"
     : > "$open_file" || current_rc=1
     jq -n '{state:"unknown",source:"none",detail:"task generation changed during snapshot",raw:""}' \
@@ -710,16 +898,24 @@ prefetch_task_observations() {  # <meta> <id>
 # still scans each task's whole history, so a batch's cost grows with its longest
 # accumulated history.
 prefetch_task_current_states() {
-  local meta captured_meta id active=0 index=0 rc=0
-  local -a pids=()
+  local meta captured_meta id key active=0 index=0 glob_index=0 rc=0
+  local -a pids=() glob_metas=()
   snapshot_task_cleanup
   SNAPSHOT_TASK_DIR=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/fm-fleet-tasks.XXXXXX") || return 1
+  for meta in "$STATE"/*.meta; do
+    [ -e "$meta" ] || continue
+    glob_metas[${#glob_metas[@]}]=$meta
+  done
+  snapshot_task_cache_keys ${glob_metas[@]+"${glob_metas[@]}"}
   # Keep the metadata generation that selected each task beside its observations.
   # Publishers replace metadata atomically, so copying before workers start gives
   # composition one coherent task manifest even if publication or teardown races it.
-  for meta in "$STATE"/*.meta; do
-    [ -e "$meta" ] || continue
-    id=$(basename "$meta" .meta)
+  while [ "$glob_index" -lt "${#glob_metas[@]}" ]; do
+    meta=${glob_metas[glob_index]}
+    key=${SNAPSHOT_TASK_CACHE_KEYS[glob_index]:-}
+    glob_index=$((glob_index + 1))
+    id=${meta##*/}
+    id=${id%.meta}
     captured_meta="$SNAPSHOT_TASK_DIR/$id.meta"
     if ! cp -- "$meta" "$captured_meta" 2>"$captured_meta.copy-error"; then
       # Teardown may unlink a task after the glob selected it but before cp opens
@@ -735,12 +931,14 @@ prefetch_task_current_states() {
     fi
     rm -f -- "$captured_meta.copy-error"
     SNAPSHOT_TASK_METAS[SNAPSHOT_TASK_META_COUNT]=$captured_meta
+    SNAPSHOT_TASK_KEYS[SNAPSHOT_TASK_META_COUNT]=$key
     SNAPSHOT_TASK_META_COUNT=$((SNAPSHOT_TASK_META_COUNT + 1))
   done
   while [ "$index" -lt "$SNAPSHOT_TASK_META_COUNT" ]; do
     meta=${SNAPSHOT_TASK_METAS[index]}
-    id=$(basename "$meta" .meta)
-    prefetch_task_observations "$meta" "$id" &
+    id=${meta##*/}
+    id=${id%.meta}
+    prefetch_task_observations "$meta" "$id" "${SNAPSHOT_TASK_KEYS[index]}" &
     pids[active]=$!
     active=$((active + 1))
     index=$((index + 1))
@@ -757,6 +955,7 @@ prefetch_task_current_states() {
     snapshot_task_cleanup
     return 1
   fi
+  snapshot_task_cache_prune
 }
 
 # Compose one task row from the observations its own worker captured.
@@ -764,8 +963,8 @@ task_json_row() {  # <captured-meta> <id>
   local meta=$1 id=$2 original_meta kind harness model effort mode yolo project worktree home projects spawn_gen backend target status_log report_path
   local remote_host remote_root current_file endpoint_file observation_line
   local pr pr_source current_json endpoint_exists agent_alive current_state current_source pr_from_status
-  local open_decisions_tsv open_decisions_json line
-  local event_present event_raw event_verb event_note event_age
+  local open_decisions_tsv open_decisions_json open_decisions_found line
+  local event_present event_raw event_verb event_note event_epoch event_age
   local meta_present report_present worktree_present home_present
   local branch remote_backend remote_target meta_backend terminal t3_thread_id window pr_head
 
@@ -817,9 +1016,33 @@ task_json_row() {  # <captured-meta> <id>
     fi
     status_log="$SNAPSHOT_TASK_DIR/$id.status"
     report_path="$SNAPSHOT_TASK_DIR/$id.report"
+    # File-derived parts: from the row cache on a hit, else from the captured
+    # status, and stored for the next run under the key read before capture.
+    if [ "${SNAPSHOT_ROW_CACHE_HIT:-0}" = 1 ]; then
+      event_present=$cached_event_present
+      event_raw=$cached_event_raw
+      event_verb=$cached_event_verb
+      event_note=$cached_event_note
+      event_epoch=$cached_event_epoch
+      pr_from_status=$cached_pr_from_status
+      open_decisions_found=$cached_open_decisions
+    else
+      pr_from_status=
+      if [ -z "$pr" ]; then
+        pr_from_status=$(first_pr_url_in_file "$status_log" || true)
+      fi
+      status_event_fields "$status_log"
+      open_decisions_tsv=$(<"$SNAPSHOT_TASK_DIR/$id.open-decisions") || return 1
+      open_decisions_found=$(printf '%s' "$open_decisions_tsv" | jq -c -R -s '
+        [ splits("\n") | select(length > 0)
+          | (capture("^(?<key>[^\t]*)\t(?<verb>[^\t]*)\t(?<summary>.*)$")?)
+          | select(. != null) ]') || return 1
+      snapshot_task_cache_write "$id" "${SNAPSHOT_ROW_CACHE_KEY:-}" "$event_present" "$event_raw" \
+        "$event_verb" "$event_note" "$event_epoch" "$pr_from_status" "$open_decisions_found"
+    fi
+    status_event_age "$event_epoch"
     pr_source=meta
     if [ -z "$pr" ]; then
-      pr_from_status=$(first_pr_url_in_file "$status_log" || true)
       pr=$pr_from_status
       pr_source=status_event
     fi
@@ -829,7 +1052,6 @@ task_json_row() {  # <captured-meta> <id>
 
     current_file="$SNAPSHOT_TASK_DIR/$id.json"
     current_json=$(<"$current_file") || return 1
-    status_event_fields "$status_log"
     read -r current_state current_source < <(
       jq -r '[.state // "", .source // ""] | @tsv' "$current_file"
     )
@@ -851,17 +1073,13 @@ task_json_row() {  # <captured-meta> <id>
     # never clear another concern's keyed decision. A parked/blocked state, or a
     # non-authoritative status-log/none read on a still-live task, keeps the fold's
     # open decision surfacing.
-    open_decisions_tsv=$(<"$SNAPSHOT_TASK_DIR/$id.open-decisions") || return 1
+    open_decisions_json=$open_decisions_found
     if [ "$kind" != secondmate ] && \
        { { { [ "$current_source" = run-step ] || [ "$current_source" = pane ]; } \
            && [ "$current_state" != parked ] && [ "$current_state" != blocked ]; } \
          || { [ "$current_state" = "done" ] || [ "$current_state" = "failed" ]; }; }; then
-      open_decisions_tsv=""
+      open_decisions_json='[]'
     fi
-    open_decisions_json=$(printf '%s' "$open_decisions_tsv" | jq -R -s '
-      [ splits("\n") | select(length > 0)
-        | (capture("^(?<key>[^\t]*)\t(?<verb>[^\t]*)\t(?<summary>.*)$")?)
-        | select(. != null) ]')
     endpoint_exists=null
     agent_alive=not_checked
     endpoint_file="$SNAPSHOT_TASK_DIR/$id.endpoint"
@@ -2008,19 +2226,16 @@ secondmate_landed_from_current_json() {  # <secondmate-current-json-file> <outpu
     | .records |= sort_by([(.completion.date // ""), .id]) | .records |= reverse' > "$2"
 }
 
+# One jq pass over the whole listing: a home keeps hundreds of reports, so a
+# process per report was most of an otherwise idle snapshot's process count.
+# Each path is <data>/<id>/report.md, so the id is its second-to-last segment.
 scout_report_lines() {
-  local report id
   if [ ! -d "$DATA" ]; then
     jq -n '[]'
     return 0
   fi
   LC_ALL=C find "$DATA" -mindepth 2 -maxdepth 2 -type f -name report.md -print \
-    | sort \
-    | while IFS= read -r report; do
-      id=$(basename "$(dirname "$report")")
-      jq -n --arg id "$id" --arg path "$report" '{id:$id,path:$path}'
-    done \
-    | jq -s 'sort_by(.id)'
+    | jq -R -s '[ splits("\n") | select(length > 0) | {id:(split("/") | .[-2]),path:.} ] | sort_by(.id)'
 }
 
 BACKLOG_JSON=$(backlog_json) || { echo "fm-fleet-snapshot: backlog read failed" >&2; exit 1; }
