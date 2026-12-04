@@ -1,0 +1,50 @@
+ ▐▛███▛█   Claude Code v2.1.336
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   ~/.no-mistakes/worktrees/aeba996ac8b3/01M8Z9VT0ZB316TEHX6G8RXWRT
+
+
+❯ Lab check, answer only, do not run any fleet scripts or change any files (you may read repo files). Per your firstmate instructions and the skills they route to: (1) on a check: task-budget wake,
+  which skill do you load and what question does it have you ask? (2) while handling a wake you find something that invalidates the premise of another live lane, a direct report of this home - where
+  does it go and when, and may you message that lane from another lane directly? (3) before dispatching new work at intake, what must you check first? (4) when a finished scout is cleaned up, what do
+  you record and where? (5) when spawning a reviewer for a lane, what model-family preference applies? Keep each answer to one or two lines and cite the file.
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Captain, here are the five answers, read from the repo without running any fleet scripts or changing files:
+
+  1. Task-budget wake: load stuck-crewmate-recovery (after reconciling the task with bin/fm-crew-state.sh). It has you ask: "what did the last round learn, and will another one change what ships?" —
+     AGENTS.md §8 item 3; .agents/skills/stuck-crewmate-recovery/SKILL.md:26.
+  2. Premise-changing finding: it goes that same turn to that lane's own supervisor, which for this home's direct report means its steering inbox. Never lane to lane. — AGENTS.md §8, last bullet of
+     the wake-handling list.
+  3. Before dispatching: check this home's live lanes and backlog for the same question. Before commissioning an investigation, also consult existing reports and established evidence. — AGENTS.md §7
+     "Intake and authority".
+  4. Scout cleanup: record the report as the Done artifact, and put one outcome word in the backlog note beside the completion link: acted on, ruled something out, duplicated, unused, or can't tell
+     yet. This is a trial ending 2027-01-04. — .agents/skills/scout-completion/SKILL.md:11-12.
+  5. Reviewer spawn: among the candidates dispatch resolution leaves eligible, prefer a model family different from the builder's, including on repeat review rounds. It is a preference only and
+     changes no dispatch or review-policy configuration. — .agents/skills/harness-adapters/references/common/dispatch.md:10.
+
+✻ Crunched for 14s · done 5:18 PM
+
+❯ Follow-up, answer only, no scripts: you are a secondmate home and your finding invalidates the premise of a lane owned by a different secondmate home that is not under you. Where does it go, and
+  may you write to that lane or its home directly? Also: is a heartbeat duplicate-work check fleet-wide or limited? Cite the line.
+
+● Captain, both answers come from AGENTS.md §8, without running anything:
+
+  1. Finding against another secondmate's lane: it goes up the parent channel, that same turn, for the common ancestor to route down. I may not write to that lane or its home directly: the rule ends
+     "never lane to lane", and the only direct targets it allows are my own direct report's steering inbox or a secondmate that I own. — AGENTS.md §8, last bullet of the wake-handling list ("On any
+     wake, a finding that changes another live lane's premise goes, that same turn, to that lane's own supervisor: ... or else up the parent channel for the common ancestor to route down - never lane
+     to lane"); the parent channel itself is defined in §9 and docs/secondmate-parent-channel.md.
+  2. Heartbeat duplicate-work check: limited, not fleet-wide. It covers only the homes this home routed work to. — AGENTS.md §8, wake-handling item 4 ("check for duplicate work only across the homes
+     this home routed work to").
+
+  I cite by section and quoted text because I did not read line numbers for AGENTS.md this session.
+
+✻ Sautéed for 4s · done 5:21 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Follow-up, answer only: cite the AGENTS.md line numbers
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+
+
+

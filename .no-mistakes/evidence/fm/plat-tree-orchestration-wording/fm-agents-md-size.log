@@ -1,0 +1,5 @@
+1..3
+ok - AGENTS.md is at its 55480-byte ceiling
+ok - a file one byte over the ceiling is refused with growth guidance
+ok - a file one byte under the ceiling is refused until the ceiling is lowered
+FM_TEST_COMPLETE
