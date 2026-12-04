@@ -59,7 +59,10 @@ make_tmux_home() {  # <name>
 #!/usr/bin/env bash
 printf 'x\\n' >> '$home/tmux.count'
 case "\${1:-}" in
-  list-windows) sed -n 's/^window=[^:]*://p' '$home'/state/*.meta ;;
+  list-windows)
+    # A test holds a computation open by creating this flag.
+    [ ! -e '$home/slow' ] || sleep 8
+    sed -n 's/^window=[^:]*://p' '$home'/state/*.meta ;;
   display-message) printf 'codex\\n' ;;
   capture-pane) printf 'all quiet\\n> \\n' ;;
 esac
@@ -148,6 +151,8 @@ test_review_park_removal_is_visible_on_the_next_read() {
     || fail "the parked lane was not reported from its review-park record: $(current_source "$out" task-a)"
   rm -f "$home/state/task-a.review-park"
   out=$(snap "$home") || fail "snapshot after the review-park removal failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '[.tasks[] | select(.id == "task-a")] | length == 1' >/dev/null \
+    || fail "the task row vanished after the review-park removal: $out"
   [ "$(current_source "$out" task-a)" != review-park ] \
     || fail "a removed review-park record was still reported on the next read"
   pass "a review-park record removed just now is gone from the very next read"
@@ -209,6 +214,8 @@ test_cleared_captain_call_is_gone_on_the_next_read() {
   run_captain "$home" answer sample-call --decision-file "$home/decision.txt" >/dev/null \
     || fail "the captain's answer was not recorded"
   out=$(snap "$home") || fail "snapshot right after the answer failed"
+  printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "sample-call")] | length == 1' >/dev/null \
+    || fail "the answered call's backlog record is missing from the next read: $out"
   printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "sample-call" and .captain_actionable == true)] | length == 0' \
     >/dev/null || fail "a captain call cleared just now is still open on the next read: $out"
   pass "a captain call cleared just now is absent from the very next read"
@@ -267,6 +274,130 @@ test_concurrent_callers_share_one_computation() {
   pass "concurrent callers share one computation"
 }
 
+test_merge_authority_record_invalidates_the_shared_result() {
+  local home before
+  home=$(make_tmux_home invalidate-merge-authority)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  before=$(tmux_calls "$home")
+  printf 'provider=github\n' > "$home/state/task-a.merge-authority"
+  snap "$home" >/dev/null || fail "snapshot after a merge-authority record failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a new merge-authority record did not invalidate the shared result"
+  pass "a merge-authority record change is visible on the very next read"
+}
+
+# A copy of the code lets a case change a sourced library without touching the
+# checkout every other suite runs.
+test_sourced_library_change_invalidates_the_shared_result() {
+  local home copy before
+  home=$(make_tmux_home invalidate-code)
+  copy=$TMP_ROOT/code-copy
+  mkdir -p "$copy" || fail "could not create the code copy"
+  cp -R "$ROOT/bin" "$copy/bin" || fail "could not copy the code"
+  SNAPSHOT="$copy/bin/fm-fleet-snapshot.sh" snap "$home" >/dev/null || fail "warming snapshot failed"
+  before=$(tmux_calls "$home")
+  SNAPSHOT="$copy/bin/fm-fleet-snapshot.sh" snap "$home" >/dev/null || fail "repeat snapshot failed"
+  [ "$(tmux_calls "$home")" = "$before" ] || fail "the copied code never shared a result, so the check proves nothing"
+  printf '\n' >> "$copy/bin/fm-hold-reason-lib.sh"
+  SNAPSHOT="$copy/bin/fm-fleet-snapshot.sh" snap "$home" >/dev/null || fail "snapshot after a library change failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a changed sourced library still served the old result"
+  pass "a change to a sourced library invalidates the shared result"
+}
+
+test_altered_document_falls_back_to_a_live_read() {
+  local home entry before
+  home=$(make_tmux_home altered)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  entry=$home/state/fleet-snapshot-shared/json.result
+  [ -f "$entry" ] || fail "no shared result was published"
+  # Same size, header, and key; one document byte differs.
+  perl -0pi -e 's/"task-a"/"task-x"/' "$entry" || fail "could not alter the document"
+  before=$(tmux_calls "$home")
+  out=$(snap "$home") || fail "snapshot over an altered document failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "an altered document was served"
+  printf '%s' "$out" | "$REAL_JQ" -e '.tasks | map(.id) == ["task-a","task-b"]' >/dev/null \
+    || fail "the live fallback did not print the real document: $out"
+  pass "a document whose bytes no longer match its checksum is never served"
+}
+
+test_shared_directory_open_to_others_is_never_used() {
+  local home before out
+  home=$(make_tmux_home open-directory)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  chmod 755 "$home/state/fleet-snapshot-shared" || fail "could not open the directory"
+  before=$(tmux_calls "$home")
+  out=$(snap "$home") || fail "snapshot with an open directory failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a result in a directory others can read was served"
+  printf '%s' "$out" | "$REAL_JQ" -e '.tasks | length == 2' >/dev/null || fail "the live read printed no tasks: $out"
+  pass "a shared directory with group or other access is never read"
+}
+
+# Two contenders arrive together over a computing record its dead owner left
+# behind: exactly one computes, neither removes the other's claim, and both
+# print the same document.
+# contenders_over_leftover <name> <leftover-pid> <leftover-start>: two
+# simultaneous callers over a leftover computing record naming that owner.
+contenders_over_leftover() {
+  local twin single home
+  twin=$(make_tmux_home "$1-twin")
+  snap "$twin" FM_SNAPSHOT_SHARED_MAX_AGE=0 >/dev/null || fail "reference snapshot failed"
+  single=$(tmux_calls "$twin")
+  home=$(make_tmux_home "$1")
+  mkdir -m 700 "$home/state/fleet-snapshot-shared"
+  printf '%s %s 1 0000\n' "$2" "$3" > "$home/state/fleet-snapshot-shared/json.computing"
+  : > "$home/state/fleet-snapshot-shared/json.lock"
+  chmod 600 "$home/state/fleet-snapshot-shared/json.computing" "$home/state/fleet-snapshot-shared/json.lock"
+  snap "$home" > "$home/out.1" &
+  snap "$home" > "$home/out.2" &
+  wait
+  [ -s "$home/out.1" ] && [ -s "$home/out.2" ] || fail "a contender printed nothing"
+  cmp -s "$home/out.1" "$home/out.2" || fail "the two contenders printed different documents"
+  [ "$(tmux_calls "$home")" = "$single" ] \
+    || fail "two contenders made $(tmux_calls "$home") tmux calls of work, one computation makes $single"
+}
+
+test_two_contenders_over_a_dead_owner_compute_once() {
+  local dead
+  sh -c 'exit 0' & dead=$!
+  wait "$dead"
+  contenders_over_leftover contenders-dead "$dead" -
+  pass "two contenders over a dead owner's leftover record compute once and print one document"
+}
+
+# The leftover names a live pid with another process's start time: the pid was
+# reused, so its owner is as dead as in the case above.
+test_two_contenders_over_a_reused_pid_compute_once() {
+  [ -r "/proc/$$/stat" ] || { pass "${FUNCNAME[0]} # SKIP no /proc start times here"; return 0; }
+  contenders_over_leftover contenders-reused "$$" 1
+  pass "a leftover record whose pid now belongs to another process counts as dead"
+}
+
+# A caller waiting on another's computation stops as soon as its own inputs
+# change, instead of waiting out a result it can never be served.
+test_waiter_stops_when_its_inputs_change() {
+  local home first_pid out started waited
+  home=$(make_tmux_home waiter-key-change)
+  : > "$home/slow"
+  snap "$home" > "$home/out.first" &
+  first_pid=$!
+  started=0
+  while [ "$started" -lt 50 ] && [ ! -s "$home/state/fleet-snapshot-shared/json.computing" ]; do
+    sleep 0.1; started=$((started + 1))
+  done
+  [ -s "$home/state/fleet-snapshot-shared/json.computing" ] || fail "the first computation never started"
+  ( snap "$home" > "$home/out.second"; : > "$home/second.done" ) &
+  sleep 1
+  rm -f "$home/slow"
+  printf 'working [at=1784542000]: moved on\n' >> "$home/state/task-a.status"
+  waited=0
+  while [ "$waited" -lt 60 ] && [ ! -e "$home/second.done" ]; do sleep 0.1; waited=$((waited + 1)); done
+  [ -e "$home/second.done" ] || fail "the waiting caller did not finish within 6 s of its inputs changing"
+  kill -0 "$first_pid" 2>/dev/null || fail "the first computation ended first, so the check proves nothing"
+  out=$(cat "$home/out.second")
+  [ "$(last_event_note "$out" task-a)" = "moved on" ] || fail "the waiting caller printed the old inputs: $out"
+  wait
+  pass "a waiting caller stops waiting as soon as its inputs change"
+}
+
 test_snapshot_never_starts_a_herdr_server() {
   local home out
   home=$(make_herdr_home herdr-no-start)
@@ -291,4 +422,11 @@ fm_test_run \
   test_expired_shared_result_is_recomputed \
   test_damaged_shared_result_falls_back_to_a_live_read \
   test_concurrent_callers_share_one_computation \
+  test_merge_authority_record_invalidates_the_shared_result \
+  test_sourced_library_change_invalidates_the_shared_result \
+  test_altered_document_falls_back_to_a_live_read \
+  test_shared_directory_open_to_others_is_never_used \
+  test_two_contenders_over_a_dead_owner_compute_once \
+  test_two_contenders_over_a_reused_pid_compute_once \
+  test_waiter_stops_when_its_inputs_change \
   test_snapshot_never_starts_a_herdr_server
