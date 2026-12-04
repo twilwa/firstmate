@@ -9,6 +9,8 @@
 #   2. It still wakes: an append, a same-size replacement, a deleted seen
 #      marker, and a touched turn-ended file each wake the watcher on the
 #      next poll, exactly as without the gate.
+#   3. It scales: a fully memoized scan's cost grows about linearly with the
+#      number of keyed inputs, so the gate stays cheaper than the reads it skips.
 set -u
 
 # shellcheck source=tests/wake-helpers.sh
@@ -178,8 +180,62 @@ test_touched_turn_ended_wakes() {
   pass "a write to a settled turn-ended file still wakes"
 }
 
+# A home of <tasks> settled, reported tasks, each with a status file, a turn-ended
+# file and both seen markers: four stat lines per task.
+build_scale_state() { # <name> <tasks>
+  local dir n
+  dir=$(make_case "$1")
+  for n in $(seq 1 "$2"); do
+    printf 'working [at=%s]: started\n' "$(date +%s)" > "$dir/state/t$n.status"
+    : > "$dir/state/t$n.turn-ended"
+    prime_status_seen "$dir/state" "$dir/state/t$n.status"
+    file_sig "$dir/state/t$n.turn-ended" > "$dir/state/.seen-t${n}_turn-ended"
+  done
+  printf '%s' "$dir"
+}
+
+# CPU milliseconds of one fully memoized scan of <dir>'s state.
+memo_scan_cpu_ms() { # <dir>
+  FM_HOME="$1" FM_STATE_OVERRIDE="$1/state" bash -c '
+    . "$1/bin/fm-watch.sh" || exit 1
+    watch_scan_signals
+    [ -z "$SIGNAL_SCAN_OUT" ] || { echo "unexpected wake: $SIGNAL_SCAN_OUT" >&2; exit 1; }
+    memo=$SIGNAL_SCAN_MEMO
+    TIMEFORMAT="%3U %3S"
+    t=$( { time watch_scan_signals >/dev/null 2>&1; } 2>&1 )
+    [ -z "$SIGNAL_SCAN_OUT" ] || { echo "unexpected wake: $SIGNAL_SCAN_OUT" >&2; exit 1; }
+    [ "$SIGNAL_SCAN_MEMO" = "$memo" ] || { echo "the memo changed between settled scans" >&2; exit 1; }
+    case "$memo" in *$'"'"'\t'"'"'*) ;; *) echo "the gate never keyed an input" >&2; exit 1 ;; esac
+    set -- $t
+    echo $(( (10#${1%.*} * 1000 + 10#${1#*.}) + (10#${2%.*} * 1000 + 10#${2#*.}) ))
+  ' _ "$ROOT"
+}
+
+# The memoized scan runs on every poll, so its own lookup cost must not grow
+# faster than the inputs it keys: 20 to about 125 stat lines is about 6x the
+# work, and a per-lookup search of the whole stat text made it hundreds of
+# times slower.
+test_memoized_scan_scales_linearly() {
+  local small mid large t_small t_mid t_large floor
+  small=$(build_scale_state scale-20 5)
+  mid=$(build_scale_state scale-52 13)
+  large=$(build_scale_state scale-124 31)
+  sleep 3
+  t_small=$(memo_scan_cpu_ms "$small") || fail "scale: the 20-line scan failed"
+  t_mid=$(memo_scan_cpu_ms "$mid") || fail "scale: the 52-line scan failed"
+  t_large=$(memo_scan_cpu_ms "$large") || fail "scale: the 124-line scan failed"
+  printf 'memoized scan CPU: 20 lines %sms, 52 lines %sms, 124 lines %sms\n' "$t_small" "$t_mid" "$t_large"
+  floor=$t_small
+  [ "$floor" -ge 20 ] || floor=20
+  [ "$t_large" -le $((floor * 25)) ] \
+    || fail "scale: the memoized scan grew super-linearly (${t_small}ms at 20 lines, ${t_large}ms at 124)"
+  [ "$t_large" -le 2000 ] || fail "scale: a 124-line memoized scan cost ${t_large}ms of CPU"
+  pass "a memoized scan's cost grows about linearly with its stat lines"
+}
+
 test_settled_changes_wake_through_the_key
 test_gate_engages_and_an_append_wakes
 test_same_size_replacement_wakes
 test_deleted_seen_marker_wakes
 test_touched_turn_ended_wakes
+test_memoized_scan_scales_linearly

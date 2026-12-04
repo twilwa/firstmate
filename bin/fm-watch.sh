@@ -3400,35 +3400,50 @@ scan_signals() {
 # process alone: every watcher, including one re-armed after a wake, starts with
 # none.
 SIGNAL_SCAN_MEMO=
-SIGNAL_SCAN_STAT=
+SIGNAL_SCAN_PATHS=()
+SIGNAL_SCAN_RESTS=()
+SIGNAL_SCAN_CURSOR=0
 SIGNAL_SCAN_OUT=
 SIGNAL_SCAN_SETTLE_SECS=2
 
-# One stat for every path given, as "<path>TAB<mtime-s>TAB<ctime-s>TAB<key>"
-# lines in SIGNAL_SCAN_STAT (an unreadable path gets no line).
+# One stat for every path given, parsed once into SIGNAL_SCAN_PATHS[i] and
+# SIGNAL_SCAN_RESTS[i] = "<mtime-s>TAB<ctime-s>TAB<key>" (an unreadable path
+# gets no entry). Paths must hold no tab or newline.
 _signal_scan_stat() {  # <path>...
-  SIGNAL_SCAN_STAT=
+  local _ss_out _ss_line
+  SIGNAL_SCAN_PATHS=()
+  SIGNAL_SCAN_RESTS=()
+  SIGNAL_SCAN_CURSOR=0
   [ "$#" -gt 0 ] || return 0
   if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
-    SIGNAL_SCAN_STAT=$(LC_ALL=C /usr/bin/stat -f $'%N\t%m\t%c\t%d:%i:%z:%p:%u:%g:%l:%Fm:%Fc' -- "$@" 2>/dev/null)
+    _ss_out=$(LC_ALL=C /usr/bin/stat -f $'%N\t%m\t%c\t%d:%i:%z:%p:%u:%g:%l:%Fm:%Fc' -- "$@" 2>/dev/null)
   else
-    SIGNAL_SCAN_STAT=$(LC_ALL=C stat -c $'%n\t%Y\t%Z\t%d:%i:%s:%f:%u:%g:%h:%y:%z' -- "$@" 2>/dev/null)
+    _ss_out=$(LC_ALL=C stat -c $'%n\t%Y\t%Z\t%d:%i:%s:%f:%u:%g:%h:%y:%z' -- "$@" 2>/dev/null)
   fi
-  SIGNAL_SCAN_STAT=$'\n'"$SIGNAL_SCAN_STAT"$'\n'
+  while IFS= read -r _ss_line; do
+    case "$_ss_line" in *$'\t'*) ;; *) continue ;; esac
+    SIGNAL_SCAN_PATHS+=("${_ss_line%%$'\t'*}")
+    SIGNAL_SCAN_RESTS+=("${_ss_line#*$'\t'}")
+  done <<< "$_ss_out"
 }
 
-# <var> = the settled key of <path> from SIGNAL_SCAN_STAT. 1 when stat gave the
-# path no line; 2 when the line is malformed or not yet settled at <now>.
+# <var> = the settled key of <path> from the last _signal_scan_stat. 1 when stat
+# gave the path no line; 2 when the line is malformed or not yet settled at
+# <now>. Lookups usually follow stat order, so the search starts after the last
+# match and wraps once.
 _signal_scan_key_to() {  # <var> <path> <now>
-  local _sk_rest _sk_m _sk_c
+  local _sk_rest _sk_m _sk_c _sk_n=${#SIGNAL_SCAN_PATHS[@]} _sk_i=$SIGNAL_SCAN_CURSOR _sk_left
   printf -v "$1" '%s' ''
-  case "$2" in *$'\t'*|*$'\n'*|'') return 2 ;; esac
-  case "$SIGNAL_SCAN_STAT" in
-    *$'\n'"$2"$'\t'*) ;;
-    *) return 1 ;;
-  esac
-  _sk_rest=${SIGNAL_SCAN_STAT#*$'\n'"$2"$'\t'}
-  _sk_rest=${_sk_rest%%$'\n'*}
+  _sk_left=$_sk_n
+  while [ "$_sk_left" -gt 0 ]; do
+    [ "$_sk_i" -lt "$_sk_n" ] || _sk_i=0
+    [ "${SIGNAL_SCAN_PATHS[$_sk_i]}" = "$2" ] && break
+    _sk_i=$((_sk_i + 1))
+    _sk_left=$((_sk_left - 1))
+  done
+  [ "$_sk_left" -gt 0 ] || return 1
+  SIGNAL_SCAN_CURSOR=$((_sk_i + 1))
+  _sk_rest=${SIGNAL_SCAN_RESTS[$_sk_i]}
   _sk_m=${_sk_rest%%$'\t'*}
   _sk_rest=${_sk_rest#*$'\t'}
   _sk_c=${_sk_rest%%$'\t'*}
@@ -3454,8 +3469,8 @@ watch_scan_signals() {
     # key the next scan sees.
     for f in "$STATE"/*.status "$STATE"/*.turn-ended; do
       [ -e "$f" ] || [ -L "$f" ] || continue
-      # One stat line per path is only parseable when no path holds a newline.
-      case "$f" in *$'\n'*) gate=0; break ;; esac
+      # One stat line per path is only parseable when no path holds a tab or newline.
+      case "$f" in *$'\t'*|*$'\n'*) gate=0; break ;; esac
       fm_wake_signal_seen_path_to sf "$STATE" "$f"
       paths+=("$f" "$sf")
       case "$f" in
@@ -3463,8 +3478,8 @@ watch_scan_signals() {
       esac
     done
     if [ "$gate" = 1 ]; then
-      _signal_scan_stat ${paths[@]+"${paths[@]}"}
       fm_epoch_seconds_to now
+      _signal_scan_stat ${paths[@]+"${paths[@]}"}
     fi
   fi
   for f in "$STATE"/*.status "$STATE"/*.turn-ended; do
@@ -4000,15 +4015,7 @@ event_wait_or_sleep() {
 # step does not claim progress indefinitely. Trace is opt-in for diagnosis.
 watch_step_done() {
   [ "${FM_WATCH_STEP_ENABLED:-}" = 1 ] || return 0
-  # Opening an existing file with truncation marks its modification time
-  # (POSIX open(2), O_TRUNC), which is all a beacon reader looks at, with no
-  # fork of touch per step. A symlinked beacon keeps touch, which never
-  # truncates the file it points to.
-  if [ -L "$STATE/.last-watcher-beat" ]; then
-    touch "$STATE/.last-watcher-beat" || return 1
-  else
-    : > "$STATE/.last-watcher-beat" || return 1
-  fi
+  touch "$STATE/.last-watcher-beat" || return 1
   if [ -n "${FM_WATCH_TRACE:-}" ]; then
     printf '%s %s %s\n' "$(date +%s)" "$$" "$1" >> "$FM_WATCH_TRACE"
   fi
