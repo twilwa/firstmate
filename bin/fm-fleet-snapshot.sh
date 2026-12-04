@@ -11,15 +11,19 @@
 # only fleet-state mutations.
 #
 # Per-task row cache (producer-owned internal record; never hand-edit it):
-# state/fleet-snapshot-task-cache holds one <id>.entry per task. An entry stores only the row parts derived from the
-# task's metadata and status files: the last status event (raw, verb, note,
-# emission epoch), the status-derived PR URL, and the open-decision fold before
-# lifecycle reconciliation. It is keyed on the identity (device, inode, size,
-# modification and change time with sub-second precision where stat reports it)
-# of both input files, read before they are captured, plus the identity of this
+# state/fleet-snapshot-task-cache holds one <id>.entry per task. An entry stores
+# only the row parts derived from the task's metadata and status files: the last
+# status event (raw, verb, note, emission epoch), the status-derived PR URL, and
+# the open-decision fold before lifecycle reconciliation. It is keyed on the
+# identity (device, inode, size, modification and change time with sub-second
+# precision where stat reports it) of both input files, plus the identity of this
 # script and bin/fm-classify-lib.sh, the classifier's fold version, and the
 # resolve verb, captain-held verb, and reserved key prefix overrides; any key
-# difference recomputes the entry. Live inputs are never cached and are read on every run: current state
+# difference recomputes the entry. The input identities are read before the
+# files are captured and read again after the status file is captured; a hit
+# requires them to be unchanged across the capture, and a task whose inputs
+# changed meanwhile is computed from its captured copies and not written. Live
+# inputs are never cached and are read on every run: current state
 # (fm-crew-state.sh), endpoint presence and agent liveness, worktree, home, and
 # report presence, the observation time and every age, and the reconciliation
 # that clears open decisions from current state. Entries are written to a
@@ -668,13 +672,49 @@ snapshot_identity_lines() {  # <file>...
   return 0
 }
 
+# Split one snapshot_identity_lines line into snapshot_ident_path and
+# snapshot_ident; a line without all five identity fields fails.
+snapshot_identity_parse() {  # <line>
+  local rest=$1
+  [ -n "$rest" ] || return 1
+  rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
+  snapshot_ident_path=$rest
+  snapshot_ident=${1%"|$rest"}
+  case "$snapshot_ident" in *'|'*'|'*'|'*'|'*) return 0 ;; esac
+  return 1
+}
+
+# Succeed when <key> still ends with the current identities of the task's live
+# metadata and status files, built under the same rules as
+# snapshot_task_cache_keys.
+snapshot_task_cache_key_current() {  # <key> <meta> <status>
+  local key=$1 meta=$2 status=$3 identities line meta_ident='' status_ident=''
+  [ -n "$key" ] || return 1
+  identities=$(snapshot_identity_lines "$meta" "$status")
+  while IFS= read -r line; do
+    snapshot_identity_parse "$line" || continue
+    case "$snapshot_ident_path" in
+      "$meta") meta_ident=$snapshot_ident ;;
+      "$status") status_ident=$snapshot_ident ;;
+    esac
+  done <<EOF
+$identities
+EOF
+  [ -n "$meta_ident" ] || return 1
+  if [ -z "$status_ident" ]; then
+    [ ! -e "$status" ] || return 1
+    status_ident=absent
+  fi
+  [ "${key%" meta=$meta_ident status=$status_ident"}" != "$key" ]
+}
+
 # Fill SNAPSHOT_TASK_CACHE_KEYS[i] with the cache key of the i-th metadata path
 # argument, or with an empty key (no caching for that task) when any existing
 # input's identity could not be read. Identities are read before any input is
-# captured: an input that changes after this read can only make the stored key
-# older than the stored content, which the next run sees as a miss.
+# captured, and each worker checks them again with
+# snapshot_task_cache_key_current after its capture before trusting a hit.
 snapshot_task_cache_keys() {  # <meta>...
-  local resolve held reserved version code_ident='' identities line rest path ident index=0 expect=0 count
+  local resolve held reserved version code_ident='' identities line path ident index=0 expect=0 count
   local -a files=() file_idents=()
   SNAPSHOT_TASK_CACHE_KEYS=()
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
@@ -692,11 +732,9 @@ snapshot_task_cache_keys() {  # <meta>...
   # stat prints existing files in argument order, so one forward walk pairs
   # every output line with its argument; an argument it skipped stays empty.
   while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    rest=${line#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}; rest=${rest#*|}
-    path=$rest
-    ident=${line%"|$path"}
-    case "$ident" in *'|'*'|'*'|'*'|'*) ;; *) continue ;; esac
+    snapshot_identity_parse "$line" || continue
+    path=$snapshot_ident_path
+    ident=$snapshot_ident
     while [ "$expect" -lt "$count" ] && [ "${files[expect]}" != "$path" ]; do
       expect=$((expect + 1))
     done
@@ -866,6 +904,8 @@ prefetch_task_observations() {  # <meta> <id> [<cache-key>]
   SNAPSHOT_ROW_CACHE_HIT=0
   if [ "$generation_current" = 1 ]; then
     SNAPSHOT_ROW_CACHE_KEY=${3:-}
+    snapshot_task_cache_key_current "$SNAPSHOT_ROW_CACHE_KEY" "$STATE/$id.meta" "$status_log" \
+      || SNAPSHOT_ROW_CACHE_KEY=
     snapshot_task_cache_read "$id" "$SNAPSHOT_ROW_CACHE_KEY" && SNAPSHOT_ROW_CACHE_HIT=1
   fi
   if [ "$SNAPSHOT_ROW_CACHE_HIT" = 0 ]; then

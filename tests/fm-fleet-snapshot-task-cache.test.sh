@@ -15,6 +15,7 @@ NOW=2026-07-20T12:00:00Z
 NOW_EPOCH=1784548800
 
 REAL_JQ=$(type -P jq 2>/dev/null) || { echo "skip: jq not found"; exit 0; }
+REAL_STAT=$(type -P stat)
 
 make_fakebin() {  # <dir>
   local fb
@@ -42,7 +43,21 @@ SH
 printf 'x\n' >> "\${FM_TEST_JQ_COUNT:-/dev/null}"
 exec '$REAL_JQ' "\$@"
 SH
-  chmod +x "$fb/no-mistakes" "$fb/tmux" "$fb/jq"
+  # With FM_TEST_STAT_APPEND set, the first identity read appends
+  # FM_TEST_STAT_LINE to that file once it has printed, so the file changes
+  # after its cache key was read and before the task's worker captures it.
+  cat > "$fb/stat" <<SH
+#!/usr/bin/env bash
+'$REAL_STAT' "\$@"
+rc=\$?
+if [ -n "\${FM_TEST_STAT_APPEND:-}" ] && [ "\${3:-}" = '%d|%i|%s|%y|%z|%n' ] \\
+  && [ ! -e "\$FM_TEST_STAT_APPEND.appended" ]; then
+  : > "\$FM_TEST_STAT_APPEND.appended"
+  printf '%s\\n' "\$FM_TEST_STAT_LINE" >> "\$FM_TEST_STAT_APPEND"
+fi
+exit \$rc
+SH
+  chmod +x "$fb/no-mistakes" "$fb/tmux" "$fb/jq" "$fb/stat"
   printf '%s\n' "$fb"
 }
 
@@ -252,6 +267,32 @@ test_new_and_removed_tasks() {
   pass "new tasks appear, removed tasks disappear, and a reused id gets a fresh row"
 }
 
+test_input_changed_during_capture_is_recomputed() {
+  local home fakebin after marker
+  if [ "$(uname -s)" = Darwin ]; then
+    pass "skip: the identity-read seam uses GNU stat from PATH"
+    return 0
+  fi
+  home=$(make_home capture-race)
+  fakebin=$(make_fakebin "$home")
+  marker="$home/state/mate-a.status.appended"
+  snap "$home" "$fakebin" >/dev/null || fail "priming snapshot failed"
+  after=$(FM_TEST_STAT_APPEND="$home/state/mate-a.status" \
+    FM_TEST_STAT_LINE='needs-decision [at=1784544000] [key=late-call]: decide late' \
+    snap "$home" "$fakebin") || fail "snapshot with a status change during capture failed"
+  [ -e "$marker" ] || fail "fixture premise: the status file did not change after its key was read"
+  rm -f "$marker"
+  printf '%s' "$after" | "$REAL_JQ" -e '
+    .tasks[] | select(.id == "mate-a")
+    | (.hints.open_decisions | map(.key)) == ["api-shape","late-call"]
+      and .paths.status_log.last_event.state == "needs-decision"
+  ' >/dev/null || fail "a status change during capture was served from the stale row: $after"
+  assert_same_as_uncached "$home" "$fakebin" "$after" "status change during capture"
+  after=$(snap "$home" "$fakebin") || fail "snapshot after the capture race failed"
+  assert_same_as_uncached "$home" "$fakebin" "$after" "row after the capture race"
+  pass "a status change between the key read and the capture recomputes the row"
+}
+
 test_damaged_cache_is_discarded_and_rebuilt() {
   local home fakebin cache entry after damage count
   home=$(make_home damaged)
@@ -266,8 +307,12 @@ test_damaged_cache_is_discarded_and_rebuilt() {
       case "$damage" in
         garbage) printf 'not a cache record\n\x01\x02{"tasks":' > "$entry" ;;
         truncated) head -c 40 "$entry" > "$entry.cut" && mv "$entry.cut" "$entry" ;;
-        version) { printf 'fm-fleet-snapshot-task-cache v0\n'; tail -n +2 "$entry"; } > "$entry.old" \
-          && mv "$entry.old" "$entry" ;;
+        version)
+          # A stale payload under a still-matching key: only the header check
+          # can reject it.
+          { printf 'fm-fleet-snapshot-task-cache v0\n'; tail -n +2 "$entry" \
+              | sed 's/^open_decisions .*/open_decisions [{"key":"stale","verb":"blocked","summary":"x"}]/'; } \
+            > "$entry.old" && mv "$entry.old" "$entry" ;;
         empty) : > "$entry" ;;
       esac
     done
@@ -276,6 +321,8 @@ test_damaged_cache_is_discarded_and_rebuilt() {
     # trusted rather than discarded would surface a stale answer.
     printf '%s\n' "resolved [at=1784544000] [key=need-creds]: $damage handled" >> "$home/state/mate-b.status"
     after=$(snap "$home" "$fakebin") || fail "$damage: snapshot with a damaged cache failed"
+    printf '%s' "$after" | "$REAL_JQ" -e '[.tasks[].hints.open_decisions[].key] | index("stale") == null' \
+      >/dev/null || fail "$damage: a damaged cache record was served: $after"
     assert_same_as_uncached "$home" "$fakebin" "$after" "$damage cache record"
     after=$(snap "$home" "$fakebin") || fail "$damage: snapshot after rebuild failed"
     assert_same_as_uncached "$home" "$fakebin" "$after" "$damage cache record rebuilt"
@@ -309,5 +356,6 @@ fm_test_run \
   test_same_size_rewrite_with_restored_mtime_recomputes \
   test_changed_meta_recomputes_that_row \
   test_new_and_removed_tasks \
+  test_input_changed_during_capture_is_recomputed \
   test_damaged_cache_is_discarded_and_rebuilt \
   test_scout_reports_match_uncached_listing
