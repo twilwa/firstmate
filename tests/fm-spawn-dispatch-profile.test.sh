@@ -2587,7 +2587,7 @@ SH
 # parent's path overrides must reach none of it (issue #106).
 test_secondmate_raw_launch_with_builtin_removes_overrides() {
   local rec id sm out status result
-  id=raw-secondmate
+  id="raw-secondmate"
   rec=$(make_spawn_case "$id" codex "$id")
   read_case_record "$rec"
   sm="$CASE_DIR/secondmate-home"
