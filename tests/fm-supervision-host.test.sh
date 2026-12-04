@@ -16,30 +16,85 @@ set -u
 # shellcheck source=tests/supervision-host-helpers.sh
 . "$(dirname "${BASH_SOURCE[0]}")/supervision-host-helpers.sh"
 
-test_park_exit_probe_uses_half_second_child_sleeps() {
-  local home host_pid
+# A parked host's idle cost is its own child processes: it waits on the arm
+# rather than sampling it, and stops re-reading the arm's identity once the
+# arm runs its own script. The host's direct sleep and awk children are logged
+# through stand-ins that exec the real binaries by absolute path. POLL runs
+# well above the close-latency bound, so a host that slept a whole POLL and
+# then checked the arm would miss the bound by seconds.
+test_parked_host_waits_on_the_arm_without_polling() {
+  local home host_pid arm_pid tool real bash_version i gone_at seen_at timers poll=5
   home=$(make_home park-cadence attended)
-  cat > "$home/fakebin/sleep" <<'SH'
-#!/bin/bash
-pid=''
-if [ -f "$FM_HOME/probe-host" ]; then
-  IFS= read -r pid < "$FM_HOME/probe-host" || true
-  if [ "$PPID" = "$pid" ]; then
-    printf '%s\n' "$1" >> "$FM_HOME/park-sleeps"
-  fi
-fi
-exec /bin/sleep "$@"
-SH
-  chmod +x "$home/fakebin/sleep"
-  start_host "$home"
+  for tool in sleep awk; do
+    real=$(type -P "$tool") || fail "park-cadence: $tool not found"
+    {
+      printf '#!/usr/bin/env bash\n'
+      printf 'pid=\n'
+      printf 'if [ -f "$FM_HOME/probe-host" ]; then\n'
+      printf '  IFS= read -r pid < "$FM_HOME/probe-host" || true\n'
+      printf '  [ "$PPID" != "$pid" ] || printf "%%s %%s\\n" %q "${1:-}" >> "$FM_HOME/park-children"\n' "$tool"
+      printf 'fi\n'
+      printf 'exec %q "$@"\n' "$real"
+    } > "$home/fakebin/$tool"
+    chmod +x "$home/fakebin/$tool"
+  done
+  bash_version=$(PATH="$home/fakebin:$PATH" bash -c 'printf "%s %s" "${BASH_VERSINFO[0]}" "${BASH_VERSINFO[1]}"')
+  FM_SUPERVISION_HOST_POLL=$poll start_host "$home"
   wait_until 150 watcher_live "$home" || fail "park-cadence: no watcher started"
+  wait_until 200 grep -q '^watcher: started ' "$home/host.out" || fail "park-cadence: the arm never printed its status line"
   host_pid=$(awk -F '\t' '$1 == "host" { print $2; exit }' "$home/state/.supervision-host")
-  [ -n "$host_pid" ] || fail "park-cadence: no recorded host"
+  arm_pid=$(awk -F '\t' '$1 == "arm" { print $2; exit }' "$home/state/.supervision-host")
+  [ -n "$host_pid" ] && [ -n "$arm_pid" ] || fail "park-cadence: no recorded host and arm"
+  # The settling refresh runs on the first pass that sees the arm's output, at
+  # most one pass after the status line; every later pass must skip it. A
+  # pass refreshes before its wait, so no identity read may follow the second
+  # wait logged.
+  sleep $((poll + 1))
   printf '%s\n' "$host_pid" > "$home/probe-host"
-  wait_until 100 test -s "$home/park-sleeps" || fail "park-cadence: no child sleep observed"
-  [ "$(sort -u "$home/park-sleeps")" = 0.5 ] || fail "park-cadence: exit probing did not use half-second sleeps"
+  sleep $((poll * 2 + 2))
+  [ "$(awk '$1 == "sleep" { waits++; next } $1 == "awk" && waits >= 2 { late++ } END { print late + 0 }' "$home/park-children")" = 0 ] \
+    || fail "park-cadence: a parked host kept re-reading its settled arm's identity"$'\n'"$(cat "$home/park-children")"
+  case $bash_version in
+    [0-4]\ * | 5\ 0)
+      [ "$(awk '$1 == "sleep" { print $2 }' "$home/park-children" | sort -u)" = 0.5 ] \
+        || fail "park-cadence: Bash before 5.1 did not probe with half-second sleeps"
+      ;;
+    *)
+      [ "$(awk '$1 == "sleep" { print $2 }' "$home/park-children" | sort -u)" = "$poll" ] \
+        || fail "park-cadence: the host did not wait on the arm beside one POLL-second timer"$'\n'"$(cat "$home/park-children")"
+      timers=$(grep -c "^sleep " "$home/park-children")
+      [ "$timers" -le $(((poll * 2 + 2) / poll + 1)) ] \
+        || fail "park-cadence: the host started more than one timer per POLL ($timers in $((poll * 2 + 2))s)"
+      ;;
+  esac
+  # Close the arm just after the host starts a wait, so the whole POLL is still
+  # ahead of it: a host waiting on the arm reads the close at once, within the
+  # former half-second probe bound plus one second, while a host that sleeps
+  # out the POLL would take several seconds. The host drops the arm's record as
+  # soon as it has read the close.
+  i=$(grep -c '^sleep ' "$home/park-children")
+  wait_until 100 sh -c '[ "$(grep -c "^sleep " "$1")" -gt "$2" ]' _ "$home/park-children" "$i" \
+    || fail "park-cadence: the host started no further wait"
+  : > "$home/probe-host"
+  kill -TERM "$arm_pid" 2>/dev/null || fail "park-cadence: the arm was not running"
+  gone_at='' seen_at='' i=0
+  while [ "$i" -lt 300 ]; do
+    if [ -z "$gone_at" ] && ! ps -o stat= -p "$arm_pid" 2>/dev/null | grep -qv '^Z'; then
+      gone_at=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+    fi
+    if ! awk -F '\t' -v pid="$arm_pid" '$1 == "arm" && $2 == pid { found = 1 } END { exit !found }' "$home/state/.supervision-host" 2>/dev/null; then
+      seen_at=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+      break
+    fi
+    sleep 0.05
+    i=$((i + 1))
+  done
+  [ -n "$gone_at" ] && [ -n "$seen_at" ] || fail "park-cadence: the host never read the arm's close"
+  perl -e 'exit !($ARGV[1] - $ARGV[0] <= 1.5)' "$gone_at" "$seen_at" \
+    || fail "park-cadence: the host read the arm's close $(perl -e 'printf "%.2f", $ARGV[1] - $ARGV[0]' "$gone_at" "$seen_at")s after it exited"
+  wait_until_deadline 60 host_exited "$home" || fail "park-cadence: the host did not hand the arm's close back"
   stop_home_processes "$home"
-  pass "host: parked child-exit sampling uses ordinary half-second sleeps"
+  pass "host: a parked host waits on its arm without polling and reads its close within the bound"
 }
 
 test_attended_routine_wake_is_handled_on_the_engine_and_stays_off_main() {
@@ -938,7 +993,7 @@ test_engine_resolves_executable_past_a_shadowing_function() {
 
 fm_test_run \
   test_engine_resolves_executable_past_a_shadowing_function \
-  test_park_exit_probe_uses_half_second_child_sleeps \
+  test_parked_host_waits_on_the_arm_without_polling \
   test_attended_routine_wake_is_handled_on_the_engine_and_stays_off_main \
   test_host_stopped_right_after_a_handled_wake_exits_and_frees_the_queue \
   test_engine_in_another_time_zone_handles_its_granted_rows \

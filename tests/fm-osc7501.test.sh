@@ -1099,6 +1099,84 @@ t_grok_pane_drives_activity() {
   pass "activity: a grok worker reports working from its rendered pane"
 }
 
+# log_shims <dir> <log> <cmd...>: put a logging stand-in for each named
+# command in <dir>/bin. Each records its name in <log>, then runs the real
+# binary, resolved to an absolute path before <dir>/bin is ever on PATH.
+log_shims() {
+  local dir=$1 log=$2 cmd real
+  shift 2
+  mkdir -p "$dir/bin"
+  for cmd in "$@"; do
+    real=$(type -P "$cmd") || fail "log_shims: $cmd not found"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" %q >> %q\nexec %q "$@"\n' \
+      "$cmd" "$log" "$real" >"$dir/bin/$cmd"
+    chmod +x "$dir/bin/$cmd"
+  done
+}
+
+count_lines() { # <fixed-string> <file> -> matching line count, 0 when absent
+  local n
+  n=$(grep -cxF -- "$1" "$2" 2>/dev/null) || n=${n:-0}
+  printf '%s' "${n:-0}"
+}
+
+# The watcher ticks every interval for the worker's whole life, so a steady
+# tick must stay cheap: while the plan is unchanged the heartbeat resends the
+# same record without encoding it again.
+t_steady_ticks_reuse_the_record() {
+  local d=$TMP_ROOT/steady
+  mkhome "$d"
+  : >"$d/cap"
+  log_shims "$d" "$d/execs" base64
+  sleep 300 &
+  local holder=$!
+  busy_rec "$d/state" t30 busy
+  printf 'working [at=%s]: fix implemented\n' "$(date +%s)" >"$d/state/t30.status"
+  env "${CLEAN_UNSET[@]}" FM_OSC7501_TTY="$d/cap" FM_OSC7501_INTERVAL=1 FM_OSC7501_HEARTBEAT=1 \
+    PATH="$d/bin:$PATH" bash "$SCRIPT" watch --task t30 --kind ship --state "$d/state" \
+    --harness opencode --parent "$holder" &
+  local wpid=$! i=0
+  while [ "$(grep -o 'state=working' "$d/cap" 2>/dev/null | wc -l | tr -d ' ')" -lt 4 ] && [ "$i" -lt 200 ]; do
+    sleep 0.1; i=$((i + 1))
+  done
+  kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null || true
+  kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null || true
+  [ "$(grep -o 'state=working' "$d/cap" | wc -l | tr -d ' ')" -ge 4 ] \
+    || fail "steady: the heartbeat did not keep resending the unchanged working record"
+  # One encoding for the working record and one for the final idle record.
+  [ "$(count_lines base64 "$d/execs")" -le 2 ] \
+    || fail "steady: an unchanged record was re-encoded on every tick ($(count_lines base64 "$d/execs") base64 runs)"
+  pass "steady ticks: the heartbeat resends the record without re-encoding it"
+}
+
+# A plan that keeps its state and kind but changes its message is a new
+# record: a second open decision replaces the first one's text on the pane.
+t_new_message_in_same_state_emits() {
+  local d=$TMP_ROOT/samestate
+  mkhome "$d"
+  : >"$d/cap"
+  sleep 300 &
+  local holder=$!
+  busy_rec "$d/state" t31 busy
+  printf 'needs-decision [at=1] [key=first]: ship it?\n' >"$d/state/t31.status"
+  env "${CLEAN_UNSET[@]}" FM_OSC7501_TTY="$d/cap" FM_OSC7501_INTERVAL=1 \
+    bash "$SCRIPT" watch --task t31 --kind ship --state "$d/state" --harness opencode \
+    --parent "$holder" &
+  local wpid=$! first second
+  first=$(printf 'Needs your decision: ship it?' | base64 | tr -d '\n')
+  second=$(printf 'Needs your decision: merge it?' | base64 | tr -d '\n')
+  wait_cap "msg=$first" "$d/cap" 60 || fail "same state: the first decision was not reported"
+  printf 'needs-decision [at=2] [key=second]: merge it?\n' >>"$d/state/t31.status"
+  wait_cap "msg=$second" "$d/cap" 60 \
+    || fail "same state: a new message under the same blocked state was never emitted"
+  assert_equals 'state=blocked:kind=question' \
+    "$(grep -o "state=[a-z]*:kind=[a-z]*:app=[^:]*:title=[^:]*:msg=$second" "$d/cap" | head -1 | cut -d: -f1-2)" \
+    "same state: the new message rides the same blocked question state"
+  kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null || true
+  kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null || true
+  pass "same state: a changed message under an unchanged state is still emitted"
+}
+
 # Single-source precedence: a running turn reads as working even after a done
 # line, the done returns once the turn ends, and the final record keeps it
 # even when the agent died with its busy record still open.
@@ -1262,6 +1340,8 @@ fm_test_run \
   t_rearm_retires_previous_reporter \
   t_cursor_transcript_drives_activity \
   t_grok_pane_drives_activity \
+  t_steady_ticks_reuse_the_record \
+  t_new_message_in_same_state_emits \
   t_turn_then_terminal_line \
   t_paused_reads_from_busy_state \
   t_captain_hold_stays_question_blocked \
