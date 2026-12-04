@@ -110,7 +110,7 @@ Each effective `FM_HOME` contains private operational directories.
 - Enabled extension working namespaces under `state/extensions/`.
 - Parent-side remote ledger copies under `state/secondmate-summary-cache/`.
 - The fleet snapshot's per-task row cache under `state/fleet-snapshot-task-cache/` ([`bin/fm-fleet-snapshot.sh` header](../bin/fm-fleet-snapshot.sh) owns its key, format, and lifecycle).
-- The fleet snapshot's shared result under `state/fleet-snapshot-shared/`, served to every caller with identical `FM_*` settings for at most 15 seconds and invalidated by any change to the backlog or to a state record the snapshot reads (the same header owns its key, format, and staleness bound).
+- The fleet snapshot's shared result under `state/fleet-snapshot-shared/`, served to every caller with identical `FM_*` settings for at most 15 seconds and invalidated by any change to the snapshot's code, the backlog, or any state, data, or config record the snapshot reads (the same header owns its key, format, and staleness bound).
 - One-shot Bearings reconcile requests under `state/reconcile-notify/`.
 - Private secondmate config-reread generations with their retry and quarantine state.
 - Per-task steering-inbox records under `state/<id>.inbox/` (`bin/fm-task-inbox-lib.sh`).
