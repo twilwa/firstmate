@@ -1,0 +1,6 @@
+Branch host (worktree bin/fm-supervision-host.sh park) in a fresh fm-lab home, FM_SUPERVISION_HOST_POLL=30,
+owner reads the host's output through a command substitution pipe: out=$(park 2>&1).
+POLL=30; host children:  921727 bash .../bin/fm-watch-arm.sh; 921871 sleep 30;
+host TERM -> owner read host output to EOF in 0.852s (timer is sleep 30)
+rc=143
+orphaned timer still running (expected, holds no output): 921871 sleep 30;

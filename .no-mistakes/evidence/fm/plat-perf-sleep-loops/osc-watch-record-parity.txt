@@ -1,0 +1,35 @@
+== base
+ state=working app=firstmate-opencode title=fm-t1
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: ship it? 
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: merge it now? 
+ state=blocked kind=auth app=firstmate-opencode title=fm-t1 msg=Blocked: need the staging token 
+ state=blocked kind=permission app=firstmate-opencode title=fm-t1 msg=Blocked: disk full on runner 
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: tracked by plat-held-1
+ state=working app=firstmate-opencode title=fm-t1
+ state=done app=firstmate-opencode title=fm-t1 msg=PR ready: PR https://example.test/pr/9
+ state=error app=firstmate-opencode title=fm-t1 msg=Failed: tests broke
+ state=idle app=firstmate-opencode title=fm-t1
+ state=idle app=firstmate-opencode title=fm-t1
+== branch
+ state=working app=firstmate-opencode title=fm-t1
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: ship it?
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: merge it now?
+ state=blocked kind=auth app=firstmate-opencode title=fm-t1 msg=Blocked: need the staging token
+ state=blocked kind=permission app=firstmate-opencode title=fm-t1 msg=Blocked: disk full on runner
+ state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: tracked by plat-held-1
+ state=working app=firstmate-opencode title=fm-t1
+ state=done app=firstmate-opencode title=fm-t1 msg=PR ready: PR https://example.test/pr/9
+ state=error app=firstmate-opencode title=fm-t1 msg=Failed: tests broke
+ state=idle app=firstmate-opencode title=fm-t1
+ state=idle app=firstmate-opencode title=fm-t1
+RESULT: streams differ
+2,5c2,5
+<  state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: ship it? 
+<  state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: merge it now? 
+<  state=blocked kind=auth app=firstmate-opencode title=fm-t1 msg=Blocked: need the staging token 
+<  state=blocked kind=permission app=firstmate-opencode title=fm-t1 msg=Blocked: disk full on runner 
+---
+>  state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: ship it?
+>  state=blocked kind=question app=firstmate-opencode title=fm-t1 msg=Needs your decision: merge it now?
+>  state=blocked kind=auth app=firstmate-opencode title=fm-t1 msg=Blocked: need the staging token
+>  state=blocked kind=permission app=firstmate-opencode title=fm-t1 msg=Blocked: disk full on runner

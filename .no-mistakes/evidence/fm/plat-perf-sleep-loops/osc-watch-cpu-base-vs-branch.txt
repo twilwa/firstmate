@@ -1,0 +1,6 @@
+== base
+elapsed=61.00 user=0.45 sys=2.91
+records:       1 state=idle       2 state=working 
+== branch
+elapsed=61.48 user=0.29 sys=1.21
+records:       1 state=idle       2 state=working 

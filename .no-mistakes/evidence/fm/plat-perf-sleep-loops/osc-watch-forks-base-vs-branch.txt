@@ -1,0 +1,10 @@
+== base
+ 63.79    0.352640         534       660           clone
+ 36.21    0.200180        1059       189           execve
+100.00    0.552820         651       849           total
+records:       1 state=idle       1 state=working 
+== branch
+ 70.48    0.159113         530       300           clone
+ 29.52    0.066648        1025        65           execve
+100.00    0.225761         618       365           total
+records:       1 state=idle       1 state=working 

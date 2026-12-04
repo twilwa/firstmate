@@ -1,0 +1,44 @@
+##### park-base-strace-arm
+version=base host=757004 arm=759232 first-line: watcher: started pid=759648 (beacon fresh)
+window_start=1796382177.038075865 window_end=1796382207.049621850
+host-tree kernel processor share=0.0600 user=0.0077 over 30.0s
+host children now:  759232 bash /tmp/fmtest.RnvRsk/base/bin/fm-watch-arm.sh; 798489 sleep 0.5;
+arm TERM -> arm exited in 1.250s; arm exit -> host read close (dropped arm record) in 0.375s
+TERM -> host exited in 1.993s
+host rc=0
+--- host.out (owner sees) ---
+watcher: started pid=759648 (beacon fresh)
+leftover lab processes: 
+host-own (excluding arm subtree) in window 30.0s: forks=339 (11.30/s) execs=133 (4.43/s)
+##### park-branch-strace-arm
+version=branch host=757003 arm=759234 first-line: watcher: started pid=759692 (beacon fresh)
+window_start=1796382176.897377773 window_end=1796382206.912097041
+host-tree kernel processor share=0.0080 user=0.0017 over 30.0s
+host children now:  759234 bash /tmp/fmtest.RnvRsk/branch/bin/fm-watch-arm.sh; 798178 sleep 1;
+arm TERM -> arm exited in 1.232s; arm exit -> host read close (dropped arm record) in 0.037s
+TERM -> host exited in 1.789s
+host rc=0
+--- host.out (owner sees) ---
+watcher: started pid=759692 (beacon fresh)
+leftover lab processes: 
+host-own (excluding arm subtree) in window 30.0s: forks=30 (1.00/s) execs=30 (1.00/s)
+##### park-base-cpu-host
+version=base host=813886 arm=815196 first-line: watcher: started pid=815314 (beacon fresh)
+window_start=1796382226.955413254 window_end=1796382286.966095594
+host-tree kernel processor share=0.0395 user=0.0065 over 60.0s
+host children now:  815196 bash /tmp/fmtest.RnvRsk/base/bin/fm-watch-arm.sh; 892808 sleep 0.5;
+TERM -> host exited in 1.327s
+host rc=143
+--- host.out (owner sees) ---
+watcher: started pid=815314 (beacon fresh)
+leftover lab processes: 
+##### park-branch-cpu-host
+version=branch host=813880 arm=815156 first-line: watcher: started pid=815272 (beacon fresh)
+window_start=1796382226.915330645 window_end=1796382286.926334771
+host-tree kernel processor share=0.0045 user=0.0015 over 60.0s
+host children now:  815156 bash /tmp/fmtest.RnvRsk/branch/bin/fm-watch-arm.sh; 892537 sleep 1;
+TERM -> host exited in 0.902s
+host rc=143
+--- host.out (owner sees) ---
+watcher: started pid=815272 (beacon fresh)
+leftover lab processes: 
