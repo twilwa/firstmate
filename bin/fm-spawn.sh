@@ -8299,9 +8299,11 @@ if [ "$BACKEND" = t3code ]; then
     # The secondmate launch prefix's assignments above, value for value, plus the
     # supervisor identity its own away daemon cannot discover from inside a T3
     # thread. This channel can only set names, not remove them, so the five
-    # operational overrides the prefix removes are written empty here to mask any
-    # value the T3 server itself inherited.
-    T3CODE_ENV+=(FM_ROOT_OVERRIDE= FM_STATE_OVERRIDE= FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_CONFIG_OVERRIDE= \
+    # operational overrides the prefix removes are set to the defaults the home's
+    # own scripts resolve without them: never empty (issue #106), and never a value
+    # the T3 server itself inherited.
+    T3CODE_ENV+=("FM_ROOT_OVERRIDE=$PROJ_ABS" "FM_STATE_OVERRIDE=$PROJ_ABS/state" "FM_DATA_OVERRIDE=$PROJ_ABS/data" \
+      "FM_PROJECTS_OVERRIDE=$PROJ_ABS/projects" "FM_CONFIG_OVERRIDE=$PROJ_ABS/config" \
       "FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$FM_HOME" "FM_HOME=$PROJ_ABS" "FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE" \
       "FM_SUPERVISION_MODEL=$supervision_model" FM_SUPERVISOR_BACKEND=t3code "FM_SUPERVISOR_TARGET=$T")
   fi

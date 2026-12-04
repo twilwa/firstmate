@@ -1710,6 +1710,11 @@ COMPACT_ADVISER_DISABLE=1
 MISE_TRUSTED_CONFIG_PATHS=$home
 FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$CASE_DIR/home
 FM_HOME=$home
+FM_ROOT_OVERRIDE=$home
+FM_STATE_OVERRIDE=$home/state
+FM_DATA_OVERRIDE=$home/data
+FM_PROJECTS_OVERRIDE=$home/projects
+FM_CONFIG_OVERRIDE=$home/config
 FM_TRACE_CONTEXT=off
 FM_SUPERVISION_MODEL=$model
 FM_SUPERVISOR_BACKEND=t3code
@@ -1720,9 +1725,6 @@ GIT_CONFIG_KEY_0=core.hooksPath
 GIT_CONFIG_VALUE_0=$CASE_DIR/home/state/$id.git-hooks
 EOF
   [ "$($read FM_TASK_ID)" = undefined ] || fail "$label: a secondmate is not a task worker and must not carry FM_TASK_ID"
-  for name in FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; do
-    [ "$($read "$name")" = '' ] || fail "$label: $name must be set empty to mask the T3 server's own value, got '$($read "$name")'"
-  done
   [ "$($read TRACEPARENT)" = undefined ] || fail "$label: TRACEPARENT must be absent when trace context is off"
 }
 
@@ -1771,6 +1773,14 @@ test_spawn_secondmate_runs_thread_in_home_with_env() {
   [ "$(t3_json_field "$settings" 'd.env.GOTMPDIR')" = "/tmp/fm-$id/gotmp" ] || fail "settings env must carry GOTMPDIR"
   read_settings() { t3_json_field "$settings" "d.env[\"$1\"]"; }
   assert_t3_secondmate_env read_settings "claude secondmate settings env" "$home" "$thread" autoarm "$id"
+  mkdir -p "$home/state"
+  : > "$home/state/retire-me.check.sh"
+  : > "$home/state/retire-me.check-trust"
+  out=$(env FM_HOME="$(read_settings FM_HOME)" FM_ROOT_OVERRIDE="$(read_settings FM_ROOT_OVERRIDE)" \
+    FM_STATE_OVERRIDE="$(read_settings FM_STATE_OVERRIDE)" "$ROOT/bin/fm-check-unregister.sh" retire-me 2>&1)
+  expect_code 0 $? "fm-check-unregister.sh must retire a check under the T3 secondmate thread's environment"$'\n'"$out"
+  assert_absent "$home/state/retire-me.check.sh" "the secondmate's own custom check must be retired from its home state"
+  assert_absent "$home/state/retire-me.check-trust" "the secondmate's own check trust must be retired from its home state"
   t3_excluded "$home" .claude/settings.local.json || fail "the settings file must be git-excluded in the home"
   assert_absent "$home/.codex/config.toml" "a claude secondmate writes no codex config"
   [ -L "$home/config/t3code-token" ] || fail "the secondmate home must link the primary's credential, not copy it"
