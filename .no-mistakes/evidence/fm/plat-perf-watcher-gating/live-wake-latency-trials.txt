@@ -1,0 +1,17 @@
+# paired trials: base 6949a8ca vs target a3cd64df, real fm-watch.sh in fresh lab homes with 5 real tmux windows, FM_POLL=15 (default), FM_SIGNAL_GRACE=1; latency = mutation -> watcher exit
+append base cycles_before=4 latency=20.6s reason=signal: LAB/state/t3.status 
+append target cycles_before=4 latency=14.3s reason=signal: LAB/state/t3.status 
+samesize base cycles_before=4 latency=13.5s reason=signal: LAB/state/t3.status 
+samesize target cycles_before=4 latency=6.5s reason=signal: LAB/state/t3.status 
+seen_rm base cycles_before=4 latency=18.4s reason=signal: LAB/state/t2.status 
+seen_rm target cycles_before=4 latency=11.3s reason=signal: LAB/state/t2.status 
+turnend base cycles_before=4 latency=18.0s reason=signal: LAB/state/t4.turn-ended 
+turnend target cycles_before=4 latency=10.2s reason=signal: LAB/state/t4.turn-ended 
+symlink base cycles_before=4 latency=13.2s reason=signal: LAB/state/t5.status 
+symlink target cycles_before=4 latency=6.8s reason=signal: LAB/state/t5.status 
+append base cycles_before=4 latency=11.6s reason=signal: LAB/state/t3.status 
+append target cycles_before=4 latency=4.8s reason=signal: LAB/state/t3.status 
+samesize base cycles_before=4 latency=24.2s reason=signal: LAB/state/t3.status 
+samesize target cycles_before=4 latency=16.3s reason=signal: LAB/state/t3.status 
+static-pane-stale base cycles_before=6 latency=58.2s reason=stale: lab:fm-t1 
+static-pane-stale target cycles_before=6 latency=45.5s reason=stale: lab:fm-t1 

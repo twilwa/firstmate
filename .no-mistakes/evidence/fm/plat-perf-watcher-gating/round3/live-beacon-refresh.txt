@@ -1,0 +1,2 @@
+beacon (.last-watcher-beat) mtime sampled each 1s during the 150s head run (FM_POLL=15):
+distinct mtimes: 24  max gap (s): 16

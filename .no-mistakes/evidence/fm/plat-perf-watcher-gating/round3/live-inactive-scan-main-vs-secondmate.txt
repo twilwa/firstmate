@@ -1,0 +1,9 @@
+Fresh scan marker pre-created in both labs (inactive scan not due). Expect: main home skips the scan process; secondmate home runs it every poll.
+[main] fresh scan marker pre-created 2026-12-04 14:04:11.647843156 -0800; secondmate marker: no
+[main] watcher stdout: Terminated
+[main] poll sleeps at: 14:04:23.129828 14:04:43.812337 
+[main] inactive scan execs at: 
+[secondmate] fresh scan marker pre-created 2026-12-04 14:04:11.642843264 -0800; secondmate marker: yes
+[secondmate] watcher stdout: 
+[secondmate] poll sleeps at: 14:04:25.768777 14:04:48.923899 
+[secondmate] inactive scan execs at: 14:04:18.187202 14:04:42.992033 

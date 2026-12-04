@@ -1,0 +1,19 @@
+Live lab: 5 task tmux windows (lab:fm-t1..5, panes printing date every 1s), settled reported status+turn-ended files, real bin/fm-watch.sh at FM_POLL=15 under strace -f, 170s, base 6949a8ca vs head 2a3441ee
+== base15
+cycle 1: forks=818 execs=331 od=10 stat=40 inactive_scan=2 ps=5 cat=33
+cycle 2: forks=825 execs=333 od=10 stat=40 inactive_scan=2 ps=5 cat=33
+cycle 3: forks=1227 execs=781 od=10 stat=42 inactive_scan=2 ps=5 cat=43
+== head15
+cycle 1: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 2: forks=753 execs=557 od=0 stat=13 inactive_scan=0 ps=0 cat=18
+cycle 3: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 4: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+
+== CPU, no strace, 150s each, same lab shapes, concurrent
+ 13:58:04 up 30 days,  2:39,  1 user,  load average: 7.72, 9.99, 15.65
+base: real 150.329 user 8.304 sys 33.914
+head: real 150.351 user 4.711 sys 20.000
+ 14:00:35 up 30 days,  2:41,  1 user,  load average: 6.66, 8.54, 14.25
+
+First-scan check (fresh watcher generation does the full read): head od execs before the first poll sleep = 11; od execs in steady cycle 1 = 0.
+CPU figures come from bash time over timeout, so they cover reaped descendants only on this 5-task fixture.

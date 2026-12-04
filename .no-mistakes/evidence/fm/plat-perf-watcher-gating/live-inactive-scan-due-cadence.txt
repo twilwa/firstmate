@@ -1,0 +1,7 @@
+== target a3cd64df main home, FM_INACTIVE_RECONCILE_SECS=60: poll step times (epoch) vs scan process starts
+poll inactive-outcomes steps: 1796419352 1796419382 1796419407 1796419440 1796419462 1796419486 1796419524 1796419550 
+scan process starts (clock time):
+  13:22:26.691218
+  13:23:51.772893
+  13:25:11.839408
+marker mtime now: 1796419522

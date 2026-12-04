@@ -1,0 +1,41 @@
+All runs: HEAD 2a3441ee, FM_POLL=15. Mutation ~6s after start, after the first scan keyed the settled inputs.
+[append] lab=/tmp/fm-lab.dHhQmj start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421148
+[append] beacon mtime=1796421149
+[append] beacon mtime=1796421152
+[append] beacon mtime=1796421153
+[append] appended blocked line to t1.status
+[append] watcher exit=0 after 48.234201312 s from mutation (54.321267135 s from start)
+[append] stdout: signal: /tmp/fm-lab.dHhQmj/state/t1.status
+[append] stderr tail: 
+[append] queue: 1796421201	1	signal	t1.status	signal: /tmp/fm-lab.dHhQmj/state/t1.status
+[append] queue: 1
+[replace] lab=/tmp/fm-lab.fbc7UH start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421148
+[replace] beacon mtime=1796421149
+[replace] beacon mtime=1796421152
+[replace] beacon mtime=1796421153
+[replace] same-size content replacement of t2.status with original mtime kept
+[replace] watcher exit=0 after 48.254460784 s from mutation (54.303521565 s from start)
+[replace] stdout: signal: /tmp/fm-lab.fbc7UH/state/t2.status
+[replace] stderr tail: 
+[replace] queue: 1796421201	1	signal	t2.status	signal: /tmp/fm-lab.fbc7UH/state/t2.status
+[replace] queue: 1
+[marker] lab=/tmp/fm-lab.pvNh2x start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421148
+[marker] beacon mtime=1796421149
+[marker] beacon mtime=1796421152
+[marker] beacon mtime=1796421153
+[marker] overwrote seen marker .seen-t3_status in place with same-size garbage, mtime restored
+[marker] watcher exit=0 after 48.237158805 s from mutation (54.267924035 s from start)
+[marker] stdout: signal: /tmp/fm-lab.pvNh2x/state/t3.status
+[marker] stderr tail: 
+[marker] queue: 1796421201	1	signal	t3.status	signal: /tmp/fm-lab.pvNh2x/state/t3.status
+[marker] queue: 1
+[turnend] lab=/tmp/fm-lab.a3aSd0 start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421148
+[turnend] beacon mtime=1796421149
+[turnend] beacon mtime=1796421152
+[turnend] beacon mtime=1796421153
+[turnend] wrote to t1.turn-ended
+[turnend] watcher exit=0 after 47.684844705 s from mutation (53.736756150 s from start)
+[turnend] stdout: signal: /tmp/fm-lab.a3aSd0/state/t1.turn-ended
+[turnend] stderr tail: 
+[turnend] queue: 1796421200	1	signal	t1.turn-ended	signal: /tmp/fm-lab.a3aSd0/state/t1.turn-ended
+[turnend] queue: 1

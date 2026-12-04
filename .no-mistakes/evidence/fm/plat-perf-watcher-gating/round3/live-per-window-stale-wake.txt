@@ -1,0 +1,6 @@
+[head] exit=0 after 38s; stdout: stale: lab:fm-t2
+[head] queue: 1796421692	1	stale	lab:fm-t2	stale: lab:fm-t2
+[head] queue: 1
+[base] exit=0 after 40s; stdout: stale: lab:fm-t2
+[base] queue: 1796421694	1	stale	lab:fm-t2	stale: lab:fm-t2
+[base] queue: 1

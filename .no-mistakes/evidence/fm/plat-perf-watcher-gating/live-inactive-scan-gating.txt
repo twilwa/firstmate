@@ -1,0 +1,23 @@
+== secondmate-shaped home (target a3cd64df, .fm-secondmate-home present): scan must start every poll
+cycle 0 inactive_scan_started=1
+cycle 1 inactive_scan_started=1
+cycle 2 inactive_scan_started=1
+cycle 3 inactive_scan_started=1
+cycle 4 inactive_scan_started=0 (partial: cycle in progress when the trace was captured)
+== main home (target a3cd64df): scan starts in cycle 0 (no marker), then skipped while marker younger than 900s cadence
+cycle 0 inactive_scan_started=1
+cycle 1 inactive_scan_started=0
+cycle 2 inactive_scan_started=0
+cycle 3 inactive_scan_started=0
+cycle 4 inactive_scan_started=0
+cycle 5 inactive_scan_started=0
+cycle 6 inactive_scan_started=0
+cycle 7 inactive_scan_started=0
+cycle 8 inactive_scan_started=0 (partial: cycle in progress when the trace was captured)
+== main home (base 6949a8ca): scan process started every poll
+cycle 0 inactive_scan_started=1
+cycle 1 inactive_scan_started=1
+cycle 2 inactive_scan_started=1
+cycle 3 inactive_scan_started=1
+cycle 4 inactive_scan_started=1
+cycle 5 inactive_scan_started=1 (partial: cycle in progress when the trace was captured)

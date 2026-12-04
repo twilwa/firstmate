@@ -1,0 +1,7 @@
+ok - a change already settled by the next scan still wakes through the change key
+ok - a settled status file is not re-read each poll, and an append to it still wakes
+ok - a same-size replacement of a settled status file still wakes
+ok - deleting a settled status file's seen marker still wakes
+ok - a write to a settled turn-ended file still wakes
+memoized scan CPU: 20 lines 49ms, 52 lines 107ms, 124 lines 276ms
+ok - a memoized scan's cost grows about linearly with its stat lines

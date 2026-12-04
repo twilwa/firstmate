@@ -1,0 +1,12 @@
+== /tmp/fm-lab.lQeKrz
+cycle 1: forks=875 execs=361 od=10 stat=40 inactive_scan=2 ps=5 cat=40
+cycle 2: forks=817 execs=331 od=10 stat=40 inactive_scan=2 ps=5 cat=33
+cycle 3: forks=824 execs=333 od=10 stat=40 inactive_scan=2 ps=5 cat=33
+cycle 4: forks=817 execs=331 od=10 stat=40 inactive_scan=2 ps=5 cat=33
+== /tmp/fm-lab.z7ZjMW
+cycle 1: forks=379 execs=117 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 2: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 3: forks=379 execs=117 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 4: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 5: forks=379 execs=117 od=0 stat=6 inactive_scan=0 ps=0 cat=8
+cycle 6: forks=372 execs=115 od=0 stat=6 inactive_scan=0 ps=0 cat=8

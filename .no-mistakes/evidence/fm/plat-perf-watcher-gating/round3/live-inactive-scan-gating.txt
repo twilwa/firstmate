@@ -1,0 +1,24 @@
+[due-midrun] 13:57:08.366352570 aging scan marker to 1000s old (cadence 900s); marker was 2026-12-04 13:56:39.927570354 -0800
+[due-midrun] watcher stdout: 
+[due-midrun] poll sleeps at: 13:56:46.027933 13:57:06.612256 13:57:33.283519 
+[due-midrun] inactive-reconcile execs:
+13:56:35.452285 fm-inactive-reconcile.sh ["~/.no-mistakes/wor"..., "scan"]
+13:56:36.252955 fm-inactive-reconcile.sh ["~/.no-mistakes/wor"..., "_scan-locked", "0"]
+13:57:23.753761 fm-inactive-reconcile.sh ["~/.no-mistakes/wor"..., "scan"]
+13:57:24.365990 fm-inactive-reconcile.sh ["~/.no-mistakes/wor"..., "_scan-locked", "0"]
+[due-midrun] marker after: 2026-12-04 13:57:28.848516629 -0800
+[idle] main home, scan marker created fresh by the watcher's own startup scan
+[idle] watcher stdout: 
+[idle] poll sleeps at: 13:55:32.239928 13:55:52.090903 
+[idle] inactive-reconcile scan execs at: 13:55:19.266861 
+[idle] marker after: 2026-12-04 13:55:25.321177501 -0800
+[due] scan marker aged 1000s (> default 900s cadence)
+[due] watcher stdout: 
+[due] poll sleeps at: 13:55:32.732910 13:55:52.366599 
+[due] inactive-reconcile scan execs at: 13:55:19.360916 
+[due] marker after: 2026-12-04 13:55:25.708169164 -0800
+[secondmate] home marked .fm-secondmate-home
+[secondmate] watcher stdout: check: inactive-outcome
+[secondmate] poll sleeps at: 
+[secondmate] inactive-reconcile scan execs at: 13:55:19.755981 
+[secondmate] marker after: 2026-12-04 13:55:22.759232695 -0800

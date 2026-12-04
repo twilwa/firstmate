@@ -1,0 +1,10 @@
+[heartbeat] lab=/tmp/fm-lab.12GbC6 start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421148
+[heartbeat] beacon mtime=1796421149
+[heartbeat] beacon mtime=1796421152
+[heartbeat] beacon mtime=1796421153
+[heartbeat] no mutation; .afk present, FM_HEARTBEAT=40, .last-heartbeat set 10s before start => due ~1796421178
+[heartbeat] watcher exit=0 after 34.209684819 s from mutation (39.796180811 s from start)
+[heartbeat] stdout: heartbeat
+[heartbeat] stderr tail: 
+[heartbeat] queue: 1796421187	1	heartbeat	heartbeat	heartbeat
+[heartbeat] queue: 1

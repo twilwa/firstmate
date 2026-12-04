@@ -1,0 +1,9 @@
+== strace run: append blocked line to settled t3.status at 1796418983.689611238
+-- /tmp/fm-lab.lQeKrz (base 6949a8ca)
+signal: /tmp/fm-lab.lQeKrz/state/t3.status
+exit=0 1796419059.696435624
+append->exit=76.0s (includes default FM_SIGNAL_GRACE=30 and strace overhead)
+-- /tmp/fm-lab.z7ZjMW (target a3cd64df)
+signal: /tmp/fm-lab.z7ZjMW/state/t3.status
+exit=0 1796419062.119970765
+append->exit=78.4s (includes default FM_SIGNAL_GRACE=30 and strace overhead)

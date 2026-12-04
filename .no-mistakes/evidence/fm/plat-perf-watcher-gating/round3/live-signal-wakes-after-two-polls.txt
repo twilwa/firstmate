@@ -1,0 +1,34 @@
+Lab identity: /tmp/fm-lab.SkL7EH = BASE 6949a8ca append (35.19s); /tmp/fm-lab.T4QMC7 = HEAD 2a3441ee append (32.52s); /tmp/fm-lab.ShJoD1 = HEAD seen-marker corruption (32.39s). Mutation at +37s, i.e. after at least two completed scans inferred from the ~17s beacon cadence. FM_POLL=15, FM_SIGNAL_GRACE=30 (defaults).
+[append] lab=/tmp/fm-lab.T4QMC7 start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421215
+[append] beacon mtime=1796421217
+[append] beacon mtime=1796421219
+[append] beacon mtime=1796421220
+[append] polls started so far (sleep execs not traced); mutating at +37s
+[append] appended blocked line to t1.status
+[append] watcher exit=0 after 32.524824529 s from mutation (69.702530497 s from start)
+[append] stdout: signal: /tmp/fm-lab.T4QMC7/state/t1.status
+[append] stderr tail: 
+[append] queue: 1796421283	1	signal	t1.status	signal: /tmp/fm-lab.T4QMC7/state/t1.status
+[append] queue: 1
+[append] lab=/tmp/fm-lab.SkL7EH start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421215
+[append] beacon mtime=1796421217
+[append] beacon mtime=1796421219
+[append] beacon mtime=1796421220
+[append] polls started so far (sleep execs not traced); mutating at +37s
+[append] appended blocked line to t1.status
+[append] watcher exit=0 after 35.189051099 s from mutation (72.302343908 s from start)
+[append] stdout: signal: /tmp/fm-lab.SkL7EH/state/t1.status
+[append] stderr tail: 
+[append] queue: 1796421286	1	signal	t1.status	signal: /tmp/fm-lab.SkL7EH/state/t1.status
+[append] queue: 1
+[marker] lab=/tmp/fm-lab.ShJoD1 start watcher (FM_POLL=15, FM_SIGNAL_GRACE=default 30) at 1796421215
+[marker] beacon mtime=1796421217
+[marker] beacon mtime=1796421219
+[marker] beacon mtime=1796421220
+[marker] polls started so far (sleep execs not traced); mutating at +37s
+[marker] overwrote seen marker .seen-t3_status in place with same-size garbage, mtime restored
+[marker] watcher exit=0 after 32.392751741 s from mutation (69.513111810 s from start)
+[marker] stdout: signal: /tmp/fm-lab.ShJoD1/state/t3.status
+[marker] stderr tail: 
+[marker] queue: 1796421283	1	signal	t3.status	signal: /tmp/fm-lab.ShJoD1/state/t3.status
+[marker] queue: 1
