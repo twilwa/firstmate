@@ -1,0 +1,50 @@
+bash-5.2$ export FM_BACKEND=tmux FM_ROOT_OVERRIDE='{run-worktree}' FM_STATE_OVERRIDE='/tmp/fm-lab.5Mj25y/state' FM_DATA_OVERRIDE='/tmp/fm-lab.5Mj25y/data' F
+M_PROJECTS_OVERRIDE='/tmp/fm-lab.5Mj25y/projects' FM_CONFIG_OVERRIDE='/tmp/fm-lab.5Mj25y/config'; bin/fm-spawn.sh sm-probe-new '/tmp/fm-labsm.EHnFif/home-new' --harness 'PROBE_OUT=/tmp/fm-labsm.EHnFif/out-new.txt /tmp/fm
+-labsm.EHnFif/probe.sh' --secondmate > '/tmp/fm-labsm.EHnFif/spawn-new.log' 2>&1; echo SPAWN-EXIT=$? >> '/tmp/fm-labsm.EHnFif/spawn-new.log'
+bash-5.2$ export FM_BACKEND=tmux FM_ROOT_OVERRIDE='{run-worktree}' FM_STATE_OVERRIDE='/tmp/fm-lab.5Mj25y/state' FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_C
+ONFIG_OVERRIDE='/tmp/fm-lab.5Mj25y/config'; bin/fm-spawn.sh sm-probe-new '/tmp/fm-labsm.EHnFif/home-new' --harness 'PROBE_OUT=/tmp/fm-labsm.EHnFif/out-new.txt /tmp/fm-labsm.EHnFif/probe.sh' --secondmate > '/tmp/fm-labsm.
+EHnFif/spawn-new.log' 2>&1; echo SPAWN-EXIT=$? >> '/tmp/fm-labsm.EHnFif/spawn-new.log'
+bash-5.2$ export FM_BACKEND=tmux FM_STATE_OVERRIDE='/tmp/fm-lab.5Mj25y/state' FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_CONFIG_OVERRIDE='/tmp/fm-lab.5Mj25y/config'; unset FM_ROOT_OVERRIDE; '/tmp/fm-labsm.EHnFif/base/bin
+/fm-spawn.sh' sm-probe-base '/tmp/fm-labsm.EHnFif/home-base' --harness 'PROBE_OUT=/tmp/fm-labsm.EHnFif/out-base.txt /tmp/fm-labsm.EHnFif/probe.sh' --secondmate > '/tmp/fm-labsm.EHnFif/spawn-base.log' 2>&1; echo SPAWN-EXI
+T=$? >> '/tmp/fm-labsm.EHnFif/spawn-base.log'
+bash-5.2$ export FM_BACKEND=tmux FM_ROOT_OVERRIDE='{run-worktree}' FM_STATE_OVERRIDE='/tmp/fm-lab.5Mj25y/state' FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_C
+ONFIG_OVERRIDE='/tmp/fm-lab.5Mj25y/config'; bin/fm-spawn.sh sm-probe-new2 '/tmp/fm-labsm.EHnFif/home-new2' --harness 'PROBE_OUT=/tmp/fm-labsm.EHnFif/out-new2.txt /tmp/fm-labsm.EHnFif/probe.sh' --secondmate > '/tmp/fm-lab
+sm.EHnFif/spawn-new2.log' 2>&1; echo SPAWN-EXIT=$? >> '/tmp/fm-labsm.EHnFif/spawn-new2.log'
+bash-5.2$ bin/fm-spawn.sh sm-probe-new3 '/tmp/fm-labsm.EHnFif/home-new3' --harness 'cd . && PROBE_OUT=/tmp/fm-labsm.EHnFif/out-new3.txt /tmp/fm-labsm.EHnFif/probe.sh' --secondmate > '/tmp/fm-labsm.EHnFif/spawn-new3.log'
+2>&1; echo SPAWN-EXIT=$? >> '/tmp/fm-labsm.EHnFif/spawn-new3.log'
+bash-5.2$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

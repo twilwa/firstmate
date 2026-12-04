@@ -1,0 +1,35 @@
+# fm-spawn log (base)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.5Mj25y
+fatal: not a git repository (or any of the parent directories): .git
+fatal: not a git repository (or any of the parent directories): .git
+warning: secondmate sm-probe-base sync skipped before launch: primary default-branch commit cannot be resolved
+spawned sm-probe-base harness=probe.sh kind=secondmate mode=secondmate yolo=off window=primary:fm-sm-probe-base worktree=/tmp/fm-labsm.EHnFif/home-base
+SPAWN-EXIT=0
+
+# secondmate agent probe output (base)
+pwd=/tmp/fm-labsm.EHnFif/home-base
+FM_HOME=/tmp/fm-labsm.EHnFif/home-base
+FM_ROOT_OVERRIDE=SET:''
+FM_STATE_OVERRIDE=SET:''
+FM_DATA_OVERRIDE=SET:''
+FM_PROJECTS_OVERRIDE=SET:''
+FM_CONFIG_OVERRIDE=SET:''
+--- child shell (what an agent-started bash sees) ---
+FM_PROJECTS_OVERRIDE=
+FM_ROOT_OVERRIDE=
+FM_DATA_OVERRIDE=
+FM_CONFIG_OVERRIDE=
+FM_STATE_OVERRIDE=
+--- register + retire a custom check in own home ---
+registered: state/probe-check.check.sh
+register exit=0
+probe-check.check-trust
+probe-check.check.sh
+error: state directory is unavailable
+unregister exit=1
+probe-check.check-trust
+probe-check.check.sh
+--- adversarial: explicitly empty FM_STATE_OVERRIDE ---
+error: state directory is unavailable
+empty-override unregister exit=1
+PROBE-DONE

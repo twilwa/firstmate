@@ -1,0 +1,29 @@
+## tests/fm-check-unregister.test.sh
+ok - empty id or missing state dir refuses loudly and never rms a stray path
+ok - happy path removes only the named check.sh and check-trust
+ok - hard-linked or symlinked artifacts are refused and left in place
+exit=0
+## tests/fm-secondmate-lifecycle-e2e.test.sh
+ok - seed: registry scope+projects, charter copied, clones+origins, no-mistakes init in subhome only
+warning: secondmate design sync skipped before launch: primary default-branch commit cannot be resolved
+ok - spawn: launches in the subhome with persistent charter, records routing meta
+ok - send: a bare fm-<id> secondmate enqueues a marked request and rings the meta window
+ok - handoff: in-scope items move verbatim, out-of-scope stays, idempotent
+ok - recovery: respawns from the durable registry and persistent home
+ok - teardown: removes the home, then clears meta and the registry route
+exit=0
+## dispatch-profile test_secondmate_raw_launch_with_builtin_removes_overrides
+ok - secondmate raw launch starting with a builtin runs with every path override removed
+exit=0
+## dispatch-profile test_launch_environment_inherited_by_secondmate
+ok - secondmate launch inherits the allowlist for subsequent worker launches
+exit=0
+## t3code test_spawn_secondmate_runs_thread_in_home_with_env
+ok - fm-spawn.sh --backend t3code --secondmate: project on the home, root-strategy thread, charter message, launch prefix as settings env
+exit=0
+## t3code test_spawn_codex_secondmate_writes_toml_env
+ok - fm-spawn.sh --backend t3code --secondmate codex: launch prefix as .codex/config.toml shell_environment_policy
+exit=0
+## t3code test_aborted_t3_secondmate_spawn_removes_home_env
+ok - fm-spawn.sh --backend t3code --secondmate: an aborted spawn archives its thread, then removes the T3 environment it wrote into the home
+exit=0
