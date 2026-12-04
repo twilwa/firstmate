@@ -18,24 +18,31 @@
 # its computation began less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default
 # 15, and never more than 15) before the caller asked, so a served document's
 # `generated` time is at most 15 seconds older than the request. It is also
-# served only while its key still matches exactly: the mode, every FM_*
-# setting, and the identity (device, inode, size, modification and change time)
-# of this script, bin/fm-classify-lib.sh, bin/fm-crew-state.sh,
-# bin/fm-backend.sh, data/backlog.md, and every state/*.meta, *.status,
-# *.turn-ended, and state/decision-bindings/* record, read before the
-# computation starts. Any change to those files, or a task added or removed,
-# therefore invalidates it before the next read; other inputs (live endpoints,
-# reports, remote homes) are covered by the staleness bound alone. A record is
-# one fixed-width header line (format tag, computation start epoch, total file
-# size), one key line, then the document exactly as the computation printed it;
-# it is written under a temporary name and renamed, so a reader never sees a
-# partial record. A missing, damaged, resized, version-mismatched, mismatched,
-# or expired record, an input without sub-second times, or an unwritable
-# directory makes the call compute live exactly as before. One caller at a time
-# computes, holding <mode>.computing ("<pid> <start-epoch>", created
-# exclusively); others whose request that computation can still serve wait for
-# it at most FM_SNAPSHOT_SHARED_WAIT seconds (default 90), and otherwise, or
-# when it fails, compute live themselves. Only a successful computation's stdout
+# served only while its key still matches exactly, so only callers with
+# identical FM_* settings share a result: the mode, every FM_* setting, and the
+# identity (device, inode, size, modification and change time) of this script,
+# bin/fm-classify-lib.sh, bin/fm-crew-state.sh, bin/fm-backend.sh,
+# data/backlog.md, and every state record the computation reads:
+# state/.afk-contract, state/decision-bindings/*, and every state/<id>.meta,
+# .status, .turn-ended, .review-park, .pr-poll-merge-notified,
+# .pr-poll-retirement, .busy-state, .busy-state.lock, .busy-gen, .model-stream,
+# .model-stream-order, .model-progress, .cursor-session, and .muse-session, read
+# before the computation starts. Any change to
+# those files, or a task added or removed, therefore invalidates it before the
+# next read; other inputs (live endpoints, reports, remote homes) are covered by
+# the staleness bound alone. The directory and its files are private (0700 and
+# 0600). A record is one fixed-width header line (format tag, computation start
+# epoch, total file size), one key line holding the key's SHA-256 digest (no
+# setting's value is stored), then the document exactly as the computation
+# printed it; it is written under a temporary name and renamed, so a reader
+# never sees a partial record. A missing, damaged, resized, version-mismatched,
+# mismatched, or expired record, an input without sub-second times, no
+# sha256sum or shasum, or an unwritable directory makes the call compute live
+# exactly as before. One caller at a time computes, holding <mode>.computing
+# ("<pid> <start-epoch> <key-digest>", created exclusively); others whose key
+# matches and whose request that computation can still serve wait for it at
+# most FM_SNAPSHOT_SHARED_WAIT seconds (default 90), and otherwise, or when it
+# fails, compute live themselves. Only a successful computation's stdout
 # is shared: exit status 0 and the same document, with no stderr, for a served
 # caller. FM_SNAPSHOT_SHARED_MAX_AGE=0 turns sharing off.
 #
@@ -331,12 +338,13 @@ else
   snapshot_shared_now() { printf -v "$1" '%s' "$(date +%s)"; }
 fi
 
-# Set snapshot_shared_key to the one-line invalidation key for <mode> and
-# snapshot_shared_size to the size of that mode's published result (empty when
-# absent). Fails, leaving sharing off for this run, when any tracked input's
-# identity is unreadable, lacks sub-second times, or cannot be put on one line.
+# Set snapshot_shared_key to the SHA-256 digest of the invalidation key for
+# <mode> and snapshot_shared_size to the size of that mode's published result
+# (empty when absent). Fails, leaving sharing off for this run, when any tracked
+# input's identity is unreadable, lacks sub-second times, or cannot be put on one
+# line, or when no SHA-256 tool is available.
 snapshot_shared_key_read() {  # <mode>
-  local mode=$1 entry="$SNAPSHOT_SHARED_DIR/$1.result" name value env_part='' ids='' path line identities
+  local mode=$1 entry="$SNAPSHOT_SHARED_DIR/$1.result" name value env_part='' ids='' path line identities digest
   local -a files=()
   snapshot_shared_key='' snapshot_shared_size=''
   # Every FM_* setting can change the document, so each is part of the key.
@@ -347,7 +355,12 @@ snapshot_shared_key_read() {  # <mode>
   done
   files=("$SCRIPT_DIR/fm-fleet-snapshot.sh" "$SCRIPT_DIR/fm-classify-lib.sh" \
     "$SCRIPT_DIR/fm-crew-state.sh" "$SCRIPT_DIR/fm-backend.sh")
-  for path in "$BACKLOG" "$STATE"/*.meta "$STATE"/*.status "$STATE"/*.turn-ended \
+  # Every state record the computation reads, its own and fm-crew-state.sh's.
+  for path in "$BACKLOG" "$STATE"/.afk-contract "$STATE"/*.meta "$STATE"/*.status \
+    "$STATE"/*.turn-ended "$STATE"/*.review-park "$STATE"/*.pr-poll-merge-notified \
+    "$STATE"/*.pr-poll-retirement "$STATE"/*.busy-state "$STATE"/*.busy-state.lock \
+    "$STATE"/*.busy-gen "$STATE"/*.model-stream "$STATE"/*.model-stream-order \
+    "$STATE"/*.model-progress "$STATE"/*.cursor-session "$STATE"/*.muse-session \
     "$STATE"/decision-bindings/*; do
     [ -e "$path" ] || [ -L "$path" ] || continue
     files[${#files[@]}]=$path
@@ -369,15 +382,25 @@ $identities
 KEYEOF
   # The four code files always exist; a shorter list means a failed read.
   case "$ids" in *"|$SCRIPT_DIR/fm-backend.sh"*) ;; *) return 1 ;; esac
-  case "$env_part" in *$'\n'*) return 1 ;; esac
-  snapshot_shared_key="mode=$mode env=[$env_part] inputs=[$ids]"
+  if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(printf '%s' "mode=$mode env=[$env_part] inputs=[$ids]" | sha256sum 2>/dev/null) || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(printf '%s' "mode=$mode env=[$env_part] inputs=[$ids]" | shasum -a 256 2>/dev/null) || return 1
+  else
+    return 1
+  fi
+  digest=${digest%% *}
+  case "$digest" in *[!0-9a-f]*) return 1 ;; esac
+  [ "${#digest}" -eq 64 ] || return 1
+  snapshot_shared_key=$digest
 }
 
 # Print <mode>'s published result and succeed when it is intact, carries the
 # current key, and its computation began less than FM_SNAPSHOT_SHARED_MAX_AGE
-# seconds before <request-epoch>; anything else is a miss that prints nothing.
+# seconds before <request-epoch> (or after it, but not after now); anything else
+# is a miss that prints nothing.
 snapshot_shared_serve() {  # <mode> <request-epoch>
-  local entry="$SNAPSHOT_SHARED_DIR/$1.result" request=$2 header key start size age
+  local entry="$SNAPSHOT_SHARED_DIR/$1.result" request=$2 header key start size now
   [ -n "$snapshot_shared_size" ] && [ -f "$entry" ] && [ ! -L "$entry" ] || return 1
   {
     IFS= read -r header || return 1
@@ -393,8 +416,8 @@ snapshot_shared_serve() {  # <mode> <request-epoch>
     start=$((10#$start)) size=$((10#$size))
     [ "$size" = "$snapshot_shared_size" ] || return 1
     [ "$key" = "key $snapshot_shared_key" ] || return 1
-    age=$((request - start))
-    [ "$age" -ge 0 ] && [ "$age" -lt "$FM_SNAPSHOT_SHARED_MAX_AGE" ] || return 1
+    snapshot_shared_now now
+    [ "$start" -le "$now" ] && [ $((request - start)) -lt "$FM_SNAPSHOT_SHARED_MAX_AGE" ] || return 1
     cat || exit 1
   } < "$entry"
 }
@@ -409,13 +432,13 @@ snapshot_shared_release() {
   SNAPSHOT_SHARED_TMP='' SNAPSHOT_SHARED_MARKER=''
 }
 
-# Claim <mode>'s computing marker, "<pid> <start-epoch>", with an exclusive
-# create. A marker whose recorded owner is no longer alive is removed and
-# claimed once more.
+# Claim <mode>'s computing marker, "<pid> <start-epoch> <key-digest>", with an
+# exclusive create. A marker whose recorded owner is no longer alive is removed
+# and claimed once more.
 snapshot_shared_claim() {  # <mode> <start-epoch>
   local marker="$SNAPSHOT_SHARED_DIR/$1.computing" owner='' attempt
   for attempt in 1 2; do
-    if ( set -C; printf '%s %s\n' "$$" "$2" > "$marker" ) 2>/dev/null; then
+    if ( umask 077; set -C; printf '%s %s %s\n' "$$" "$2" "$snapshot_shared_key" > "$marker" ) 2>/dev/null; then
       SNAPSHOT_SHARED_MARKER=$marker
       return 0
     fi
@@ -429,15 +452,17 @@ snapshot_shared_claim() {  # <mode> <start-epoch>
 }
 
 # Wait, at most FM_SNAPSHOT_SHARED_WAIT seconds, while another live caller
-# computes <mode>. Fails at once when that computation began too long before
-# <request-epoch> to ever be served to this caller.
+# computes <mode>. Fails at once when that computation's key differs from this
+# caller's, or it began too long before <request-epoch>, so its result could
+# never be served to this caller.
 snapshot_shared_wait() {  # <mode> <request-epoch>
-  local marker="$SNAPSHOT_SHARED_DIR/$1.computing" owner started now deadline
+  local marker="$SNAPSHOT_SHARED_DIR/$1.computing" owner started digest now deadline
   snapshot_shared_now now
   deadline=$((now + FM_SNAPSHOT_SHARED_WAIT))
   while [ -e "$marker" ]; do
-    owner='' started=''
-    read -r owner started _ < "$marker" 2>/dev/null
+    owner='' started='' digest=''
+    read -r owner started digest _ < "$marker" 2>/dev/null
+    [ -z "$owner" ] || [ "$digest" = "$snapshot_shared_key" ] || return 1
     case "$started" in
       ''|*[!0-9]*) ;;
       *) [ $(($2 - started)) -lt "$FM_SNAPSHOT_SHARED_MAX_AGE" ] || return 1 ;;
@@ -500,7 +525,7 @@ snapshot_shared_main() {  # <arg>
     *) return 0 ;;
   esac
   snapshot_shared_now request
-  [ -d "$SNAPSHOT_SHARED_DIR" ] || mkdir -p -- "$SNAPSHOT_SHARED_DIR" 2>/dev/null || return 0
+  [ -d "$SNAPSHOT_SHARED_DIR" ] || ( umask 077; mkdir -p -- "$SNAPSHOT_SHARED_DIR" ) 2>/dev/null || return 0
   [ -w "$SNAPSHOT_SHARED_DIR" ] || return 0
   snapshot_shared_key_read "$mode" || return 0
   snapshot_shared_serve "$mode" "$request" && exit 0
@@ -508,7 +533,7 @@ snapshot_shared_main() {  # <arg>
   if snapshot_shared_claim "$mode" "$start"; then
     SNAPSHOT_SHARED_TMP="$SNAPSHOT_SHARED_DIR/.$mode.$$.tmp"
     printf -v header '%s %010d %020d' "$SNAPSHOT_SHARED_HEADER" "$start" 0
-    if ! printf '%s\nkey %s\n' "$header" "$snapshot_shared_key" > "$SNAPSHOT_SHARED_TMP" 2>/dev/null; then
+    if ! ( umask 077; printf '%s\nkey %s\n' "$header" "$snapshot_shared_key" > "$SNAPSHOT_SHARED_TMP" ) 2>/dev/null; then
       snapshot_shared_release
       return 0
     fi
@@ -602,7 +627,8 @@ JSON is the stable machine-readable output contract. The default snapshot
 refreshes only its parent-side remote-summary cache, its per-task row cache, and
 its shared result as observational side effects.
 Every output mode is shared by concurrent and back-to-back callers through
-state/fleet-snapshot-shared: a result is served only while no task record or
+state/fleet-snapshot-shared between callers with identical FM_* settings: a
+result is served only while no state record the computation reads and no
 backlog input changed since its computation began and that computation began
 less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default and ceiling 15; 0 turns
 sharing off) before the call; a caller finding another computation in progress

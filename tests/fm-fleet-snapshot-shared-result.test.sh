@@ -131,6 +131,50 @@ test_status_and_task_changes_invalidate_the_shared_result() {
   pass "status, task inventory, and turn-end changes are visible on the very next read"
 }
 
+current_source() {  # <snapshot-json> <task-id>
+  # shellcheck disable=SC2016 # $id is a jq variable.
+  printf '%s' "$1" | "$REAL_JQ" -r --arg id "$2" '.tasks[] | select(.id == $id) | .current_state.source'
+}
+
+# fm-crew-state.sh reports a lane parked on review from its review-park record,
+# so removing that record (bin/fm-park.sh resume) must end the parked state.
+test_review_park_removal_is_visible_on_the_next_read() {
+  local home out
+  home=$(make_tmux_home invalidate-review-park)
+  fm_write_meta "$home/state/task-a.review-park" \
+    "pr=https://github.com/example/alpha/pull/7" "head=0123456789abcdef" "parked_at=1784540000"
+  out=$(snap "$home") || fail "snapshot with a review-park record failed"
+  [ "$(current_source "$out" task-a)" = review-park ] \
+    || fail "the parked lane was not reported from its review-park record: $(current_source "$out" task-a)"
+  rm -f "$home/state/task-a.review-park"
+  out=$(snap "$home") || fail "snapshot after the review-park removal failed"
+  [ "$(current_source "$out" task-a)" != review-park ] \
+    || fail "a removed review-park record was still reported on the next read"
+  pass "a review-park record removed just now is gone from the very next read"
+}
+
+test_shared_records_are_private_and_hold_no_setting_value() {
+  local home entry
+  home=$(make_tmux_home private-records)
+  ( umask 022; snap "$home" FM_MAIL_PASS=shared-result-secret-value >/dev/null ) || fail "snapshot failed"
+  [ -f "$home/state/fleet-snapshot-shared/json.result" ] || fail "no shared result was published"
+  case "$(ls -ld "$home/state/fleet-snapshot-shared")" in
+    drwx------*) ;;
+    *) fail "the shared directory is not private: $(ls -ld "$home/state/fleet-snapshot-shared")" ;;
+  esac
+  for entry in "$home"/state/fleet-snapshot-shared/*; do
+    [ -f "$entry" ] || continue
+    case "$(ls -l "$entry")" in
+      -rw-------*) ;;
+      *) fail "a shared record is not private: $(ls -l "$entry")" ;;
+    esac
+    if grep -q shared-result-secret-value "$entry"; then
+      fail "a shared record stores an FM_* setting's value: $entry"
+    fi
+  done
+  pass "shared records are private and store no FM_* setting's value"
+}
+
 test_backlog_change_invalidates_the_shared_result() {
   local home out
   home=$(make_tmux_home invalidate-backlog)
@@ -144,8 +188,9 @@ test_backlog_change_invalidates_the_shared_result() {
 }
 
 test_cleared_captain_call_is_gone_on_the_next_read() {
-  local home out
-  command -v tasks-axi >/dev/null 2>&1 || { pass "skip: tasks-axi not found"; return 0; }
+  local home out repeat record
+  command -v tasks-axi >/dev/null 2>&1 \
+    || { pass "${FUNCNAME[0]} # SKIP tasks-axi not found"; return 0; }
   home=$(make_home cleared-call)
   tasks_in "$home" add sample-call "Choose the option" --kind ship --repo sample >/dev/null \
     || fail "could not create the captain call"
@@ -154,6 +199,12 @@ test_cleared_captain_call_is_gone_on_the_next_read() {
   out=$(snap "$home") || fail "snapshot with the open call failed"
   printf '%s' "$out" | "$REAL_JQ" -e '[.backlog.records[] | select(.id == "sample-call" and .captain_actionable == true)] | length == 1' \
     >/dev/null || fail "the open captain call was not actionable before the answer: $out"
+  record=$home/state/fleet-snapshot-shared/json.result
+  [ -f "$record" ] || fail "no shared result was published before the answer"
+  ln "$record" "$home/json.result.before" || fail "could not pin the shared result"
+  repeat=$(snap "$home") || fail "repeat snapshot before the answer failed"
+  [ "$repeat" = "$out" ] || fail "a repeat read before the answer returned a different document"
+  [ "$record" -ef "$home/json.result.before" ] || fail "a repeat read before the answer recomputed the shared result"
   printf 'Captain chose the option.\n' > "$home/decision.txt"
   run_captain "$home" answer sample-call --decision-file "$home/decision.txt" >/dev/null \
     || fail "the captain's answer was not recorded"
@@ -233,6 +284,8 @@ test_snapshot_never_starts_a_herdr_server() {
 fm_test_run \
   test_back_to_back_callers_share_one_result \
   test_status_and_task_changes_invalidate_the_shared_result \
+  test_review_park_removal_is_visible_on_the_next_read \
+  test_shared_records_are_private_and_hold_no_setting_value \
   test_backlog_change_invalidates_the_shared_result \
   test_cleared_captain_call_is_gone_on_the_next_read \
   test_expired_shared_result_is_recomputed \
