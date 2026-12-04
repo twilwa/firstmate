@@ -4732,10 +4732,11 @@ pass "one unreadable read does not end a live runner"
 #
 # Every runner has a guard, and a host runs one per board, so what a single
 # check costs is multiplied by every source on the machine. Where /proc/uptime
-# exists the guard reads its clock with shell builtins once it has calibrated
-# against the lease's own monotonic clock, and only an answer it cannot prove
-# fresh that way falls through to the exact perl reader. These cases observe
-# the real perl invocations of a live guard rather than reading the source.
+# exists, once the exact perl reader has accepted a lease stamp the guard's
+# later checks of that unchanged stamp read the clock with shell builtins; a
+# new stamp, or one the builtin clock cannot prove fresh, goes to the exact
+# reader. These cases observe the real perl invocations of a live guard rather
+# than reading the source.
 if [ -r /proc/uptime ]; then
   REAL_PERL=$(type -P perl) || fail "this host has no perl to observe the guard's clock reads"
   REAL_SLEEP=$(type -P sleep) || fail "this host has no sleep to observe the guard's ticks"
@@ -4777,7 +4778,8 @@ SH
       || fail "the clock fixture $3 never started its source"
   }
 
-  # A fresh lease: several checks pass and none starts a clock process.
+  # An unchanged fresh lease: several checks pass and none starts a clock
+  # process, because the guard's startup check already judged this stamp.
   CLOCK_COST_HOME="$TMP_ROOT/clock-cost"; new_home "$CLOCK_COST_HOME"
   fm_test_track_procevent_home "$CLOCK_COST_HOME"
   CLOCK_COST_STATE="$TMP_ROOT/clock-cost-state"; mkdir -p "$CLOCK_COST_STATE"
@@ -4790,41 +4792,117 @@ SH
   kill -0 -"$CLOCK_COST_PID" 2>/dev/null \
     || fail "a runner with a fresh lease stopped during the clock-cost window"
   assert_absent "$CLOCK_COST_STATE/perl" \
-    "a guard check against a fresh lease started a perl clock process"
+    "repeated guard checks of an unchanged fresh lease started a perl clock process"
   rm -f "$CLOCK_COST_STATE/armed"
   clock_cost_pe "$CLOCK_COST_HOME" "$CLOCK_COST_STATE" retire clock-cost-src >/dev/null \
     || fail "retiring the clock-cost fixture reported failure"
-  pass "a guard check against a fresh lease starts no clock process"
+  pass "repeated guard checks of an unchanged fresh lease start no clock process"
 
-  # The builtin clock may only prove a lease fresh. Uptime counts suspended
-  # time and the lease clock does not, so an uptime far ahead of the lease
-  # clock must defer to the exact reader rather than stop a live runner.
-  CLOCK_JUMP_HOME="$TMP_ROOT/clock-jump"; new_home "$CLOCK_JUMP_HOME"
-  fm_test_track_procevent_home "$CLOCK_JUMP_HOME"
-  CLOCK_JUMP_STATE="$TMP_ROOT/clock-jump-state"; mkdir -p "$CLOCK_JUMP_STATE"
-  CLOCK_JUMP_UPTIME="$TMP_ROOT/clock-jump.uptime"
-  # Written, not copied: a copy keeps /proc/uptime's read-only mode.
-  read -r clock_jump_now _ < /proc/uptime
-  printf '%s 0.00\n' "$clock_jump_now" > "$CLOCK_JUMP_UPTIME"
-  FM_PROCEVENT_UPTIME_FILE="$CLOCK_JUMP_UPTIME" \
-    clock_cost_start "$CLOCK_JUMP_HOME" "$CLOCK_JUMP_STATE" clock-jump-src
-  CLOCK_JUMP_PID=$(cat "$CLOCK_JUMP_HOME/state/procevent/clock-jump-src.runner")
-  printf '%s.00 0.00\n' "$(( ${clock_jump_now%.*} + 100000 ))" > "$CLOCK_JUMP_UPTIME"
-  printf 'armed\n' > "$CLOCK_JUMP_STATE/armed"
-  wait_for_lines "$CLOCK_JUMP_STATE/ticks" 6 \
-    || fail "the clock-jump fixture's guard did not keep checking"
-  [ -s "$CLOCK_JUMP_STATE/perl" ] \
-    || fail "the jumped clock never reached the exact lease reader, so nothing was exercised"
-  kill -0 -"$CLOCK_JUMP_PID" 2>/dev/null \
-    || fail "an uptime clock running ahead of the lease clock stopped a live runner"
-  rm -f "$CLOCK_JUMP_STATE/armed"
-  clock_cost_pe "$CLOCK_JUMP_HOME" "$CLOCK_JUMP_STATE" retire clock-jump-src >/dev/null \
-    || fail "retiring the clock-jump fixture reported failure"
-  pass "an uptime clock ahead of the lease clock defers to the exact reader"
+  # Only the kernel's own /proc/uptime is ever read as a clock. A configured
+  # alternate source is not opened at all: the guard uses the exact reader on
+  # every check, so an alternate that stops advancing cannot freeze the lease
+  # age and keep an orphaned runner alive.
+  CLOCK_FROZEN_HOME="$TMP_ROOT/clock-frozen"; new_home "$CLOCK_FROZEN_HOME"
+  fm_test_track_procevent_home "$CLOCK_FROZEN_HOME"
+  CLOCK_FROZEN_UPTIME="$TMP_ROOT/clock-frozen.uptime"
+  printf '100.00 0.00\n' > "$CLOCK_FROZEN_UPTIME"
+  clock_frozen_pe() {
+    FM_PROCEVENT_UPTIME_FILE="$CLOCK_FROZEN_UPTIME" FM_PROCEVENT_OWNER_LEASE_SECONDS=2 \
+      FM_PROCEVENT_OWNER_CHECK_SECONDS=1 FM_HOME="$CLOCK_FROZEN_HOME" "$ROOT/bin/fm-procevent.sh" "$@"
+  }
+  clock_frozen_pe register lavish clock-frozen-src -- "$QUIET_STUB" "$CLOCK_FROZEN_HOME/marker" >/dev/null
+  clock_frozen_pe reconcile >/dev/null
+  wait_for "$CLOCK_FROZEN_HOME/state/procevent/clock-frozen-src.runner" \
+    || fail "the frozen-clock fixture never recorded its runner"
+  CLOCK_FROZEN_PID=$(cat "$CLOCK_FROZEN_HOME/state/procevent/clock-frozen-src.runner")
+  # Nothing refreshes the lease after reconcile returns: a 2-second lease, a
+  # 1-second check and the stop's grace finish well inside this wait.
+  wait_gone "-$CLOCK_FROZEN_PID" 120 \
+    || fail "a stationary alternate uptime source kept an orphaned runner alive past its lease"
+  clock_frozen_pe retire clock-frozen-src >/dev/null 2>&1 || true
+  pass "a stationary alternate uptime source cannot keep an expired lease fresh"
+
+  # After a host suspend the uptime clock has run ahead of the lease clock
+  # since calibration, so the builtin estimate is later than the true time. A
+  # stamp the guard has not seen before is checked once by the exact reader
+  # before the builtin clock may vouch for it, so a stamp dated ahead of the
+  # true monotonic clock is refused, while an ordinary stamp still passes.
+  # The suspend is simulated at the clock process: inside the runner (whose
+  # guard inherits the runner marker; nothing there writes the lease) every
+  # monotonic reading perl prints comes out 90 seconds late, while the ages it
+  # computes stay true. That is exactly what calibrating and then suspending
+  # for 90 seconds leaves behind. Lease writes happen outside the runner and
+  # are untouched.
+  CLOCK_SUSPEND_BIN=$(fm_fakebin "$TMP_ROOT/clock-suspend-bin")
+  cat > "$CLOCK_SUSPEND_BIN/perl" <<SH
+#!/usr/bin/env bash
+[ "\${FM_PROCEVENT_IN_RUNNER:-}" = 1 ] || exec "$REAL_PERL" "\$@"
+[ -z "\${CLOCK_SUSPEND_LOG:-}" ] || printf 'perl\\n' >> "\$CLOCK_SUSPEND_LOG"
+out=\$("$REAL_PERL" "\$@") || exit \$?
+printf '%s\\n' "\$out" | "$REAL_PERL" -pe 's/\\b(\\d+\\.\\d{6})\\b/sprintf("%.6f", \$1 + 90)/ge'
+SH
+  chmod +x "$CLOCK_SUSPEND_BIN/perl"
+  # The same late estimate must never stop a live runner: with a lease shorter
+  # than the 90-second skew, the builtin clock cannot prove an unchanged fresh
+  # stamp, so every check defers to the exact reader, which keeps the runner.
+  CLOCK_SKEW_HOME="$TMP_ROOT/clock-skew"; new_home "$CLOCK_SKEW_HOME"
+  fm_test_track_procevent_home "$CLOCK_SKEW_HOME"
+  CLOCK_SKEW_LOG="$TMP_ROOT/clock-skew.perl"
+  clock_skew_pe() {
+    PATH="$CLOCK_SUSPEND_BIN:$PATH" CLOCK_SUSPEND_LOG="$CLOCK_SKEW_LOG" FM_PROCEVENT_OWNER_LEASE_SECONDS=30 \
+      FM_PROCEVENT_OWNER_CHECK_SECONDS=1 FM_HOME="$CLOCK_SKEW_HOME" "$ROOT/bin/fm-procevent.sh" "$@"
+  }
+  clock_skew_pe register lavish clock-skew-src -- "$QUIET_STUB" "$CLOCK_SKEW_HOME/marker" >/dev/null
+  clock_skew_pe reconcile >/dev/null
+  wait_for "$CLOCK_SKEW_HOME/state/procevent/clock-skew-src.runner" \
+    || fail "the skewed-clock fixture never recorded its runner"
+  wait_for "$CLOCK_SKEW_HOME/marker.descendant" \
+    || fail "the skewed-clock fixture never started its source"
+  CLOCK_SKEW_PID=$(cat "$CLOCK_SKEW_HOME/state/procevent/clock-skew-src.runner")
+  : > "$CLOCK_SKEW_LOG"
+  sleep 6
+  kill -0 -"$CLOCK_SKEW_PID" 2>/dev/null \
+    || fail "a builtin clock estimate running ahead of the lease clock stopped a live runner"
+  [ "$(wc -l < "$CLOCK_SKEW_LOG")" -ge 3 ] \
+    || fail "the skewed estimate never reached the exact lease reader, so nothing was exercised"
+  clock_skew_pe retire clock-skew-src >/dev/null 2>&1 || true
+  pass "a builtin clock estimate ahead of the lease clock defers to the exact reader"
+
+  CLOCK_SUSPEND_HOME="$TMP_ROOT/clock-suspend"; new_home "$CLOCK_SUSPEND_HOME"
+  fm_test_track_procevent_home "$CLOCK_SUSPEND_HOME"
+  clock_suspend_pe() {
+    PATH="$CLOCK_SUSPEND_BIN:$PATH" FM_PROCEVENT_OWNER_LEASE_SECONDS=600 \
+      FM_PROCEVENT_OWNER_CHECK_SECONDS=1 FM_HOME="$CLOCK_SUSPEND_HOME" "$ROOT/bin/fm-procevent.sh" "$@"
+  }
+  clock_suspend_pe register lavish clock-suspend-src -- "$QUIET_STUB" "$CLOCK_SUSPEND_HOME/marker" >/dev/null
+  clock_suspend_pe reconcile >/dev/null
+  wait_for "$CLOCK_SUSPEND_HOME/state/procevent/clock-suspend-src.runner" \
+    || fail "the post-suspend fixture never recorded its runner"
+  wait_for "$CLOCK_SUSPEND_HOME/marker.descendant" \
+    || fail "the post-suspend fixture never started its source"
+  CLOCK_SUSPEND_PID=$(cat "$CLOCK_SUSPEND_HOME/state/procevent/clock-suspend-src.runner")
+  clock_mono() {
+    # shellcheck disable=SC2016  # perl code, expanded by perl
+    "$REAL_PERL" -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e \
+      'printf "%.6f\n", clock_gettime(CLOCK_MONOTONIC) + $ARGV[0]' "$1"
+  }
+  # Control: a fresh stamp from the true clock keeps the runner alive.
+  clock_mono 0 > "$CLOCK_SUSPEND_HOME/state/procevent/.owner-lease"
+  sleep 4
+  kill -0 -"$CLOCK_SUSPEND_PID" 2>/dev/null \
+    || fail "a fresh lease after a simulated suspend stopped a live runner"
+  # A stamp 30 seconds ahead of the true monotonic clock: inside the 90-second
+  # window the late builtin estimate would accept, rejected by the exact one.
+  clock_mono 30 > "$CLOCK_SUSPEND_HOME/state/procevent/.owner-lease"
+  wait_gone "-$CLOCK_SUSPEND_PID" 80 \
+    || fail "a lease stamped ahead of the true clock after a suspend kept its runner alive"
+  clock_suspend_pe retire clock-suspend-src >/dev/null 2>&1 || true
+  pass "after a suspend, a lease stamped ahead of the true clock does not prove an owner"
 
   # A lease stamp the builtin clock cannot represent, or one ahead of now,
   # still reads as no proof of a live owner, exactly as before.
-  for clock_stamp in 99999999999999999999.5 "$(( ${clock_jump_now%.*} + 100000 )).000000"; do
+  read -r clock_ahead_now _ < /proc/uptime
+  for clock_stamp in 99999999999999999999.5 "$(( ${clock_ahead_now%.*} + 100000 )).000000"; do
     CLOCK_AHEAD_HOME="$TMP_ROOT/clock-ahead-${#clock_stamp}"; new_home "$CLOCK_AHEAD_HOME"
     fm_test_track_procevent_home "$CLOCK_AHEAD_HOME"
     CLOCK_AHEAD_STATE="$TMP_ROOT/clock-ahead-${#clock_stamp}-state"; mkdir -p "$CLOCK_AHEAD_STATE"

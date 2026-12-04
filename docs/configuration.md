@@ -3676,6 +3676,8 @@ The group signal reaches the blocking child and everything under it exactly as r
 | `FM_PROCEVENT_OWNER_CHECK_SECONDS` | 30 | 1..3600 | Guard detection interval; it reads the lease and recorded state-root identity twice per interval, half an interval apart, so both debounce reads fit inside one interval. |
 | `FM_PROCEVENT_LAUNCH_FLOOR_SECONDS` | 1 | 1..3600 | Minimum time between consecutive launches of one registration generation's stored command; bounds immediately returning sources during the lease window. |
 
+At the 30-second default the two debounce reads are 15 seconds apart rather than the 7.5 seconds of the former 15-second default, so the debounce filters a different set of transient lease read failures: two brief failures 15 seconds apart now count as two consecutive misses even where the former spacing would have read a fresh lease between them, while a lease refreshed between 7.5 and 15 seconds after a first miss now keeps its runner where the former spacing had already stopped it.
+
 The generation's first launch is immediate, later launches share its monotonic pacing timestamp, a timestamp from before a reboot is treated as expired, and replacing the registration starts a fresh pacing generation.
 
 **Confirm detached launches**
@@ -3855,7 +3857,7 @@ FM_PROCEVENT_MAX_OUTPUT_BYTES=1048576   # bound on one captured process-to-event
 FM_PROCEVENT_CLAIM_ROOT=                # machine-wide source claim root; default $XDG_STATE_HOME/firstmate/procevent-claims
 FM_PROCEVENT_OWNER_LEASE_SECONDS=600    # how long a source runner keeps going with no activity in its owning home; 1..86400
 FM_PROCEVENT_OWNER_CHECK_SECONDS=30     # a runner guard's detection interval, read twice per interval; 1..3600
-FM_PROCEVENT_UPTIME_FILE=               # alternate /proc/uptime for a runner guard's process-free lease check, mainly for tests; absent means the perl clock on every check
+FM_PROCEVENT_UPTIME_FILE=               # any non-empty value, mainly for tests, turns off a runner guard's process-free lease check and is never opened: the guard reads the perl clock on every check; only the kernel's own /proc/uptime is ever used as that clock
 FM_PROCEVENT_LAUNCH_FLOOR_SECONDS=1     # minimum interval between launches of one registration generation's source command; 1..3600
 FM_PROCEVENT_LAUNCH_CONFIRM_SECONDS=3   # how long reconcile waits for the runners it started to prove they are running; 1..600, keep well below FM_POLL
 FM_WHEN_OUTPUT_TAIL_BYTES=8192          # bound on the command-output tail inside one condition->action outcome document

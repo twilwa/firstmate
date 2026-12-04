@@ -2810,6 +2810,40 @@ test_proc_pid_identity_ignores_wall_clock_and_detects_pid_reuse() {
   pass "/proc process identity detects pid reuse"
 }
 
+# A /proc-compatible stat record is parsed only when it is complete: the
+# closing ")" of the command name, then a suffix whose field 22 (the start time)
+# is followed by further fields. A record cut short inside or right after the
+# start time, or one that stops at an embedded NUL, yields no identity, so a
+# short read can never stand in for a process's real start time.
+test_proc_pid_identity_requires_a_complete_stat_record() {
+  local dir proc_root pid out case_name record
+  dir=$(make_case proc-pid-identity-complete)
+  proc_root="$dir/proc"
+  pid=4243
+  mkdir -p "$proc_root/$pid"
+  printf 'bash\0/path/fm-watch.sh\0' > "$proc_root/$pid/cmdline"
+  # The complete record is the control: the same reader accepts it, so the
+  # refusals below are about completeness rather than an unreadable fixture.
+  printf '%s (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20 21 22\n' "$pid" \
+    > "$proc_root/$pid/stat"
+  out=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid") \
+    || fail "a complete fake stat record produced no identity"
+  case "$out" in *starttime=987654\ *) ;; *) fail "a complete fake stat record parsed the wrong start time ('$out')" ;; esac
+  for case_name in cut-inside-start-time cut-after-start-time embedded-nul no-closing-paren; do
+    case "$case_name" in
+      cut-inside-start-time) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987" ;;
+      cut-after-start-time) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 " ;;
+      embedded-nul) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20\\0 21 22\\n" ;;
+      no-closing-paren) record="$pid (watcher S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20 21 22\\n" ;;
+    esac
+    printf '%b' "$record" > "$proc_root/$pid/stat"
+    if out=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid" 2>/dev/null); then
+      fail "an incomplete stat record ($case_name) produced an identity: '$out'"
+    fi
+  done
+  pass "/proc process identity refuses a truncated or NUL-terminated stat record"
+}
+
 test_stale_watch_reclaim_publishes_before_clear() {
   local dir state lockdir rc token
   dir=$(make_case stale-watch-publish-before-clear)
@@ -2888,6 +2922,7 @@ test_singleton_start
 test_pid_identity_is_locale_invariant
 test_pid_identity_is_terminal_width_invariant
 test_proc_pid_identity_ignores_wall_clock_and_detects_pid_reuse
+test_proc_pid_identity_requires_a_complete_stat_record
 test_msys_pid_identity_uses_proc
 test_stale_watch_lock_reclaimed
 test_stale_watch_reclaim_rejects_unwritable_downtime_marker

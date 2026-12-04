@@ -155,22 +155,35 @@ fm_procevent_owner_lease_touch() {  # <state-root>
   fi
 }
 
-# Seconds since the last refresh. Fails when the lease is absent or unreadable,
-# which is what a removed home looks like from inside a surviving runner.
-fm_procevent_owner_lease_age() {  # <state-root>
-  local lease value
-  lease=$(fm_procevent_owner_lease_path "$1")
-  [ -f "$lease" ] && [ ! -L "$lease" ] || return 1
-  IFS= read -r value < "$lease" || return 1
-  perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
+# Read the lease stamp once into the named variable, so every later check of
+# one guard pass judges that single snapshot. Fails when the lease is absent or
+# unreadable, which is what a removed home looks like from inside a surviving
+# runner.
+fm_procevent_owner_lease_value_to() {  # <output-variable> <state-root>
+  local _fm_lv_path _fm_lv_value
+  fm_procevent_owner_lease_path_to _fm_lv_path "$2"
+  [ -f "$_fm_lv_path" ] && [ ! -L "$_fm_lv_path" ] || return 1
+  IFS= read -r _fm_lv_value < "$_fm_lv_path" || return 1
+  printf -v "$1" '%s' "$_fm_lv_value"
+}
+
+# Judge one stamp against the true monotonic clock. Stores its age in whole
+# seconds, and the clock reading it was judged against, in the named variables.
+# Fails for a malformed stamp or one dated ahead of that clock.
+fm_procevent_owner_lease_judge_to() {  # <age-variable> <now-variable> <stamp>
+  local _fm_lj_out
+  _fm_lj_out=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e '
     use strict;
     use warnings;
     my $value = shift;
     $value =~ /\A[0-9]+(?:\.[0-9]+)?\z/ or exit 1;
     my $now = clock_gettime(CLOCK_MONOTONIC);
     $now >= $value or exit 1;
-    printf "%d\n", int($now - $value);
-  ' "$value"
+    printf "%d %.6f\n", int($now - $value), $now;
+  ' "$3") || return 1
+  [[ $_fm_lj_out =~ ^([0-9]+)\ ([0-9]+\.[0-9]{6})$ ]] || return 1
+  printf -v "$1" '%s' "${BASH_REMATCH[1]}"
+  printf -v "$2" '%s' "${BASH_REMATCH[2]}"
 }
 
 # --- lease freshness without a clock process ----------------------------------
@@ -180,29 +193,32 @@ fm_procevent_owner_lease_age() {  # <state-root>
 # guard still running older code after an update.
 #
 # Linux's /proc/uptime is CLOCK_BOOTTIME: the monotonic clock plus time spent
-# suspended, so it never runs behind it. A guard calibrates the offset between
-# the two once, reading uptime BEFORE perl's monotonic clock, and adds one
-# uptime resolution step (uptime truncates to a centisecond) plus a microsecond
-# (perl rounds the calibration read to one) to every later reading. Uptime minus
-# that offset is then later than the true monotonic time, and the stamp is
-# truncated to whole microseconds, so an age computed here is never younger
-# than the exact age and a lease this path proves fresh the exact reader would.
+# suspended, so it never runs behind it. Each exact check reads uptime BEFORE
+# perl reads the monotonic clock, and records the difference as the guard's
+# calibration. Later readings add one uptime resolution step (uptime truncates
+# to a centisecond) plus a microsecond (perl rounds its reading to one), so
+# uptime minus the calibration is never earlier than the true monotonic time,
+# and the stamp is truncated to whole microseconds: an age computed here is
+# never younger than the exact age.
 #
-# The path is one-way: it can only prove a lease fresh. Anything else - no
-# uptime source (macOS), a stamp it cannot parse or represent, a stamp ahead of
-# its clock, or an age past the lease, which is what a suspend since calibration
-# looks like - falls through to fm_procevent_owner_lease_age, so every stop and
-# refusal is still decided by the exact reader. After a fall-through the exact
-# reader proves fresh, the calibration is dropped so the next check redoes it.
-# Residuals: a stamp written on a different clock that lands within the
-# suspended time plus that margin ahead of the true monotonic time reads fresh;
-# and the margin assumes the kernel's own uptime, so an emulated uptime source
-# that advances slower than the boot clock or more coarsely than a centisecond
-# could prove a lease fresh up to that error past its exact expiry.
+# The builtin clock only ever vouches for a stamp the exact reader has already
+# accepted. A stamp the guard has not seen before is judged once, on the same
+# snapshot it read, against the true monotonic clock; only then is it
+# remembered, so a stamp dated ahead of that clock is refused even after a
+# suspend has pushed the builtin estimate ahead of the true time. Every later
+# check of the remembered stamp is builtin-only while it is provably fresh.
+# Anything the builtin clock cannot prove - a new stamp, no native uptime
+# (macOS), or an age past the lease, which is also what a suspend since the
+# last calibration looks like - goes to the exact reader, which also
+# recalibrates, so every stop and refusal is still decided by it. An owner that
+# refreshes between checks therefore costs one exact read per new stamp.
 #
-# FM_PROCEVENT_UPTIME_FILE replaces /proc/uptime, mainly for tests; an absent
-# file is the perl-only path a host without /proc/uptime takes.
+# Only the kernel's own /proc/uptime is read as this clock. Any non-empty
+# FM_PROCEVENT_UPTIME_FILE (an alternate source, mainly for tests) turns the
+# builtin clock off and is never opened: an emulated source that stopped
+# advancing would otherwise freeze the age and keep an orphaned runner alive.
 _FM_PROCEVENT_CLOCK_OFFSET_US=
+_FM_PROCEVENT_CLOCK_STAMP=
 
 # Store a non-negative decimal of at most twelve integer digits, as whole
 # microseconds with further digits dropped, in the named variable.
@@ -214,37 +230,23 @@ fm_procevent_decimal_us_to() {  # <output-variable> <decimal>
   printf -v "$1" '%s' "$(( 10#${BASH_REMATCH[1]} * 1000000 + 10#$_fm_dec_frac ))"
 }
 
-# Store the uptime clock in whole microseconds in the named variable. Only the
-# kernel's exact centisecond format is accepted, because the calibration margin
-# is one centisecond.
+# Store the native uptime clock in whole microseconds in the named variable.
+# Only the kernel's exact centisecond format is accepted, because the
+# calibration margin is one centisecond.
 fm_procevent_uptime_us_to() {  # <output-variable>
   local LC_ALL=C _fm_up_now _fm_up_rest
-  { IFS=' ' read -r _fm_up_now _fm_up_rest; } 2>/dev/null \
-    < "${FM_PROCEVENT_UPTIME_FILE:-/proc/uptime}" || return 1
+  [ -z "${FM_PROCEVENT_UPTIME_FILE:-}" ] || return 1
+  { IFS=' ' read -r _fm_up_now _fm_up_rest; } 2>/dev/null < /proc/uptime || return 1
   [[ $_fm_up_now =~ ^[0-9]{1,12}\.[0-9]{2}$ ]] || return 1
   fm_procevent_decimal_us_to "$1" "$_fm_up_now"
 }
 
-# Record uptime minus the monotonic clock in this shell. The caller must run in
-# the guard's own shell: a value set inside a command substitution is lost.
-fm_procevent_owner_clock_calibrate() {
-  local up_us mono mono_us
-  fm_procevent_uptime_us_to up_us || return 1
-  mono=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e \
-    'printf "%.6f\n", clock_gettime(CLOCK_MONOTONIC)') || return 1
-  fm_procevent_decimal_us_to mono_us "$mono" || return 1
-  _FM_PROCEVENT_CLOCK_OFFSET_US=$((up_us - mono_us))
-}
-
-# True only when the lease is provably fresh by the calibrated uptime clock.
+# True only when a stamp is provably fresh by the calibrated uptime clock.
 # False means "not proved here", never "stale".
-fm_procevent_owner_lease_fresh_fast() {  # <state-root> <lease-seconds>
-  local lease value value_us up_us now_us
-  [ -n "$_FM_PROCEVENT_CLOCK_OFFSET_US" ] || fm_procevent_owner_clock_calibrate || return 1
-  fm_procevent_owner_lease_path_to lease "$1"
-  [ -f "$lease" ] && [ ! -L "$lease" ] || return 1
-  { IFS= read -r value; } 2>/dev/null < "$lease" || return 1
-  fm_procevent_decimal_us_to value_us "$value" || return 1
+fm_procevent_owner_lease_fresh_fast() {  # <stamp> <lease-seconds>
+  local value_us up_us now_us
+  [ -n "$_FM_PROCEVENT_CLOCK_OFFSET_US" ] || return 1
+  fm_procevent_decimal_us_to value_us "$1" || return 1
   fm_procevent_uptime_us_to up_us || return 1
   now_us=$((up_us + 10001 - _FM_PROCEVENT_CLOCK_OFFSET_US))
   [ "$now_us" -ge "$value_us" ] || return 1
@@ -411,11 +413,23 @@ fm_procevent_launch_floor_wait() {  # <state-root> <source-id> <registration-ide
 # True while the owning home is provably still active. Call it in the caller's
 # own shell so the calibration above persists across checks.
 fm_procevent_owner_alive() {  # <state-root> <lease-seconds>
-  local age
-  fm_procevent_owner_lease_fresh_fast "$1" "$2" && return 0
-  age=$(fm_procevent_owner_lease_age "$1") || return 1
+  local value up_us age now now_us
+  fm_procevent_owner_lease_value_to value "$1" || return 1
+  if [ -n "$value" ] && [ "$value" = "$_FM_PROCEVENT_CLOCK_STAMP" ] \
+    && fm_procevent_owner_lease_fresh_fast "$value" "$2"; then
+    return 0
+  fi
+  fm_procevent_uptime_us_to up_us || up_us=
+  fm_procevent_owner_lease_judge_to age now "$value" || return 1
   [ "$age" -le "$2" ] || return 1
+  # This snapshot is proved not ahead of the true clock: remember it, and
+  # recalibrate from the same exact reading.
+  _FM_PROCEVENT_CLOCK_STAMP=$value
   _FM_PROCEVENT_CLOCK_OFFSET_US=
+  if [ -n "$up_us" ] && fm_procevent_decimal_us_to now_us "$now"; then
+    _FM_PROCEVENT_CLOCK_OFFSET_US=$((up_us - now_us))
+  fi
+  return 0
 }
 
 # --- ownership --------------------------------------------------------------
