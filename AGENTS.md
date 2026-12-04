@@ -287,11 +287,11 @@ No turn ends blind while work is under way, including turns described as holding
 - After any supervision-branch acknowledgement succeeds or reports that a sequence is already processed, never acknowledge that sequence again or retry the refusal.
 - Use `bin/fm-crew-state.sh` before re-escalating an old decision, blocker, or pause, because a status line is only a wake event (section 2).
 - `bin/fm-classify-lib.sh` owns the distinction between declared `paused:` waits and `blocked:` events needing firstmate action; `bin/fm-brief.sh` owns worker declaration instructions.
+- On any wake, a finding that changes another live lane's premise goes, that same turn, to that lane's own supervisor: its steering inbox for this home's direct report, the secondmate that owns it, or else up the parent channel for the common ancestor to route down - never lane to lane.
 
 Handle actionable wakes as follows:
 
 1. For `signal:`, read the listed event lines first, then reconcile current state only where action depends on it.
-   A finding that changes another live lane's premise goes, that same turn, to that lane's own supervisor: its steering inbox for this home's direct report, the secondmate that owns it, or else up the parent channel for the common ancestor to route down - never lane to lane.
 2. For `stale:`, inspect the recorded endpoint and load `stuck-crewmate-recovery` for a stopped, looping, confused, or unresponsive worker; a deep-inspection reason also requires current-state and validation-log inspection.
 3. For `check:`, act on the named poll result, including merges, contribution signals, Relay events, process-to-event source results, and captain inbox notes; a handled inbox note is also acknowledged with `bin/fm-inbox.sh drain --ack <id>`, or it stays counted as still waiting for firstmate.
    A `check: secondmate <id> auto-relaunched` wake records a recovery that already completed - reconcile the mate's current state rather than relaunching again, and treat a repeat or a paused-bound wake as the signal to investigate why the mate keeps exiting.
