@@ -1,4 +1,4 @@
-1..8
+1..9
 ok - warm snapshot is byte-identical to an uncached run and reuses unchanged rows
 ok - a changed status line recomputes that task's row
 ok - a same-size rewrite with a restored mtime still recomputes the row
@@ -6,5 +6,6 @@ ok - changed metadata recomputes that task's row
 ok - new tasks appear, removed tasks disappear, and a reused id gets a fresh row
 ok - a status change between the key read and the capture recomputes the row
 ok - garbage, truncated, wrong-version, and empty cache records are discarded and rebuilt
+ok - a matching-key record with invalid cached JSON is recomputed and rewritten
 ok - scout report pointers keep their ids, paths, and order
 FM_TEST_COMPLETE

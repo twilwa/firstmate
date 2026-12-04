@@ -1,0 +1,32 @@
+### A: corrupt cached open_decisions payload with matching key
+--- entry before corruption (open_decisions line, truncated):
+open_decisions [{"key":"k50","verb":"needs-decision","summary":"decide thing 50 for mate-01"},{"key":"k100","verb":"need
+--- entry after corruption:
+2:key fold=9 resolve=resolved held=captain-held reserved=pending-reply- code=2049|11272813|121061|2026-12-04 06:31:10.585393202 +0000|2026-1
+9:open_decisions [garbage]
+10:end fold=9 resolve=resolved held=captain-held reserved=pending-reply- code=2049|11272813|121061|2026-12-04 06:31:10.585393202 +0000|2026-
+rc=0
+stderr: 
+A: snapshot output == base (uncached) output
+--- entry after run:
+open_decisions [{"key":"k50","verb":"needs-decision","summary":"decide thing 50 for mate-01"},{"key":"k100","verb":"need
+A: entry rebuilt with valid JSON array
+["k50","k100","k150","k200","final"]
+### B: append a new needs-decision line to mate-02 status after warm cache
+rc=0
+B: output == base output
+{"last":null,"keys":["k50","k100","k150","k200","final","fresh-x"]}
+### B2: same-size in-place rewrite of last status line with mtime restored
+rc=0
+B2: output == base output
+null
+### C: remove task mate-03
+rc=0
+C: output == base output
+entries now: mate-01.entry mate-02.entry mate-04.entry 
+["mate-01","mate-02","mate-04"]
+### last_event after B (mate-02) and B2 (mate-04), target output:
+"needs-decision [at=1784548000] [key=fresh-x]: brand new decision"
+"needs-decision [at=1784500201] [key=final]: CHOOSE FINAL SHAPE for mate-04 https://github.com/example/repo/pull/100"
+### same field in pre-change warm run (mate-04):
+"needs-decision [at=1784500201] [key=final]: choose final shape for mate-04 https://github.com/example/repo/pull/100"

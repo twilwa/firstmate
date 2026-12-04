@@ -1,0 +1,32 @@
+Process accounting: strace -f --seccomp-bpf -c -e trace=execve,clone,clone3,fork,vfork over one full 'fm-fleet-snapshot.sh --json' run on the 16-task lab home (base 9812db13 vs target 3fee5935 with a warm row cache), two alternating rounds. Host was loaded; times are /usr/bin/time under strace.
+== b1 (base) wall=134.63 user=28.44 sys=85.78
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 78.12    4.939809         448     11022           clone
+ 21.88    1.383147         685      2017       900 execve
+------ ----------- ----------- --------- --------- ----------------
+100.00    6.322956         484     13039       900 total
+== w1 (target-warm) wall=134.95 user=23.12 sys=88.97
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 81.54    4.887251         454     10743           clone
+ 18.46    1.106068         608      1818       900 execve
+------ ----------- ----------- --------- --------- ----------------
+100.00    5.993319         477     12561       900 total
+== b2 (base) wall=151.28 user=28.70 sys=95.59
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 78.69    5.156806         467     11022           clone
+ 21.31    1.396235         692      2017       900 execve
+------ ----------- ----------- --------- --------- ----------------
+100.00    6.553041         502     13039       900 total
+== w2 (target-warm) wall=144.69 user=23.78 sys=97.64
+% time     seconds  usecs/call     calls    errors syscall
+------ ----------- ----------- --------- --------- ----------------
+ 81.17    4.982939         463     10743           clone
+ 18.83    1.156200         635      1818       900 execve
+------ ----------- ----------- --------- --------- ----------------
+100.00    6.139139         488     12561       900 total
+== equality of measured outputs:
+w1 == b1
+w2 == b2

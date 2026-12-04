@@ -1,0 +1,15 @@
+Lab home: 16 tasks x 2001 status lines, 41 open decisions each, 45 scout reports; clock pinned; base=9812db13 tree, target=3fee5935 worktree
+base: wall=28.45 user=17.83 sys=25.65 bytes=227829
+cold: wall=27.73 user=17.40 sys=25.12 bytes=227886
+warm: wall=30.70 user=12.69 sys=24.53 bytes=227886
+--- diff base vs target-cold (sorted JSON):
+77c77
+<     "fm_root": "/tmp/fm-test-scr/base",
+---
+>     "fm_root": "{run-worktree}",
+--- cmp target-cold vs target-warm:
+identical
+--- tasks / open-decision counts / scout_reports:
+{"tasks":16,"open":[41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41],"scout_reports":45}
+--- scout_reports base vs target identical:
+identical
