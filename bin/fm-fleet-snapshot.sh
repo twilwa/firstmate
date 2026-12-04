@@ -22,9 +22,10 @@
 # input whose modification or change time has no nonzero sub-second part (a
 # coarse-timestamp filesystem, or a time restored to a whole second) is never
 # keyed, so that task is computed fresh. The code identity is taken once before
-# any library is sourced; when the code's identity at key time or at write time
-# differs from it, the run neither reads nor writes the cache. The input identities are read before the
-# files are captured and read again after the status file is captured; a hit
+# any library is sourced; when it lacks those sub-second times, or the code's
+# identity at key time or at write time differs from it, the run neither reads
+# nor writes the cache. The input identities are read before the files are
+# captured and read again after the status file is captured; a hit
 # requires them to be unchanged across the capture, and a task whose inputs
 # changed meanwhile is computed from its captured copies and not written. Live
 # inputs are never cached and are read on every run: current state
@@ -338,7 +339,8 @@ usage: fm-fleet-snapshot.sh --json
 
 Print a structured snapshot of the firstmate fleet.
 JSON is the stable machine-readable output contract. The default snapshot
-refreshes only its parent-side remote-summary cache as an observational side effect.
+refreshes only its parent-side remote-summary cache and its per-task row cache as
+observational side effects.
 
 --contribution-input emits the canonical local backlog/tasks ownership pair only,
 without worker observations or cross-home collection.
