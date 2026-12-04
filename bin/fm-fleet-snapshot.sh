@@ -11,16 +11,15 @@
 # only fleet-state mutations.
 #
 # Per-task row cache (producer-owned internal record; never hand-edit it):
-# FM_SNAPSHOT_TASK_CACHE_DIR (default state/fleet-snapshot-task-cache) holds one
-# <id>.entry per task. An entry stores only the row parts derived from the
+# state/fleet-snapshot-task-cache holds one <id>.entry per task. An entry stores only the row parts derived from the
 # task's metadata and status files: the last status event (raw, verb, note,
 # emission epoch), the status-derived PR URL, and the open-decision fold before
 # lifecycle reconciliation. It is keyed on the identity (device, inode, size,
 # modification and change time with sub-second precision where stat reports it)
 # of both input files, read before they are captured, plus the identity of this
 # script and bin/fm-classify-lib.sh, the classifier's fold version, and the
-# resolve and captain-held verb overrides; any key difference recomputes the
-# entry. Live inputs are never cached and are read on every run: current state
+# resolve verb, captain-held verb, and reserved key prefix overrides; any key
+# difference recomputes the entry. Live inputs are never cached and are read on every run: current state
 # (fm-crew-state.sh), endpoint presence and agent liveness, worktree, home, and
 # report presence, the observation time and every age, and the reconciliation
 # that clears open decisions from current state. Entries are written to a
@@ -185,7 +184,6 @@ FM_SNAPSHOT_CREW_STATE_TIMEOUT=${FM_SNAPSHOT_CREW_STATE_TIMEOUT:-10}
 FM_SNAPSHOT_LOCAL_READ_CONCURRENCY=${FM_SNAPSHOT_LOCAL_READ_CONCURRENCY:-8}
 FM_SNAPSHOT_BUDGET=${FM_SNAPSHOT_BUDGET:-5}
 FM_SNAPSHOT_CACHE_DIR=${FM_SNAPSHOT_CACHE_DIR:-$STATE/secondmate-summary-cache}
-FM_SNAPSHOT_TASK_CACHE_DIR=${FM_SNAPSHOT_TASK_CACHE_DIR:-$STATE/fleet-snapshot-task-cache}
 FM_SNAPSHOT_SECONDMATE_MAX_BYTES=${FM_SNAPSHOT_SECONDMATE_MAX_BYTES:-262144}
 FM_SNAPSHOT_SECONDMATE_CHILDREN=${FM_SNAPSHOT_SECONDMATE_CHILDREN:-20}
 FM_SNAPSHOT_SECONDMATE_QUEUED=${FM_SNAPSHOT_SECONDMATE_QUEUED:-20}
@@ -300,8 +298,8 @@ observations run in batches of up to FM_SNAPSHOT_LOCAL_READ_CONCURRENCY tasks
 own observation worker, and each batch waits for its slowest task before the next
 batch starts. The bounded current-state read scans the task's whole status
 history on every run; the status-history fold is reused from
-FM_SNAPSHOT_TASK_CACHE_DIR (default state/fleet-snapshot-task-cache) while the
-task's metadata and status files are unchanged.
+state/fleet-snapshot-task-cache while the task's metadata and status files are
+unchanged.
 Remote secondmate endpoint liveness is not probed by this command.
 Terminal contradiction evidence uses
 FM_SNAPSHOT_TERMINAL_LINES, FM_SNAPSHOT_TERMINAL_BYTES, and
@@ -653,6 +651,7 @@ snapshot_task_generation_is_current() {  # <captured-meta> <id>
 
 # --- per-task row cache (contract in the header) ------------------------------
 SNAPSHOT_TASK_CACHE_HEADER='fm-fleet-snapshot-task-cache v1'
+SNAPSHOT_TASK_CACHE_DIR=$STATE/fleet-snapshot-task-cache
 SNAPSHOT_TASK_CACHE_KEYS=()
 SNAPSHOT_TASK_KEYS=()
 
@@ -675,12 +674,13 @@ snapshot_identity_lines() {  # <file>...
 # captured: an input that changes after this read can only make the stored key
 # older than the stored content, which the next run sees as a miss.
 snapshot_task_cache_keys() {  # <meta>...
-  local resolve held version code_ident='' identities line rest path ident index=0 expect=0 count
+  local resolve held reserved version code_ident='' identities line rest path ident index=0 expect=0 count
   local -a files=() file_idents=()
   SNAPSHOT_TASK_CACHE_KEYS=()
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
-  version="fold=$FM_OPEN_DECISIONS_FOLD_VERSION resolve=$resolve held=$held"
+  reserved=${FM_CLASSIFY_RESERVED_KEY_PREFIXES:-$FM_CLASSIFY_RESERVED_KEY_PREFIXES_DEFAULT}
+  version="fold=$FM_OPEN_DECISIONS_FOLD_VERSION resolve=$resolve held=$held reserved=$reserved"
   case "$version" in *$'\n'*) return 0 ;; esac
   files=("$SCRIPT_DIR/fm-fleet-snapshot.sh" "$SCRIPT_DIR/fm-classify-lib.sh")
   for path in "$@"; do
@@ -733,7 +733,7 @@ EOF
 # Load a cached entry whose key matches exactly into the cached_* variables.
 # Any deviation from the exact record shape is a miss.
 snapshot_task_cache_read() {  # <id> <key>
-  local entry="$FM_SNAPSHOT_TASK_CACHE_DIR/$1.entry" key=$2 line field n=0 extra
+  local entry="$SNAPSHOT_TASK_CACHE_DIR/$1.entry" key=$2 line field n=0 extra
   [ -n "$key" ] && [ -f "$entry" ] && [ ! -L "$entry" ] || return 1
   cached_event_present='' cached_event_raw='' cached_event_verb='' cached_event_note=''
   cached_event_epoch='' cached_pr_from_status='' cached_open_decisions=''
@@ -762,7 +762,7 @@ snapshot_task_cache_read() {  # <id> <key>
 
 # Best effort: a failed write leaves the next run uncached for this task.
 snapshot_task_cache_write() {  # <id> <key> <present> <raw> <verb> <note> <epoch> <pr> <open-json>
-  local id=$1 key=$2 dir=$FM_SNAPSHOT_TASK_CACHE_DIR value tmp
+  local id=$1 key=$2 dir=$SNAPSHOT_TASK_CACHE_DIR value tmp
   [ -n "$key" ] || return 0
   for value in "$@"; do
     case "$value" in *$'\n'*) return 0 ;; esac
@@ -783,7 +783,7 @@ snapshot_task_cache_write() {  # <id> <key> <present> <raw> <verb> <note> <epoch
 # killed writer left behind. A concurrent run that loses a temporary file this
 # way only skips that one write.
 snapshot_task_cache_prune() {
-  local dir=$FM_SNAPSHOT_TASK_CACHE_DIR entry name
+  local dir=$SNAPSHOT_TASK_CACHE_DIR entry name
   [ -d "$dir" ] || return 0
   for entry in "$dir"/*.entry "$dir"/.*.??????; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue

@@ -76,28 +76,29 @@ EOF
   printf '%s\n' "$home"
 }
 
-# snap <home> <fakebin> [cache-dir]: one pinned-clock snapshot. With no cache
-# dir the home's default cache record is used; a fresh empty directory gives a
-# run that computes every row from its inputs.
+# snap <home> <fakebin>: one pinned-clock snapshot using the home's cache.
 # Output is printed with sorted keys: the backlog decoder's Perl hash order
 # already varies from run to run with or without any cache, so the comparable
 # form is the canonical one; every value and array order is still compared.
 snap() {
-  local home=$1 fakebin=$2 cache=${3:-} out
-  if [ -n "$cache" ]; then
-    out=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_SNAPSHOT_NOW=$NOW FM_SNAPSHOT_NOW_EPOCH=$NOW_EPOCH \
-      FM_SNAPSHOT_TASK_CACHE_DIR="$cache" "$SNAPSHOT" --json) || return 1
-  else
-    out=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_SNAPSHOT_NOW=$NOW FM_SNAPSHOT_NOW_EPOCH=$NOW_EPOCH \
-      "$SNAPSHOT" --json) || return 1
-  fi
+  local home=$1 fakebin=$2 out
+  out=$(PATH="$fakebin:$PATH" FM_HOME="$home" FM_SNAPSHOT_NOW=$NOW FM_SNAPSHOT_NOW_EPOCH=$NOW_EPOCH \
+    "$SNAPSHOT" --json) || return 1
   printf '%s\n' "$out" | "$REAL_JQ" -S .
 }
 
-uncached() {  # <home> <fakebin>
-  local dir
-  dir=$(mktemp -d "$TMP_ROOT/uncached.XXXXXX")
-  snap "$1" "$2" "$dir"
+# uncached <home> <fakebin>: a run that computes every row from its inputs. The
+# home's warm cache is moved aside for the run and restored afterwards, so the
+# cached runs under test keep relying on it.
+uncached() {
+  local cache="$1/state/fleet-snapshot-task-cache" aside out rc=0
+  aside=$(mktemp -d "$TMP_ROOT/uncached.XXXXXX") || return 1
+  if [ -e "$cache" ]; then mv "$cache" "$aside/cache" || return 1; fi
+  out=$(snap "$1" "$2") || rc=1
+  rm -rf "$cache"
+  if [ -e "$aside/cache" ]; then mv "$aside/cache" "$cache" || return 1; fi
+  [ "$rc" -eq 0 ] || return 1
+  printf '%s\n' "$out"
 }
 
 jq_count() {  # <count-file>
