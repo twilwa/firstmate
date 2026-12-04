@@ -651,7 +651,7 @@ fm_procevent_claim_state_root_identity() {  # <state-root>
   canonical=$(fm_procevent_state_root_resolve "$state") || return 1
   fm_procevent_claim_state_root_field_valid "$canonical" || return 1
   fm_procevent_stat_fields_to fields "$canonical" || return 1
-  read -r device inode mode _ <<< "$fields"
+  IFS=' ' read -r device inode mode _ <<< "$fields"
   [ -n "$device" ] && [ -n "$inode" ] && [ -n "$mode" ] || return 1
   printf '%s\t%s\t%s\t%s\t%s\n' "$canonical" "$device" "$inode" "$EUID" "$mode"
 }
@@ -1063,7 +1063,7 @@ fm_procevent_private_directory_valid() {
   local directory=$1 exact_mode=$2 canonical normalized fields mode owner
   [ -d "$directory" ] && [ ! -L "$directory" ] || return 1
   fm_procevent_stat_fields_to fields "$directory" || return 1
-  read -r _ _ mode owner <<< "$fields"
+  IFS=' ' read -r _ _ mode owner <<< "$fields"
   [ "$owner" = "$EUID" ] || return 1
   case "$mode" in ''|*[!0-7]*) return 1 ;; esac
   if [ "$exact_mode" = 1 ]; then

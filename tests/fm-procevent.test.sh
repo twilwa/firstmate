@@ -328,6 +328,29 @@ hold_source_lock_then_handle() {  # <home> <source-id> <sequence> <ready-file> <
   HOLDER_PID=$!
 }
 
+# --- stat-field parsing does not depend on the caller's IFS -----------------
+# The state-root checks read device, inode, mode and owner from one stat call.
+# A shell that sources these helpers with an IFS lacking a space must still see
+# a private 0700 directory as private and get the same identity tuple.
+IFS_STATE=$(mkdir -p "$TMP_ROOT/ifs-home/state" && cd -P -- "$TMP_ROOT/ifs-home/state" && pwd -P)
+chmod 700 "$IFS_STATE"
+ifs_probe() {  # <ifs or "default">
+  FM_HOME="$TMP_ROOT/ifs-home" bash -c '
+    . "$1/bin/fm-pr-lib.sh"
+    . "$1/bin/fm-wake-lib.sh"
+    . "$1/bin/fm-procevent-lib.sh"
+    [ "$2" = default ] || IFS=$2
+    fm_procevent_private_directory_valid "$3" 1 || { printf "refused\n"; exit 1; }
+    fm_procevent_claim_state_root_identity "$3"
+  ' _ "$ROOT" "$1" "$IFS_STATE"
+}
+ifs_default=$(ifs_probe default) || fail "a private 0700 state root was refused under the default IFS ($ifs_default)"
+ifs_narrow=$(ifs_probe $'\n\t') \
+  || fail "a caller's IFS without a space made a private 0700 state root read as not private ($ifs_narrow)"
+[ "$ifs_narrow" = "$ifs_default" ] \
+  || fail "a caller's IFS without a space changed the state-root identity ('$ifs_narrow' vs '$ifs_default')"
+pass "state-root stat fields parse the same under a caller's IFS without a space"
+
 # --- inert with nothing configured ------------------------------------------
 IDLE="$TMP_ROOT/idle"; mkdir -p "$IDLE"
 out=$(pe "$IDLE" list)

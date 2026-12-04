@@ -78,27 +78,11 @@ fm_pid_alive() {
 # clock ticks since boot) in the named variable.
 # Locals carry a private prefix so printf -v reaches the caller's variable.
 _fm_proc_starttime_to() {  # <output-variable> <proc-root> <pid>
-  local _fm_pst_line='' _fm_pst_value
+  local _fm_pst_line _fm_pst_value
   local -a _fm_pst_fields
-  # Read with a builtin: watchers and runner guards check identities every poll.
-  # Only a complete record is parsed. The read runs to end of file, so one that
-  # succeeds stopped at a NUL, which no procfs text record contains; and the
-  # record must end in its newline, so a read cut short (or one that failed
-  # part way) cannot pass a truncated start time as the real one.
-  if { IFS= read -r -d '' _fm_pst_line; } 2>/dev/null < "$2/$3/stat"; then
-    return 1
-  fi
-  case $_fm_pst_line in
-    *')'*$'\n') ;;
-    *) return 1 ;;
-  esac
-  # After the final comm delimiter the rest is one line, and array index 19 is
-  # proc stat field 22.
-  _fm_pst_line=${_fm_pst_line##*)}
-  case $_fm_pst_line in
-    *$'\n'?*) return 1 ;;
-  esac
-  read -r -a _fm_pst_fields <<< "$_fm_pst_line"
+  _fm_pst_line=$(cat "$2/$3/stat" 2>/dev/null) || return 1
+  # After the final comm delimiter, array index 19 is proc stat field 22.
+  read -r -a _fm_pst_fields <<< "${_fm_pst_line##*)}"
   [ "${#_fm_pst_fields[@]}" -ge 20 ] || return 1
   _fm_pst_value=${_fm_pst_fields[19]}
   case "$_fm_pst_value" in

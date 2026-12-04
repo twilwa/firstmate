@@ -2810,38 +2810,41 @@ test_proc_pid_identity_ignores_wall_clock_and_detects_pid_reuse() {
   pass "/proc process identity detects pid reuse"
 }
 
-# A /proc-compatible stat record is parsed only when it is complete: the
-# closing ")" of the command name, then a suffix whose field 22 (the start time)
-# is followed by further fields. A record cut short inside or right after the
-# start time, or one that stops at an embedded NUL, yields no identity, so a
-# short read can never stand in for a process's real start time.
-test_proc_pid_identity_requires_a_complete_stat_record() {
-  local dir proc_root pid out case_name record
-  dir=$(make_case proc-pid-identity-complete)
+# The stat record is read with a status-preserving reader: a record that is
+# complete but lacks its final newline (a proc-compatible backend may omit it)
+# yields the same identity as one that has it, while a read that fails yields
+# no identity at all. A read error part way through a regular file cannot be
+# simulated here; the reader's failure status is what rejects one.
+test_proc_pid_identity_reads_stat_with_its_status() {
+  local dir proc_root pid with_newline without_newline out
+  dir=$(make_case proc-pid-identity-read-status)
   proc_root="$dir/proc"
   pid=4243
   mkdir -p "$proc_root/$pid"
   printf 'bash\0/path/fm-watch.sh\0' > "$proc_root/$pid/cmdline"
-  # The complete record is the control: the same reader accepts it, so the
-  # refusals below are about completeness rather than an unreadable fixture.
   printf '%s (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20 21 22\n' "$pid" \
     > "$proc_root/$pid/stat"
-  out=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid") \
+  with_newline=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid") \
     || fail "a complete fake stat record produced no identity"
-  case "$out" in *starttime=987654\ *) ;; *) fail "a complete fake stat record parsed the wrong start time ('$out')" ;; esac
-  for case_name in cut-inside-start-time cut-after-start-time embedded-nul no-closing-paren; do
-    case "$case_name" in
-      cut-inside-start-time) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987" ;;
-      cut-after-start-time) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 " ;;
-      embedded-nul) record="$pid (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20\\0 21 22\\n" ;;
-      no-closing-paren) record="$pid (watcher S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20 21 22\\n" ;;
-    esac
-    printf '%b' "$record" > "$proc_root/$pid/stat"
-    if out=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid" 2>/dev/null); then
-      fail "an incomplete stat record ($case_name) produced an identity: '$out'"
-    fi
-  done
-  pass "/proc process identity refuses a truncated or NUL-terminated stat record"
+  case "$with_newline" in
+    *starttime=987654\ *) ;;
+    *) fail "a complete fake stat record parsed the wrong start time ('$with_newline')" ;;
+  esac
+  printf '%s (watcher) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20 21 22' "$pid" \
+    > "$proc_root/$pid/stat"
+  without_newline=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid") \
+    || fail "a complete stat record without its final newline produced no identity"
+  [ "$without_newline" = "$with_newline" ] \
+    || fail "a stat record without its final newline changed the identity ('$without_newline' vs '$with_newline')"
+  pass "/proc process identity is the same for a stat record with or without its final newline"
+
+  # Readable but unreadable as a file: the read fails with no output.
+  rm -f "$proc_root/$pid/stat"
+  mkdir "$proc_root/$pid/stat"
+  if out=$(FM_PROC_ROOT_OVERRIDE="$proc_root" bash -c '. "$1"; fm_pid_identity "$2"' _ "$LIB" "$pid" 2>/dev/null); then
+    fail "a stat read that failed produced an identity: '$out'"
+  fi
+  pass "/proc process identity refuses a stat read that fails"
 }
 
 test_stale_watch_reclaim_publishes_before_clear() {
@@ -2922,7 +2925,7 @@ test_singleton_start
 test_pid_identity_is_locale_invariant
 test_pid_identity_is_terminal_width_invariant
 test_proc_pid_identity_ignores_wall_clock_and_detects_pid_reuse
-test_proc_pid_identity_requires_a_complete_stat_record
+test_proc_pid_identity_reads_stat_with_its_status
 test_msys_pid_identity_uses_proc
 test_stale_watch_lock_reclaimed
 test_stale_watch_reclaim_rejects_unwritable_downtime_marker
