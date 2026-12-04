@@ -48,7 +48,21 @@ SH
   sleep 3
 }
 
+# A sleep shim that logs each sleep the watcher starts, so a test can count
+# polls instead of guessing how long a loaded host takes to reach them.
+install_sleep_log() {
+  cat > "$CASE/fakebin/sleep" <<SH
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "$CASE/sleep.log"
+exec "$REAL_SLEEP" "\$@"
+SH
+  chmod +x "$CASE/fakebin/sleep"
+  : > "$CASE/sleep.log"
+}
+
 start_watcher() {
+  install_sleep_log
+  POLL_SLEEP_MIN=1
   PATH="$CASE/fakebin:$PATH" FM_HOME="$CASE" FM_STATE_OVERRIDE="$CASE/state" \
     FM_CREW_STATE_BIN="$CASE/fakebin/fm-crew-state.sh" \
     FM_POLL=1 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
@@ -59,13 +73,8 @@ start_watcher() {
 # A slow poll, with a sleep shim that logs each sleep the watcher starts, so a
 # change can land just after a poll begins and be settled by the next scan.
 start_slow_watcher() {
-  cat > "$CASE/fakebin/sleep" <<SH
-#!/usr/bin/env bash
-printf '%s\n' "\$*" >> "$CASE/sleep.log"
-exec "$REAL_SLEEP" "\$@"
-SH
-  chmod +x "$CASE/fakebin/sleep"
-  : > "$CASE/sleep.log"
+  install_sleep_log
+  POLL_SLEEP_MIN=3
   PATH="$CASE/fakebin:$PATH" FM_HOME="$CASE" FM_STATE_OVERRIDE="$CASE/state" \
     FM_CREW_STATE_BIN="$CASE/fakebin/fm-crew-state.sh" \
     FM_POLL=6 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
@@ -73,7 +82,9 @@ SH
   WATCH_PID=$!
 }
 
-poll_sleeps() { awk '$1 + 0 >= 3' "$CASE/sleep.log" | wc -l | tr -d ' '; }
+# Poll sleeps are the logged sleeps of at least POLL_SLEEP_MIN seconds; the
+# watcher's short internal waits are fractions of a second.
+poll_sleeps() { awk -v min="$POLL_SLEEP_MIN" '$1 + 0 >= min' "$CASE/sleep.log" | wc -l | tr -d ' '; }
 
 # Wait until the watcher has started its <n>th poll sleep.
 wait_poll_sleep() { # <n>
@@ -88,14 +99,15 @@ wait_poll_sleep() { # <n>
 
 od_calls() { wc -l < "$CASE/od.log" | tr -d ' '; }
 
-# Wait until the watcher has polled several times, then require the od count
-# to stand still across further polls: the settled file is no longer re-read.
+# Wait until the watcher has finished two polls, then require the od count
+# to stand still across two more: the settled file is no longer re-read.
+# Counting polls, not wall-clock time, keeps a slow start on a loaded host
+# from landing first-cycle reads inside the compared window.
 assert_gate_engaged() { # <label>
   local first second
-  sleep 4
-  kill -0 "$WATCH_PID" 2>/dev/null || fail "$1: watcher exited before the gate could engage: $(cat "$CASE/watch.out" "$CASE/watch.err")"
+  wait_poll_sleep 2
   first=$(od_calls)
-  sleep 4
+  wait_poll_sleep 4
   second=$(od_calls)
   [ "$first" -gt 0 ] || fail "$1: the watcher never read the status signature"
   [ "$second" = "$first" ] || fail "$1: settled files were re-read every poll ($first then $second od calls)"
