@@ -597,7 +597,7 @@ test_archive_retry_removes_stale_files_from_a_partial_generation() {
 }
 
 test_archive_revalidates_sources_immediately_before_publication() {
-  local home export_root archive archive_pid rc=0 wait_count=0 index
+  local home export_root archive archive_pid rc=0 wait_count=0 index first_removed
   home=$(make_home archive-final-revalidate)
   export_root="$TMP_ROOT/export-archive-final-revalidate"
   printf '%s\n' "$export_root" > "$home/config/record-export-root"
@@ -611,16 +611,20 @@ test_archive_revalidates_sources_immediately_before_publication() {
     printf 'stale %s\n' "$index" > "$archive/inbox/$(printf '%05d' "$index").msg"
     index=$((index + 1))
   done
+  # The archive removes the stale tree in readdir order, which follows the
+  # filesystem's name hash, so wait on the entry it removes first; a fixed
+  # name can sort last and leave no window before the final comparison.
+  first_removed=$(python3 -c 'import os, sys; print(os.listdir(sys.argv[1])[0])' "$archive/inbox")
 
   run_export "$home" archive-task task-a > "$home/archive.out" 2> "$home/archive.err" &
   archive_pid=$!
-  while [ -e "$archive/inbox/00000.msg" ]; do
+  while [ -e "$archive/inbox/$first_removed" ]; do
     kill -0 "$archive_pid" 2>/dev/null || break
     wait_count=$((wait_count + 1))
     [ "$wait_count" -le 1000 ] || break
     sleep 0.01
   done
-  [ ! -e "$archive/inbox/00000.msg" ] \
+  [ ! -e "$archive/inbox/$first_removed" ] \
     || { wait "$archive_pid" || true; fail "archive did not begin replacing its stale partial generation"; }
   printf 'changed after final comparison\n' >> "$home/state/task-a.status"
   wait "$archive_pid" || rc=$?
