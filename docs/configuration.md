@@ -3676,7 +3676,7 @@ The group signal reaches the blocking child and everything under it exactly as r
 | `FM_PROCEVENT_OWNER_CHECK_SECONDS` | 30 | 1..3600 | Guard detection interval; it reads the lease and recorded state-root identity twice per interval, half an interval apart, so both debounce reads fit inside one interval. |
 | `FM_PROCEVENT_LAUNCH_FLOOR_SECONDS` | 1 | 1..3600 | Minimum time between consecutive launches of one registration generation's stored command; bounds immediately returning sources during the lease window. |
 
-At the 30-second default the two debounce reads are 15 seconds apart rather than the 7.5 seconds of the former 15-second default, so the debounce filters a different set of transient lease read failures: two brief failures 15 seconds apart now count as two consecutive misses even where the former spacing would have read a fresh lease between them, while a lease refreshed between 7.5 and 15 seconds after a first miss now keeps its runner where the former spacing had already stopped it.
+The interval also sets which transient lease read failures the debounce filters: at the 30-second default its two reads are 15 seconds apart, so a lease refreshed within 15 seconds of a first miss keeps its runner, while two brief failures 15 seconds apart count as two consecutive misses.
 
 The generation's first launch is immediate, later launches share its monotonic pacing timestamp, a timestamp from before a reboot is treated as expired, and replacing the registration starts a fresh pacing generation.
 
