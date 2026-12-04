@@ -29,8 +29,9 @@
 # that clears open decisions from current state. Entries are written to a
 # temporary file and renamed, so readers never see a partial record; an entry
 # whose header, key, field order, or end marker does not match exactly, or
-# whose cached open decisions are not a JSON array, is discarded and rebuilt,
-# and an entry whose task left the inventory is pruned.
+# whose cached open decisions are not the fold's compact array of
+# {key,verb,summary} string objects, is discarded and rebuilt, and an entry
+# whose task left the inventory is pruned.
 # A degraded observation (a generation change or a failed read) is never
 # written. An unwritable directory or an unreadable identity leaves the run
 # uncached, never wrong. Cached and uncached runs print the same document.
