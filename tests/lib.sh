@@ -53,6 +53,11 @@ export FM_GATE_REFUSE_BYPASS=1
 # leaked harness pin alone stays inert outside a suite.
 export FM_TEST_SEAM=1
 
+# Fixtures mutate a home and re-read its snapshot faster than the shared-result
+# bound, including inputs it never tracks, so suites read live snapshots.
+# tests/fm-fleet-snapshot-shared-result.test.sh unsets this to exercise sharing.
+export FM_SNAPSHOT_SHARED_MAX_AGE=0
+
 # Clear the task-worker marker bin/fm-spawn.sh exports into ship and scout
 # panes. This suite builds git-init fixture repositories whose primary checkout
 # it runs a copied bin/fm-test-run.sh in, and that runner refuses the primary
