@@ -1,0 +1,55 @@
+lab=/tmp/fm-lab.WdswXr (30 ship tasks, 300-line status histories)
+== S1 cold run fills cache; warm run identical to an uncached run
+  run cold rc=0
+  entries after cold: 30
+  run warm rc=0
+  warm run rewrote no entries (all hits)
+  run fresh1 rc=0
+  RESULT: cold == warm (byte-identical, keys sorted)
+  RESULT: warm == fresh1 (byte-identical, keys sorted)
+  sample row task-12: {"last":"working [at=1796003007]: opened https://github.com/example/demo/pull/12","pr":"https://github.com/example/demo/pull/12","od":["pick-12"]}
+== S2 append a status line to task-07; only its row changes, reflected immediately
+  run s2 rc=0
+  task-07 row now: {"last":"needs-decision [at=1796080000] [key=late-q]: late question for task-07","pr":null,"od":["late-q"]}
+  entries rewritten: task-07.entry 
+  run fresh2 rc=0
+  RESULT: s2 == fresh2 (byte-identical, keys sorted)
+== S3 corrupt task-03 cache payload to 'open_decisions [garbage]' (key kept)
+  before: open_decisions [garbage]
+  run s3 rc=0
+  after:  open_decisions [{"key":"pick-03","verb":"needs-decision","summary":"choose a path for task-03"}]
+  task-03 row: {"last":"needs-decision [at=1796003005] [key=pick-03]: choose a path for task-03","pr":null,"od":["pick-03"]}
+  run fresh3 rc=0
+  RESULT: s3 == fresh3 (byte-identical, keys sorted)
+  run s3b rc=0
+  RESULT: s3b == fresh3 (byte-identical, keys sorted)
+== S4 whole-second time on task-05 status: computed fresh, never cached
+  task-05.status mtime 2026-11-30 12:00:00.000000000 -0800
+  run s4 rc=0
+  task-05 entry not written
+  run s4b rc=0
+  task-05 row after same-size rewrite with restored whole-second time: {"last":"working [at=1796003000]: step 300 of task task-0X","pr":null,"od":[]}
+  task-05 entry still not written
+  run fresh4 rc=0
+  RESULT: s4b == fresh4 (byte-identical, keys sorted)
+== S5 unwritable cache dir: run still succeeds and matches uncached
+  run s5 rc=0
+  task-09 row: {"last":"working [at=1796081000]: moved on","pr":null,"od":["pick-09"]}
+  run fresh5 rc=0
+  RESULT: s5 == fresh5 (byte-identical, keys sorted)
+== S6 code identity changes mid-run (copy of bin/, classifier touched during the run)
+  run s6prime rc=0
+  entries after priming with copied code: 29
+  touched classifier at +0.4s
+  run s6 rc=0
+  no cache entry written during the code-changed run
+  task-11 row: {"last":"working [at=1796082000]: mid-run change test","pr":null,"od":[]}
+  run fresh6 rc=0
+  RESULT: s6 != fresh6
+37c37
+<     "fm_root": "/tmp/fm-snaplive-scripts.JJrtwe/code.0KUlLf",
+---
+>     "fm_root": "{run-worktree}",
+  run s6after rc=0
+  next stable run with new code identity rewrote entries: 29
+S6 check: s6 == fresh6 once .roots.fm_root (copied-code root vs worktree root) is excluded

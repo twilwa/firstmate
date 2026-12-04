@@ -1,0 +1,14 @@
+lab: 30 ship tasks, 300-line status histories; host load: 9.43 9.02 7.87
+base-before run1 wall/user/sys: 5.42 8.02 11.31
+base-before run2 wall/user/sys: 4.53 7.86 11.21
+base-before run3 wall/user/sys: 4.24 7.77 10.74
+base-before processes created (strace clone/fork): 3332  successful execve: 639
+target-cold run1 wall/user/sys: 4.04 7.65 10.95
+target-cold run2 wall/user/sys: 4.77 7.98 11.15
+target-cold run3 wall/user/sys: 5.08 8.12 11.60
+target-cold processes created (strace clone/fork): 3508  successful execve: 608
+target-warm run1 wall/user/sys: 5.59 6.93 9.95
+target-warm run2 wall/user/sys: 5.14 7.12 10.35
+target-warm run3 wall/user/sys: 4.78 7.05 10.25
+target-warm processes created (strace clone/fork): 3072  successful execve: 499
+host load after: 12.74 11.10 8.90
