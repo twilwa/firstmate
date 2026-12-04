@@ -658,12 +658,13 @@ SNAPSHOT_TASK_KEYS=()
 
 # Print "<dev>|<inode>|<size>|<mtime>|<ctime>|<path>" for each named file that
 # stat can read, following symlinks as the capture copy does, in argument order.
-# One process for the whole inventory; missing files print nothing.
+# One process for the whole inventory; missing files print nothing. GNU prints
+# local time, so UTC keeps one file's identity the same for every caller's TZ.
 snapshot_identity_lines() {  # <file>...
   if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
     LC_ALL=C /usr/bin/stat -L -f '%d|%i|%z|%Fm|%Fc|%N' -- "$@" 2>/dev/null
   else
-    LC_ALL=C stat -L -c '%d|%i|%s|%y|%z|%n' -- "$@" 2>/dev/null
+    LC_ALL=C TZ=UTC0 stat -L -c '%d|%i|%s|%y|%z|%n' -- "$@" 2>/dev/null
   fi
   return 0
 }
