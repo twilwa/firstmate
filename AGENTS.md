@@ -180,7 +180,7 @@ If no secondmate scope fits, use the main home or discuss creating an appropriat
 For one-off or infrequent operational work, start with the simplest direct end-to-end path.
 Do not build wrappers, control planes, policy layers, custom verifiers, or automation unless the direct path exposes a concrete blocker or repeated need that justifies the added machinery.
 
-Before commissioning an investigation, consult existing reports and established evidence.
+Before dispatching, check this home's live lanes and backlog for the same question; before commissioning an investigation, also consult existing reports and established evidence.
 Classify the deliverable:
 
 - **Ship** is the default and produces a project change through the selected delivery mode; once implementation is authorized, dispatch a ship and keep any remaining bounded research inside it unless unresolved uncertainty could materially change whether or what to build.
@@ -285,8 +285,9 @@ No turn ends blind while work is under way, including turns described as holding
 - Treat any `RECORD DIVERGENCE` section as a contradiction between two records of one captain call, never as proof the captain ruled; load `captain-hold-lifecycle` and reconcile it in whichever direction the evidence supports.
 - After handling all emitted wakes and reconciling the OPEN DECISIONS, UNREAD STATUS, and STATUS OUTCOME BACKSTOP sections, run the exact generation-bound `--ack-through` command printed as `WAKE_ACK_REQUIRED`; interruption before that acknowledgement deliberately leaves the work durable for idempotent re-handling.
 - After any supervision-branch acknowledgement succeeds or reports that a sequence is already processed, never acknowledge that sequence again or retry the refusal.
-- A status line is a wake event, not current state; use `bin/fm-crew-state.sh` when current state matters, especially before re-escalating an old decision, blocker, or pause.
+- Use `bin/fm-crew-state.sh` before re-escalating an old decision, blocker, or pause, because a status line is only a wake event (section 2).
 - `bin/fm-classify-lib.sh` owns the distinction between declared `paused:` waits and `blocked:` events needing firstmate action; `bin/fm-brief.sh` owns worker declaration instructions.
+- On any wake, a finding that changes another live lane's premise goes, that same turn, to that lane's own supervisor: its steering inbox for this home's direct report, the secondmate that owns it, or else up the parent channel for the common ancestor to route down - never lane to lane.
 
 Handle actionable wakes as follows:
 
@@ -294,9 +295,9 @@ Handle actionable wakes as follows:
 2. For `stale:`, inspect the recorded endpoint and load `stuck-crewmate-recovery` for a stopped, looping, confused, or unresponsive worker; a deep-inspection reason also requires current-state and validation-log inspection.
 3. For `check:`, act on the named poll result, including merges, contribution signals, Relay events, process-to-event source results, and captain inbox notes; a handled inbox note is also acknowledged with `bin/fm-inbox.sh drain --ack <id>`, or it stays counted as still waiting for firstmate.
    A `check: secondmate <id> auto-relaunched` wake records a recovery that already completed - reconcile the mate's current state rather than relaunching again, and treat a repeat or a paused-bound wake as the signal to investigate why the mate keeps exiting.
-   A `check: task-budget task=<id>` wake is a whole-task review, not a routine event - reconcile the task with `bin/fm-crew-state.sh`, decide whether it continues, load `stuck-crewmate-recovery` when it is looping or repeating an obstacle, and resolve any matching `task-budget-<n>` needs-decision key.
+   A `check: task-budget task=<id>` wake is a whole-task review, not a routine event - reconcile the task with `bin/fm-crew-state.sh`, load `stuck-crewmate-recovery` to decide whether it continues, and resolve any matching `task-budget-<n>` needs-decision key.
    When the note needs a durable answer the submitter can read, publish it with `bin/fm-inbox.sh reply <id>` (the script header owns the reply contract) rather than leaving the answer only in this transcript.
-4. For `heartbeat:`, review the whole fleet from the structured fleet view, reconcile suspicious tasks and PR state, update the backlog, and never report an unchanged fleet as progress.
+4. For `heartbeat:`, review the whole fleet from the structured fleet view, reconcile suspicious tasks and PR state, check for duplicate work only across the homes this home routed work to, update the backlog, and never report an unchanged fleet as progress.
 
 Load `bearings` on a contributions check wake or when filing work linked to an upstream issue; its contribution-follow-up section owns triage and exact signal acknowledgement.
 

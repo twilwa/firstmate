@@ -8,7 +8,8 @@ metadata:
 
 # Scout outcome and promotion
 
-A completed scout must leave a self-contained report before its scratch worktree can be discarded; read and relay its findings, record the report as the Done artifact, and re-evaluate the queue.
+A completed scout must leave a self-contained report before its scratch worktree can be discarded; read its named least-sure claim and falsifier first, then read and relay its findings, record the report as the Done artifact, and re-evaluate the queue.
+At cleanup, record one outcome word in the backlog note beside the completion link: acted on, ruled something out, duplicated, unused, or can't tell yet; this is a trial ending 2027-01-04, against a baseline of about 20% can't tell yet.
 A report may recommend implementation but does not authorize it.
 Before treating the investigation or any visual review as complete, load `captain-hold-lifecycle`; teardown enforces that shared completion gate.
 When a scout's deliverable is a visual artifact the captain will iterate on, keep it alive and follow the crew-hosted Lavish board contract in `docs/configuration.md` rather than arming or polling the board from firstmate.
