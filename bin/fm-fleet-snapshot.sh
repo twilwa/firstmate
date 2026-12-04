@@ -314,6 +314,10 @@ EOF
 # from it neither reads nor writes the cache (contract in the header).
 SNAPSHOT_TASK_CACHE_CODE_START=$(snapshot_code_ident)
 
+# Every read below is observational, so no backend read in this process tree,
+# including fm-crew-state.sh's, may start or wait on a Herdr server.
+export FM_BACKEND_HERDR_NO_START=1
+
 # shellcheck source=bin/fm-backend.sh
 # shellcheck disable=SC1091
 . "$SCRIPT_DIR/fm-backend.sh"
