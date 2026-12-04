@@ -78,9 +78,10 @@ fm_pid_alive() {
 # clock ticks since boot) in the named variable.
 # Locals carry a private prefix so printf -v reaches the caller's variable.
 _fm_proc_starttime_to() {  # <output-variable> <proc-root> <pid>
-  local _fm_pst_line _fm_pst_value
+  local _fm_pst_line='' _fm_pst_value
   local -a _fm_pst_fields
-  _fm_pst_line=$(cat "$2/$3/stat" 2>/dev/null) || return 1
+  # Read with a builtin: watchers and runner guards check identities every poll.
+  { IFS= read -r -d '' _fm_pst_line || [ -n "$_fm_pst_line" ]; } 2>/dev/null < "$2/$3/stat" || return 1
   # After the final comm delimiter, array index 19 is proc stat field 22.
   read -r -a _fm_pst_fields <<< "${_fm_pst_line##*)}"
   [ "${#_fm_pst_fields[@]}" -ge 20 ] || return 1
@@ -105,7 +106,8 @@ fm_pid_identity() {
   # portable fallback's -o fields, so capability detection must not key on uname.
   if [ -r "$proc_root/$pid/stat" ] && [ -r "$proc_root/$pid/cmdline" ]; then
     _fm_proc_starttime_to starttime "$proc_root" "$pid" || return 1
-    cmdline_hex=$(od -An -v -tx1 "$proc_root/$pid/cmdline" 2>/dev/null | tr -d '[:space:]') || return 1
+    cmdline_hex=$(od -An -v -tx1 "$proc_root/$pid/cmdline" 2>/dev/null) || return 1
+    cmdline_hex=${cmdline_hex//[[:space:]]/}
     [ -n "$cmdline_hex" ] || return 1
     identity_key=proc-starttime
     [ "$_FM_UNAME" != Linux ] || identity_key=linux-starttime

@@ -4521,8 +4521,12 @@ done
 exec "$REAL_PERL" "\$@"
 SH
 chmod +x "$BOUND_BIN/perl"
+# The observation above hooks the exact perl lease reader, so this guard runs
+# on that reader for every check: an absent uptime source is the fallback a
+# host without /proc/uptime takes, and the bound is the same on either clock.
 bound_pe() {
   PATH="$BOUND_BIN:$PATH" GUARD_BOUND_STATE="$BOUND_STATE" \
+    FM_PROCEVENT_UPTIME_FILE="$TMP_ROOT/no-uptime" \
     FM_PROCEVENT_OWNER_LEASE_SECONDS="$BOUND_LEASE_SECONDS" \
     FM_PROCEVENT_OWNER_CHECK_SECONDS="$BOUND_CHECK_SECONDS" \
     FM_HOME="$HBOUND" "$ROOT/bin/fm-procevent.sh" "$@"
@@ -4670,8 +4674,11 @@ chmod +x "$DEBOUNCE_BIN/perl"
 # window, and none of them can go stale on their own during it.
 DEBOUNCE_LEASE_SECONDS=30
 DEBOUNCE_CHECK_SECONDS=1
+# The failure is injected into the exact perl lease reader, so this guard uses
+# that reader on every check, as a host without /proc/uptime does.
 debounce_pe() {
   PATH="$DEBOUNCE_BIN:$PATH" LEASE_DEBOUNCE_STATE="$DEBOUNCE_STATE" \
+    FM_PROCEVENT_UPTIME_FILE="$TMP_ROOT/no-uptime" \
     FM_PROCEVENT_OWNER_LEASE_SECONDS="$DEBOUNCE_LEASE_SECONDS" \
     FM_PROCEVENT_OWNER_CHECK_SECONDS="$DEBOUNCE_CHECK_SECONDS" \
     FM_HOME="$DEBOUNCE_HOME" "$ROOT/bin/fm-procevent.sh" "$@"
@@ -4697,6 +4704,117 @@ debounce_pe retire debounce-src >/dev/null \
 wait_gone "-$DEBOUNCE_PID" \
   || fail "retiring the debounce fixture left its process group running"
 pass "one unreadable read does not end a live runner"
+
+# --- the guard's check reads the lease clock without starting a process ------
+#
+# Every runner has a guard, and a host runs one per board, so what a single
+# check costs is multiplied by every source on the machine. Where /proc/uptime
+# exists the guard reads its clock with shell builtins once it has calibrated
+# against the lease's own monotonic clock, and only an answer it cannot prove
+# fresh that way falls through to the exact perl reader. These cases observe
+# the real perl invocations of a live guard rather than reading the source.
+if [ -r /proc/uptime ]; then
+  REAL_PERL=$(type -P perl) || fail "this host has no perl to observe the guard's clock reads"
+  REAL_SLEEP=$(type -P sleep) || fail "this host has no sleep to observe the guard's ticks"
+  CLOCK_COST_BIN=$(fm_fakebin "$TMP_ROOT/clock-cost-bin")
+  # Records each monotonic-clock perl (calibration, lease age, lease refresh)
+  # and each guard half-interval sleep once armed, and changes neither.
+  cat > "$CLOCK_COST_BIN/perl" <<SH
+#!/usr/bin/env bash
+if [ -e "\$CLOCK_COST_STATE/armed" ]; then
+  for arg in "\$@"; do
+    case \$arg in
+      *CLOCK_MONOTONIC*) printf '%s\n' "\$*" >> "\$CLOCK_COST_STATE/perl"; break ;;
+    esac
+  done
+fi
+exec "$REAL_PERL" "\$@"
+SH
+  cat > "$CLOCK_COST_BIN/sleep" <<SH
+#!/usr/bin/env bash
+if [ -e "\$CLOCK_COST_STATE/armed" ] && [ "\$*" = 0.5 ]; then
+  printf 'tick\n' >> "\$CLOCK_COST_STATE/ticks"
+fi
+exec "$REAL_SLEEP" "\$@"
+SH
+  chmod +x "$CLOCK_COST_BIN/perl" "$CLOCK_COST_BIN/sleep"
+  clock_cost_pe() {  # <home> <state-dir> <command...>
+    local home=$1 state=$2
+    shift 2
+    PATH="$CLOCK_COST_BIN:$PATH" CLOCK_COST_STATE="$state" \
+      FM_PROCEVENT_OWNER_LEASE_SECONDS=30 FM_PROCEVENT_OWNER_CHECK_SECONDS=1 \
+      FM_HOME="$home" "$ROOT/bin/fm-procevent.sh" "$@"
+  }
+  clock_cost_start() {  # <home> <state-dir> <source-id>
+    clock_cost_pe "$1" "$2" register lavish "$3" -- "$QUIET_STUB" "$1/marker" >/dev/null
+    clock_cost_pe "$1" "$2" reconcile >/dev/null
+    wait_for "$1/state/procevent/$3.runner" \
+      || fail "the clock fixture $3 never recorded its runner"
+    wait_for "$1/marker.descendant" \
+      || fail "the clock fixture $3 never started its source"
+  }
+
+  # A fresh lease: several checks pass and none starts a clock process.
+  CLOCK_COST_HOME="$TMP_ROOT/clock-cost"; new_home "$CLOCK_COST_HOME"
+  fm_test_track_procevent_home "$CLOCK_COST_HOME"
+  CLOCK_COST_STATE="$TMP_ROOT/clock-cost-state"; mkdir -p "$CLOCK_COST_STATE"
+  clock_cost_start "$CLOCK_COST_HOME" "$CLOCK_COST_STATE" clock-cost-src
+  CLOCK_COST_PID=$(cat "$CLOCK_COST_HOME/state/procevent/clock-cost-src.runner")
+  # Armed after startup: the guard calibrates once before it reports ready.
+  printf 'armed\n' > "$CLOCK_COST_STATE/armed"
+  wait_for_lines "$CLOCK_COST_STATE/ticks" 6 \
+    || fail "the clock fixture's guard did not keep checking"
+  kill -0 -"$CLOCK_COST_PID" 2>/dev/null \
+    || fail "a runner with a fresh lease stopped during the clock-cost window"
+  assert_absent "$CLOCK_COST_STATE/perl" \
+    "a guard check against a fresh lease started a perl clock process"
+  rm -f "$CLOCK_COST_STATE/armed"
+  clock_cost_pe "$CLOCK_COST_HOME" "$CLOCK_COST_STATE" retire clock-cost-src >/dev/null \
+    || fail "retiring the clock-cost fixture reported failure"
+  pass "a guard check against a fresh lease starts no clock process"
+
+  # The builtin clock may only prove a lease fresh. Uptime counts suspended
+  # time and the lease clock does not, so an uptime far ahead of the lease
+  # clock must defer to the exact reader rather than stop a live runner.
+  CLOCK_JUMP_HOME="$TMP_ROOT/clock-jump"; new_home "$CLOCK_JUMP_HOME"
+  fm_test_track_procevent_home "$CLOCK_JUMP_HOME"
+  CLOCK_JUMP_STATE="$TMP_ROOT/clock-jump-state"; mkdir -p "$CLOCK_JUMP_STATE"
+  CLOCK_JUMP_UPTIME="$TMP_ROOT/clock-jump.uptime"
+  # Written, not copied: a copy keeps /proc/uptime's read-only mode.
+  read -r clock_jump_now _ < /proc/uptime
+  printf '%s 0.00\n' "$clock_jump_now" > "$CLOCK_JUMP_UPTIME"
+  FM_PROCEVENT_UPTIME_FILE="$CLOCK_JUMP_UPTIME" \
+    clock_cost_start "$CLOCK_JUMP_HOME" "$CLOCK_JUMP_STATE" clock-jump-src
+  CLOCK_JUMP_PID=$(cat "$CLOCK_JUMP_HOME/state/procevent/clock-jump-src.runner")
+  printf '%s.00 0.00\n' "$(( ${clock_jump_now%.*} + 100000 ))" > "$CLOCK_JUMP_UPTIME"
+  printf 'armed\n' > "$CLOCK_JUMP_STATE/armed"
+  wait_for_lines "$CLOCK_JUMP_STATE/ticks" 6 \
+    || fail "the clock-jump fixture's guard did not keep checking"
+  [ -s "$CLOCK_JUMP_STATE/perl" ] \
+    || fail "the jumped clock never reached the exact lease reader, so nothing was exercised"
+  kill -0 -"$CLOCK_JUMP_PID" 2>/dev/null \
+    || fail "an uptime clock running ahead of the lease clock stopped a live runner"
+  rm -f "$CLOCK_JUMP_STATE/armed"
+  clock_cost_pe "$CLOCK_JUMP_HOME" "$CLOCK_JUMP_STATE" retire clock-jump-src >/dev/null \
+    || fail "retiring the clock-jump fixture reported failure"
+  pass "an uptime clock ahead of the lease clock defers to the exact reader"
+
+  # A lease stamp the builtin clock cannot represent, or one ahead of now,
+  # still reads as no proof of a live owner, exactly as before.
+  for clock_stamp in 99999999999999999999.5 "$(( ${clock_jump_now%.*} + 100000 )).000000"; do
+    CLOCK_AHEAD_HOME="$TMP_ROOT/clock-ahead-${#clock_stamp}"; new_home "$CLOCK_AHEAD_HOME"
+    fm_test_track_procevent_home "$CLOCK_AHEAD_HOME"
+    CLOCK_AHEAD_STATE="$TMP_ROOT/clock-ahead-${#clock_stamp}-state"; mkdir -p "$CLOCK_AHEAD_STATE"
+    clock_cost_start "$CLOCK_AHEAD_HOME" "$CLOCK_AHEAD_STATE" clock-ahead-src
+    CLOCK_AHEAD_PID=$(cat "$CLOCK_AHEAD_HOME/state/procevent/clock-ahead-src.runner")
+    printf '%s\n' "$clock_stamp" > "$CLOCK_AHEAD_HOME/state/procevent/.owner-lease"
+    wait_gone "-$CLOCK_AHEAD_PID" 60 \
+      || fail "a lease stamped ahead of the clock ($clock_stamp) kept its runner alive"
+  done
+  pass "a lease stamped ahead of the clock or past its range does not prove an owner"
+else
+  printf 'skip - /proc/uptime is absent, so the guard always uses the perl clock here\n'
+fi
 
 # --- the ordinary stop signal is what stops a runner ------------------------
 #

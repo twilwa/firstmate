@@ -35,7 +35,14 @@ fm_procevent_claim_root() {
   printf '%s\n' "${FM_PROCEVENT_CLAIM_ROOT:-${XDG_STATE_HOME:-$HOME/.local/state}/firstmate/procevent-claims}"
 }
 
-fm_procevent_registry_dir() { printf '%s\n' "$1/procevent"; }
+# The _to form stores the path in a named variable, so a caller on a hot path
+# pays no subshell for it; the printing form is the same path.
+fm_procevent_registry_dir_to() { printf -v "$1" '%s/procevent' "$2"; }
+fm_procevent_registry_dir() {
+  local _fm_reg_dir
+  fm_procevent_registry_dir_to _fm_reg_dir "$1"
+  printf '%s\n' "$_fm_reg_dir"
+}
 fm_procevent_inbox_dir()    { printf '%s\n' "$1/procevent-inbox"; }
 fm_procevent_capture_reservation_dir() { printf '%s\n' "$1/procevent-capture-reservations"; }
 
@@ -120,8 +127,16 @@ fm_procevent_any_registered() {
 # is untouched: that home refreshes its own lease. Nothing here keys on a script
 # name, a command line, or a process name, all of which are shared across homes.
 
+fm_procevent_owner_lease_path_to() {  # <output-variable> <state-root>
+  local _fm_lease_reg
+  fm_procevent_registry_dir_to _fm_lease_reg "$2"
+  printf -v "$1" '%s/.owner-lease' "$_fm_lease_reg"
+}
+
 fm_procevent_owner_lease_path() {  # <state-root>
-  printf '%s/.owner-lease\n' "$(fm_procevent_registry_dir "$1")"
+  local _fm_lease_path
+  fm_procevent_owner_lease_path_to _fm_lease_path "$1"
+  printf '%s\n' "$_fm_lease_path"
 }
 
 # Record owner-presence activity in this home's process-event state. Best
@@ -158,6 +173,81 @@ fm_procevent_owner_lease_age() {  # <state-root>
   ' "$value"
 }
 
+# --- lease freshness without a clock process ----------------------------------
+# A runner's guard checks the lease every half interval on every board, so the
+# clock read is on a per-host hot path. The lease stamp stays CLOCK_MONOTONIC
+# from perl, because that is the format every reader understands, including a
+# guard still running older code after an update.
+#
+# Linux's /proc/uptime is CLOCK_BOOTTIME: the monotonic clock plus time spent
+# suspended, so it never runs behind it. A guard calibrates the offset between
+# the two once, reading uptime BEFORE perl's monotonic clock, and adds one
+# uptime resolution step (uptime truncates to a centisecond) plus a microsecond
+# (perl rounds the calibration read to one) to every later reading. Uptime minus
+# that offset is then later than the true monotonic time, and the stamp is
+# truncated to whole microseconds, so an age computed here is never younger
+# than the exact age and a lease this path proves fresh the exact reader would.
+#
+# The path is one-way: it can only prove a lease fresh. Anything else - no
+# uptime source (macOS), a stamp it cannot parse or represent, a stamp ahead of
+# its clock, or an age past the lease, which is what a suspend since calibration
+# looks like - falls through to fm_procevent_owner_lease_age, so every stop and
+# refusal is still decided by the exact reader. After a fall-through the exact
+# reader proves fresh, the calibration is dropped so the next check redoes it.
+# One residual: a stamp written on a different clock that lands within the
+# suspended time plus that margin ahead of the true monotonic time reads fresh.
+#
+# FM_PROCEVENT_UPTIME_FILE replaces /proc/uptime, mainly for tests; an absent
+# file is the perl-only path a host without /proc/uptime takes.
+_FM_PROCEVENT_CLOCK_OFFSET_US=
+
+# Store a non-negative decimal of at most twelve integer digits, as whole
+# microseconds with further digits dropped, in the named variable.
+fm_procevent_decimal_us_to() {  # <output-variable> <decimal>
+  local LC_ALL=C _fm_dec_frac
+  [[ ${2-} =~ ^([0-9]{1,12})(\.([0-9]+))?$ ]] || return 1
+  _fm_dec_frac="${BASH_REMATCH[3]}000000"
+  _fm_dec_frac=${_fm_dec_frac:0:6}
+  printf -v "$1" '%s' "$(( 10#${BASH_REMATCH[1]} * 1000000 + 10#$_fm_dec_frac ))"
+}
+
+# Store the uptime clock in whole microseconds in the named variable. Only the
+# kernel's exact centisecond format is accepted, because the calibration margin
+# is one centisecond.
+fm_procevent_uptime_us_to() {  # <output-variable>
+  local LC_ALL=C _fm_up_now _fm_up_rest
+  { IFS=' ' read -r _fm_up_now _fm_up_rest; } 2>/dev/null \
+    < "${FM_PROCEVENT_UPTIME_FILE:-/proc/uptime}" || return 1
+  [[ $_fm_up_now =~ ^[0-9]{1,12}\.[0-9]{2}$ ]] || return 1
+  fm_procevent_decimal_us_to "$1" "$_fm_up_now"
+}
+
+# Record uptime minus the monotonic clock in this shell. The caller must run in
+# the guard's own shell: a value set inside a command substitution is lost.
+fm_procevent_owner_clock_calibrate() {
+  local up_us mono mono_us
+  fm_procevent_uptime_us_to up_us || return 1
+  mono=$(perl -MTime::HiRes=clock_gettime,CLOCK_MONOTONIC -e \
+    'printf "%.6f\n", clock_gettime(CLOCK_MONOTONIC)') || return 1
+  fm_procevent_decimal_us_to mono_us "$mono" || return 1
+  _FM_PROCEVENT_CLOCK_OFFSET_US=$((up_us - mono_us))
+}
+
+# True only when the lease is provably fresh by the calibrated uptime clock.
+# False means "not proved here", never "stale".
+fm_procevent_owner_lease_fresh_fast() {  # <state-root> <lease-seconds>
+  local lease value value_us up_us now_us
+  [ -n "$_FM_PROCEVENT_CLOCK_OFFSET_US" ] || fm_procevent_owner_clock_calibrate || return 1
+  fm_procevent_owner_lease_path_to lease "$1"
+  [ -f "$lease" ] && [ ! -L "$lease" ] || return 1
+  { IFS= read -r value; } 2>/dev/null < "$lease" || return 1
+  fm_procevent_decimal_us_to value_us "$value" || return 1
+  fm_procevent_uptime_us_to up_us || return 1
+  now_us=$((up_us + 10001 - _FM_PROCEVENT_CLOCK_OFFSET_US))
+  [ "$now_us" -ge "$value_us" ] || return 1
+  [ $(( (now_us - value_us) / 1000000 )) -le $((10#$2)) ]
+}
+
 # How long a runner keeps going with no activity in its owning home. The default
 # is forty watcher cycles at the default poll interval, so an ordinary busy or
 # briefly wedged home never trips it, while a home that is simply gone stops
@@ -179,7 +269,7 @@ fm_procevent_owner_lease_seconds() {
 }
 
 # Detection-interval semantics: docs/configuration.md, Process-to-event sources.
-FM_PROCEVENT_OWNER_CHECK_DEFAULT_SECONDS=15
+FM_PROCEVENT_OWNER_CHECK_DEFAULT_SECONDS=30
 FM_PROCEVENT_OWNER_CHECK_MIN_SECONDS=1
 FM_PROCEVENT_OWNER_CHECK_MAX_SECONDS=3600
 
@@ -315,11 +405,14 @@ fm_procevent_launch_floor_wait() {  # <state-root> <source-id> <registration-ide
   return 0
 }
 
-# True while the owning home is provably still active.
+# True while the owning home is provably still active. Call it in the caller's
+# own shell so the calibration above persists across checks.
 fm_procevent_owner_alive() {  # <state-root> <lease-seconds>
   local age
+  fm_procevent_owner_lease_fresh_fast "$1" "$2" && return 0
   age=$(fm_procevent_owner_lease_age "$1") || return 1
-  [ "$age" -le "$2" ]
+  [ "$age" -le "$2" ] || return 1
+  _FM_PROCEVENT_CLOCK_OFFSET_US=
 }
 
 # --- ownership --------------------------------------------------------------
@@ -630,14 +723,13 @@ fm_procevent_claim_state_root_field_valid() {  # <canonical-state-root>
 }
 
 fm_procevent_claim_state_root_identity() {  # <state-root>
-  local state=$1 canonical device inode owner mode
+  local state=$1 canonical fields device inode mode
   canonical=$(fm_procevent_state_root_resolve "$state") || return 1
   fm_procevent_claim_state_root_field_valid "$canonical" || return 1
-  device=$(fm_pr_file_device "$canonical") || return 1
-  inode=$(fm_pr_file_inode "$canonical") || return 1
-  owner=$(id -u) || return 1
-  mode=$(fm_pr_file_mode "$canonical") || return 1
-  printf '%s\t%s\t%s\t%s\t%s\n' "$canonical" "$device" "$inode" "$owner" "$mode"
+  fm_procevent_stat_fields_to fields "$canonical" || return 1
+  read -r device inode mode _ <<< "$fields"
+  [ -n "$device" ] && [ -n "$inode" ] && [ -n "$mode" ] || return 1
+  printf '%s\t%s\t%s\t%s\t%s\n' "$canonical" "$device" "$inode" "$EUID" "$mode"
 }
 
 fm_procevent_claim_owned_by_state() {  # <state-root> <legacy-home>
@@ -1008,17 +1100,24 @@ fm_procevent_path_normalize() {
       *) normalized+=("$part") ;;
     esac
   done
-  printf '/%s\n' "$(IFS=/; printf '%s' "${normalized[*]}")"
+  local IFS=/
+  printf '/%s\n' "${normalized[*]}"
 }
 
-fm_procevent_directory_owned_by_current_user() {
-  local owner
-  if [ "$(uname)" = Darwin ]; then
-    owner=$(/usr/bin/stat -f %u "$1" 2>/dev/null)
+# One stat of a path, stored as "<device> <inode> <permission-bits> <owner-uid>"
+# in the named variable, so a check that needs several of them starts one
+# process. The fields are the ones fm_pr_file_device, fm_pr_file_inode and
+# fm_pr_file_mode print. The runner guard validates its state root this way on
+# every check.
+_FM_PROCEVENT_UNAME=${_FM_UNAME:-$(uname 2>/dev/null || echo unknown)}
+fm_procevent_stat_fields_to() {  # <output-variable> <path>
+  local _fm_stat_out
+  if [ "$_FM_PROCEVENT_UNAME" = Darwin ]; then
+    _fm_stat_out=$(/usr/bin/stat -f '%d %i %Lp %u' "$2" 2>/dev/null) || return 1
   else
-    owner=$(stat -c %u "$1" 2>/dev/null)
+    _fm_stat_out=$(stat -c '%d %i %a %u' "$2" 2>/dev/null) || return 1
   fi
-  [ "$owner" = "$(id -u)" ]
+  printf -v "$1" '%s' "$_fm_stat_out"
 }
 
 # fm_procevent_state_root_resolve <state-root>
@@ -1037,10 +1136,11 @@ fm_procevent_state_root_resolve() {  # <state-root>
 }
 
 fm_procevent_private_directory_valid() {
-  local directory=$1 exact_mode=$2 canonical normalized mode
+  local directory=$1 exact_mode=$2 canonical normalized fields mode owner
   [ -d "$directory" ] && [ ! -L "$directory" ] || return 1
-  fm_procevent_directory_owned_by_current_user "$directory" || return 1
-  mode=$(fm_pr_file_mode "$directory") || return 1
+  fm_procevent_stat_fields_to fields "$directory" || return 1
+  read -r _ _ mode owner <<< "$fields"
+  [ "$owner" = "$EUID" ] || return 1
   case "$mode" in ''|*[!0-7]*) return 1 ;; esac
   if [ "$exact_mode" = 1 ]; then
     [ "$mode" = 700 ] || return 1
