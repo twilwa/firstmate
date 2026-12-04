@@ -1,0 +1,21 @@
+lease=6s check=2s (half=1s). t=0: expire2 last owner activity (reconcile) just done and left idle; replace2/state swapped for a copy (new inode, lease file still fresh); fresh2 refreshed by reconcile each sample
+t=  0.4s  fresh2:runner=running,guard-up  expire2:runner=running,guard-up  replace2:runner=STOPPED,guard-gone
+t=  2.2s  fresh2:runner=running,guard-up  expire2:runner=running,guard-up  replace2:runner=STOPPED,guard-gone
+t=  4.0s  fresh2:runner=running,guard-up  expire2:runner=running,guard-up  replace2:runner=STOPPED,guard-gone
+t=  5.9s  fresh2:runner=running,guard-up  expire2:runner=running,guard-up  replace2:runner=STOPPED,guard-gone
+t=  7.8s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t=  9.6s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 11.4s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 13.2s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 15.0s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 16.7s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 18.5s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 20.4s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 22.2s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 24.0s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 25.9s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 27.7s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 29.5s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 31.4s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 33.2s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone
+t= 35.0s  fresh2:runner=running,guard-up  expire2:runner=STOPPED,guard-gone  replace2:runner=STOPPED,guard-gone

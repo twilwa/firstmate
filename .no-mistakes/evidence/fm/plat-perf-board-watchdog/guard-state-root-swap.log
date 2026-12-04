@@ -1,0 +1,13 @@
+after atomic RENAME_EXCHANGE: state inode=825374 (registration+lease copied, lease=60s fresh)
+t=  0.2s runner=running guard-up
+t=  0.9s runner=running guard-up
+t=  1.5s runner=STOPPED guard-gone
+t=  2.2s runner=STOPPED guard-gone
+t=  2.8s runner=STOPPED guard-gone
+t=  3.5s runner=STOPPED guard-gone
+t=  4.1s runner=STOPPED guard-gone
+t=  4.8s runner=STOPPED guard-gone
+t=  5.4s runner=STOPPED guard-gone
+t=  6.1s runner=STOPPED guard-gone
+t=  6.7s runner=STOPPED guard-gone
+t=  7.4s runner=STOPPED guard-gone

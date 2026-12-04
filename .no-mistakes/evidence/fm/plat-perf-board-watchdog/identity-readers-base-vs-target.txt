@@ -1,0 +1,21 @@
+## fm_pid_identity on live pids (real /proc), base vs target
+pid 2353733: IDENTICAL  target='linux-starttime=256368866 cmdline-hex=736c6565700033303000...'
+pid 2353735: IDENTICAL  target='linux-starttime=256368866 cmdline-hex=736c6565700033303000...'
+pid 1: IDENTICAL  target='linux-starttime=156 cmdline-hex=2f7573722f6c69622f7379737465...'
+pid 2353724: IDENTICAL  target='linux-starttime=256368866 cmdline-hex=2f62696e2f62617368002d...'
+dead pid 2353733: target identity rc=1 base rc=1
+## pid with ') ' and newline-free odd comm name: process named 'a) b'
+odd comm pid: IDENTICAL linux-starttime=256368912 cmdline-hex=2f
+## fm_procevent_claim_state_root_identity, base vs target
+/tmp/fm-pe-test.vmRJNs/base/bin/fm-procevent-lib.sh: line 1043: fm_pr_file_mode: command not found   [harness error: base lib sourced without fm-pr-lib.sh; rerun below]
+DIFFERENT base= target=/tmp/fm-pe-test.vmRJNs/home-fresh2/state	2049	823237	1001	700
+/tmp/fm-pe-test.vmRJNs/base/bin/fm-procevent-lib.sh: line 1043: fm_pr_file_mode: command not found   [harness error: base lib sourced without fm-pr-lib.sh; rerun below]
+DIFFERENT base= target=/tmp/fm-pe-test.vmRJNs/home-target/state	2049	822176	1001	700
+## private directory validation rejects group-writable state root (mode 770) and accepts 700
+target 770: error: process-event state root is not a private directory
+base   770: error: process-event state root is not a private directory
+target 700: registered: p (lavish)
+target 700: retired: p
+## fm_procevent_claim_state_root_identity, base vs target (with fm-pr-lib.sh sourced)
+IDENTICAL: /tmp/fm-pe-test.vmRJNs/home-fresh2/state	2049	823237	1001	700
+IDENTICAL: /tmp/fm-pe-test.vmRJNs/home-target/state	2049	822176	1001	700

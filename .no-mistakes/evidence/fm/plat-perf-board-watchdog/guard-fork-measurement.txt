@@ -1,0 +1,7 @@
+Owner-watchdog guard, shipped defaults (FM_PROCEVENT_OWNER_CHECK_SECONDS unset), traced with strace -f -e trace=process from reconcile.
+base (b4d36dec): guard sleeps 7.5s per tick; ticks observed=13; forks per tick=[33]; execs per tick={'cat': 1, 'od': 1, 'tr': 1, 'uname': 5, 'stat': 5, 'id': 2, 'perl': 1, 'sleep': 1}; mean tick 8.19s (incl. strace overhead) -> 4.03 new processes/s per guard, 161/s for 40 boards
+target (0396e33e): guard sleeps 15s per tick; ticks observed=7; forks per tick=[15]; execs per tick={'od': 1, 'tr': 1, 'stat': 2, 'perl': 1, 'sleep': 1}; mean tick 15.34s (incl. strace overhead) -> 0.98 new processes/s per guard, 39/s for 40 boards
+
+base guard (+reaped children) over 168s: user=50 ticks sys=218 ticks -> 0.01596 cpu/s (sys 0.01298)
+target guard (+reaped children) over 168s: user=21 ticks sys=59 ticks -> 0.00476 cpu/s (sys 0.00351)
+(untraced, same 168s window, utime+stime of guard plus reaped children from /proc/<pid>/stat fields 14-17, CLK_TCK=100)

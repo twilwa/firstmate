@@ -1,0 +1,22 @@
+2322092 1796383590.224124 execve("/usr/bin/perl", ["perl", "-e", "my $mode = shift @ARGV;\n    defi"..., "detach", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", 
+2322105 1796383590.246816 execve("{run-worktree}/bin/fm-procevent.sh", ["~/.no-mistakes/wor"..., "_owner-watchdog", "src-r
+2322105 1796383590.263916 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.264115 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.264240 execve("~/.kimi-code/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"
+2322105 1796383590.264335 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.264524 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.264690 execve("~/.local/share/mise/shims/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=25636507
+2322105 1796383590.264850 execve("~/.ascii/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.264987 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.265108 execve("~/.local/share/mise/shims/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=25636507
+2322105 1796383590.265225 execve("~/.local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.265380 execve("~/go/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/t
+2322105 1796383590.265590 execve("~/.cargo/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"...,
+2322105 1796383590.265723 execve("~/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/
+2322105 1796383590.265872 execve("/opt/homebrew/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/fm
+2322105 1796383590.266027 execve("/opt/homebrew/sbin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/f
+2322105 1796383590.266185 execve("/usr/local/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/fm-pe
+2322105 1796383590.266311 execve("/usr/local/sbin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/fm-p
+2322105 1796383590.266463 execve("/usr/bin/bash", ["bash", "~/.no-mistakes/wor"..., "_owner-watchdog", "src-replace4", "2319775", "linux-starttime=256365079 cmdlin"..., "/tmp/fm-pe-test.
+2322105 1796383597.128499 kill(-2319775, SIGTERM) = 0
+swap (RENAME_EXCHANGE) at 1796383594.392
