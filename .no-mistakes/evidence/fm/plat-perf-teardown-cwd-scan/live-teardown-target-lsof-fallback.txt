@@ -1,0 +1,24 @@
+[target-lsof-fallback] pids: wt=851 deep=853 tasktmp=855 locked(mode000)=856 stubborn(TERM-ignoring)=858 sibling=859
+  851 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/wt
+  853 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/wt/deep/dir
+  855 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/tasktmp/sub
+  856 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/tasktmp/locked
+  858 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/wt
+  859 cwd=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/wt-sibling
+[target-lsof-fallback] FM_PROC_ROOT_OVERRIDE=/tmp/fm-teardown-tests.fWpre7/live-target-lsof-fallback/no-proc (forces lsof fallback)
+[target-lsof-fallback] teardown exit=0
+[target-lsof-fallback] stderr:
+  | teardown: reaping leaked worktree process(es) for task-x1: 851 853 855 856 858 5079
+  | teardown: force-killing leaked worktree process(es) for task-x1: 858
+  wt pid 851: gone
+  deep pid 853: gone
+  tmp pid 855: gone
+  locked pid 856: gone
+  stubborn pid 858: gone
+  sib pid 859: ALIVE
+  worktree dir exists after teardown: yes
+  tasktmp dir exists after teardown: no
+[target-lsof-fallback] lsof invocations total: 6
+[target-lsof-fallback] lsof cwd scans (-d cwd): 6
+[target-lsof-fallback] teardown_wall=15.45 user=3.51 sys=11.05
+driver rc=0

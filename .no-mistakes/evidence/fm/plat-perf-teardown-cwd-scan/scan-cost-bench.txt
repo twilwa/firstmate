@@ -1,0 +1,12 @@
+ls: cannot access '/proc/525099': No such file or directory
+ls: cannot access '/proc/525101': No such file or directory
+ls: cannot access '/proc/525103': No such file or directory
+ls: cannot access '/proc/525104': No such file or directory
+nprocs on host: 552
+--- 10 x target /proc pass over both roots (task_pids_under_roots):
+0.852 real 0.336 user 0.537 sys
+    found: 525005 525006 (expected 525005 525006) scan=/proc cwd scan
+--- 10 x one real lsof -a -d cwd -Fpn scan (base did 2 of these per pass for worktree+tasktmp):
+6.587 real 1.661 user 4.757 sys
+--- lsof fallback found: 525005 525006 scan=lsof
+--- system-wide forks during one /proc pass (includes unrelated host activity): 111

@@ -1,0 +1,24 @@
+[target-strace] pids: wt=484862 deep=484864 tasktmp=484865 locked(mode000)=484868 stubborn(TERM-ignoring)=484871 sibling=484874
+  484862 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/wt
+  484864 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/wt/deep/dir
+  484865 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/tasktmp/sub
+  484868 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/tasktmp/locked
+  484871 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/wt
+  484874 cwd=/tmp/fm-teardown-tests.9gJgVK/live-target-strace/wt-sibling
+[target-strace] teardown exit=0
+[target-strace] stderr:
+  | teardown: reaping leaked worktree process(es) for task-x1: 484862 484864 484865 484868 484871
+  | teardown: force-killing leaked worktree process(es) for task-x1: 484871
+  wt pid 484862: gone
+  deep pid 484864: gone
+  tmp pid 484865: gone
+  locked pid 484868: gone
+  stubborn pid 484871: gone
+  sib pid 484874: ALIVE
+  worktree dir exists after teardown: yes
+  tasktmp dir exists after teardown: no
+[target-strace] lsof invocations total: 0
+[target-strace] lsof cwd scans (-d cwd): 0
+[target-strace] processes created (clone/fork/vfork) during teardown: 1346
+[target-strace] execve count: 826
+driver rc=0

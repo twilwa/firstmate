@@ -1,0 +1,23 @@
+[base] pids: wt=4164314 deep=4164317 tasktmp=4164318 locked(mode000)=4164319 stubborn(TERM-ignoring)=4164320 sibling=4164321
+  4164314 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/wt
+  4164317 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/wt/deep/dir
+  4164318 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/tasktmp/sub
+  4164319 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/tasktmp/locked
+  4164320 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/wt
+  4164321 cwd=/tmp/fm-teardown-tests.JoDF3d/live-base/wt-sibling
+[base] teardown exit=0
+[base] stderr:
+  | teardown: reaping leaked worktree process(es) for task-x1: 4164314 4164317 4164318 4164319 4164320
+  | teardown: force-killing leaked worktree process(es) for task-x1: 4164320
+  wt pid 4164314: gone
+  deep pid 4164317: gone
+  tmp pid 4164318: gone
+  locked pid 4164319: gone
+  stubborn pid 4164320: gone
+  sib pid 4164321: ALIVE
+  worktree dir exists after teardown: yes
+  tasktmp dir exists after teardown: no
+[base] lsof invocations total: 10
+[base] lsof cwd scans (-d cwd): 10
+[base] teardown_wall=18.29 user=4.19 sys=12.69
+driver rc=0
