@@ -1,0 +1,14 @@
+[target] runner pgid=274662 started; owner activity (fm-procevent.sh list) every 2s for 30s, lease=6s check=2s
+[target] after 30s of owner activity: runner ALIVE (expected alive)
+  list: SOURCE                       ADAPTER      OWNER      PENDING
+  list: src                          lavish       live       0
+[target] owner activity stopped; waiting for the guard to stop the runner
+[target] runner group stopped 9.011s after last owner activity (bound: lease 6+1 + check 2 + stop<=4 = 13s)
+[target] no leftover processes under the lab
+[base] runner pgid=319559 started; owner activity (fm-procevent.sh list) every 2s for 30s, lease=6s check=2s
+[base] after 30s of owner activity: runner ALIVE (expected alive)
+  list: SOURCE                       ADAPTER      OWNER      PENDING
+  list: src                          lavish       live       0
+[base] owner activity stopped; waiting for the guard to stop the runner
+[base] runner group stopped 9.278s after last owner activity (bound: lease 6+1 + check 2 + stop<=4 = 13s)
+[base] no leftover processes under the lab

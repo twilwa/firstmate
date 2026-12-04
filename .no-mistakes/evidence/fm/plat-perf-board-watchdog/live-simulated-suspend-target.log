@@ -1,0 +1,3 @@
+runner pgid=479772; guard calibrated against real uptime, then uptime file switched to real uptime +100000s, still advancing (simulated suspend); owner activity every 2s for 20s
+after 20s with jumped uptime and live owner: runner ALIVE (expected)
+owner activity stopped: runner group stopped 7.023s later (bound 13s)

@@ -1,0 +1,12 @@
+      4 188733 sleep 7.5
+      6 195181 sleep 7.5
+      6 202196 sleep 7.5
+      2 211194 sleep 7.5
+label=base mode=default watchdog_pid=188309 runner_pgid=187511 runner_alive_after_window=yes
+cpu ticks (utime stime cutime cstime) t0: 6 3 4 25  t1: 6 4 12 56  clk_tck=100  window=22.521192843s
+retire exit=0
+     11 229548 sleep 15
+      9 244426 sleep 15
+label=target mode=default watchdog_pid=228324 runner_pgid=225457 runner_alive_after_window=yes
+cpu ticks (utime stime cutime cstime) t0: 5 4 3 17  t1: 5 5 5 24  clk_tck=100  window=21.479227165s
+retire exit=0

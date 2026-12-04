@@ -1,0 +1,15 @@
+# /tmp/fm-live-scripts/measure.sh <label> <src> strace 20
+# Real fm-procevent.sh register+reconcile in a disposable FM_HOME, reconcile run under
+# `strace -f -e trace=clone,clone3,fork,vfork,execve`; counts every fork in the
+# _owner-watchdog process tree over a 20 s window, FM_PROCEVENT_OWNER_CHECK_SECONDS=2 (1 s ticks).
+label=target mode=strace watchdog_pid=26183 runner_pgid=20429 runner_alive_after_window=yes
+cpu ticks (utime stime cutime cstime) t0: 7 16 9 85  t1: 11 31 27 259  clk_tck=100  window=20.013794358s
+window_forks=224 window_execs=80 guard_ticks(sleep execs)=16 forks_per_tick=14.0
+execs by program: {'"tr"': 16, '"od"': 16, '"stat"': 32, '"sleep"': 16}
+retire exit=0
+
+label=base mode=strace watchdog_pid=62113 runner_pgid=57553 runner_alive_after_window=yes
+cpu ticks (utime stime cutime cstime) t0: 7 10 12 133  t1: 9 30 58 599  clk_tck=100  window=20.015047127s
+window_forks=314 window_execs=162 guard_ticks(sleep execs)=10 forks_per_tick=31.4
+execs by program: {'"uname"': 48, '"stat"': 48, '"id"': 19, '"perl"': 10, '"sleep"': 10, '"cat"': 9, '"od"': 9, '"tr"': 9}
+retire exit=0

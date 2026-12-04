@@ -1,0 +1,8 @@
+label=base mode=cpu watchdog_pid=93746 runner_pgid=93155 runner_alive_after_window=yes
+watchdog cmdline: bash /tmp/fm-base-src/bin/fm-procevent.sh _owner-watchdog src 93155 linux-starttime=254859380 cmdline-hex=62617368002f746d702f666d2d626173652d7372632f62696e2f666d2d70726f636576656e742e7368005f73746172740073726300 /tmp/fm-live.base.uU15Ls/home/state/procevent/.owner-guard-ready.bfOcyY 2049 825167 
+cpu ticks (utime stime cutime cstime) t0: 5 3 11 45  t1: 10 15 100 407  clk_tck=100  window=40.014804066s
+retire exit=0
+label=target mode=cpu watchdog_pid=146728 runner_pgid=146164 runner_alive_after_window=yes
+watchdog cmdline: bash /tmp/fm-target-src/bin/fm-procevent.sh _owner-watchdog src 146164 linux-starttime=254864007 cmdline-hex=62617368002f746d702f666d2d7461726765742d7372632f62696e2f666d2d70726f636576656e742e7368005f73746172740073726300 /tmp/fm-live.target.xBScwd/home/state/procevent/.owner-guard-ready.onvHth 2049 819309 
+cpu ticks (utime stime cutime cstime) t0: 6 4 5 25  t1: 13 16 33 179  clk_tck=100  window=40.019424078s
+retire exit=0
