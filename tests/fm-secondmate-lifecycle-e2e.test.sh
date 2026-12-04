@@ -17,7 +17,8 @@
 #   - a no-mistakes project is initialized (init + doctor) in the NEW subhome clone
 #     and the parent project clone is never mutated (no write through a project)
 #   - spawn meta records kind=secondmate, home=, and the project list; launch runs
-#     in the subhome with the persistent charter and cleared operational overrides
+#     in the subhome with the persistent charter, and its agent inherits none of the
+#     five operational overrides (absent, not set to empty)
 #   - a bare `fm-<id>` send targets the window recorded in THIS home's meta
 #   - backlog items move verbatim into the subhome and leave the main backlog
 #   - recovery respawns from the durable registry + persistent home
@@ -110,6 +111,31 @@ phase_seed() {
   pass "seed: registry scope+projects, charter copied, clones+origins, no-mistakes init in subhome only"
 }
 
+# Run the staged secondmate launch under a parent whose five operational
+# overrides are set, with a fake codex recording what the agent inherits: each
+# name must be absent, not set to an empty or a parent value.
+assert_launch_removes_overrides() {
+  local fake="$TMP_ROOT/fake-codex" seen="$TMP_ROOT/codex-env.txt" launch name
+  mkdir -p "$fake"
+  cat > "$fake/codex" <<EOF
+#!/usr/bin/env bash
+for name in FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; do
+  if [ -n "\${!name+x}" ]; then echo "\$name=set:\${!name}"; else echo "\$name=unset"; fi
+done > '$seen'
+EOF
+  chmod +x "$fake/codex"
+  launch=$(sed -n '/^staged-launch /,/^send-keys .* Enter$/p' "$LOG" | sed '1s/^staged-launch //;$d')
+  [ -n "$launch" ] || fail "no staged secondmate launch in the tmux log"
+  (cd "$SUB_ABS" && PATH="$fake:$FAKEBIN:$PATH" FM_ROOT_OVERRIDE="$TMP_ROOT/wrong-root" \
+    FM_STATE_OVERRIDE='' FM_DATA_OVERRIDE="$TMP_ROOT/wrong-data" FM_PROJECTS_OVERRIDE="$TMP_ROOT/wrong-projects" \
+    FM_CONFIG_OVERRIDE="$HOME_DIR/parent-config" FM_FAKE_TMUX_LOG="$TMP_ROOT/launch-tmux.log" \
+    bash -c "$launch" >/dev/null 2>&1)
+  assert_present "$seen" "the staged secondmate launch never reached the agent"
+  for name in FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; do
+    assert_grep "$name=unset" "$seen" "secondmate agent inherited $name ($(grep "^$name=" "$seen"))"
+  done
+}
+
 phase_spawn() {
   : > "$LOG"
   PATH="$FAKEBIN:$PATH" FM_HOME="$HOME_DIR" FM_CONFIG_OVERRIDE="$HOME_DIR/parent-config" \
@@ -121,11 +147,10 @@ phase_spawn() {
   assert_grep 'kind=secondmate' "$meta" "spawn meta did not record kind=secondmate"
   assert_grep "home=$SUB_ABS" "$meta" "spawn meta did not record the subhome"
   assert_grep 'projects=alpha, beta, gamma' "$meta" "spawn meta did not record the project list"
-  # Launch ran in the subhome, with the persistent charter and cleared overrides,
+  # Launch ran in the subhome, with the persistent charter and removed overrides,
   # and never ran a project-style treehouse get.
   assert_grep "FM_HOME='$SUB_ABS'" "$LOG" "secondmate launch did not set FM_HOME to the subhome"
-  assert_grep 'FM_ROOT_OVERRIDE= FM_STATE_OVERRIDE= FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE=' "$LOG" "launch did not clear operational overrides"
-  assert_grep 'FM_CONFIG_OVERRIDE=' "$LOG" "launch did not clear the config override"
+  assert_launch_removes_overrides
   assert_grep "$SUB_ABS/data/charter.md" "$LOG" "launch did not use the persistent charter"
   assert_no_grep 'notify=' "$LOG" "secondmate codex launch included the parent turn-end notify hook"
   assert_no_grep 'turn-ended' "$LOG" "secondmate codex launch referenced a parent turn-ended signal"
