@@ -1,0 +1,4 @@
+157c157
+<     "fm_root": "/tmp/fmbase",
+---
+>     "fm_root": "{run-worktree}",

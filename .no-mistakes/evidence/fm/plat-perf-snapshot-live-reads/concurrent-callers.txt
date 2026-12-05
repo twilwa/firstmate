@@ -1,0 +1,10 @@
+## Three concurrent Infinitary-style callers (expired shared result)
+caller1 wall=1.50s user=0.74s sys=1.38s caller1 rc=0  generated=2026-12-05T00:12:58Z sha=31c3101a69ed
+caller2 wall=1.51s user=0.21s sys=0.30s caller2 rc=0  generated=2026-12-05T00:12:58Z sha=31c3101a69ed
+caller3 wall=1.53s user=0.18s sys=0.31s caller3 rc=0  generated=2026-12-05T00:12:58Z sha=31c3101a69ed
+all three documents byte-identical (one computation shared)
+total 24
+drwx------ 2 firstmate firstmate  4096 Dec  4 16:13 .
+drwxrwxr-x 4 firstmate firstmate  4096 Dec  4 16:11 ..
+-rw------- 1 firstmate firstmate     0 Dec  4 16:11 json.lock
+-rw------- 1 firstmate firstmate 13852 Dec  4 16:13 json.result

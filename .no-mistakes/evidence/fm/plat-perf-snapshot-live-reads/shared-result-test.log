@@ -1,0 +1,26 @@
+1..19
+ok - a back-to-back caller receives the first caller's result without recomputing
+ok - status, task inventory, and turn-end changes are visible on the very next read
+ok - a review-park record removed just now is gone from the very next read
+ok - shared records are private and store no FM_* setting's value
+ok - a backlog change is visible on the very next read
+ok - a captain call cleared just now is absent from the very next read
+ok - a shared result older than its staleness bound is recomputed
+ok - a damaged shared result falls back to a live read of the same document
+ok - concurrent callers share one computation
+ok - a merge-authority record change is visible on the very next read
+ok - a secondmate registry change is visible on the very next read
+ok - callers whose PATH differs never share a result
+ok - a change to a sourced library invalidates the shared result
+ok - a document whose bytes no longer match its checksum is never served
+ok - a shared directory with group or other access is never read
+ok - two contenders over a dead owner's leftover record compute once and print one document
+ok - a leftover record whose pid now belongs to another process counts as dead
+ok - a waiting caller stops waiting as soon as its inputs change
+ok - a snapshot observes a herdr task without starting a herdr server
+FM_TEST_COMPLETE
+
+real	1m25.194s
+user	0m40.569s
+sys	0m59.809s
+exit=0

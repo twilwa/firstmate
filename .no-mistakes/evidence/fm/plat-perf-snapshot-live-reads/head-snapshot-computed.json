@@ -1,0 +1,431 @@
+{
+  "schema": "fm-fleet-snapshot.v1",
+  "generated": "2026-12-05T00:10:19Z",
+  "fm_home": "/tmp/fm-lab.3fs2PA",
+  "roots": {
+    "fm_root": "{run-worktree}",
+    "state": "/tmp/fm-lab.3fs2PA/state",
+    "data": "/tmp/fm-lab.3fs2PA/data",
+    "config": "/tmp/fm-lab.3fs2PA/config",
+    "projects": "/tmp/fm-lab.3fs2PA/projects"
+  },
+  "backlog": {
+    "present": true,
+    "path": "/tmp/fm-lab.3fs2PA/data/backlog.md",
+    "records": [
+      {
+        "id": "task-b",
+        "links": [],
+        "pr_url": null,
+        "done": null,
+        "hold_kind": null,
+        "state": "in_flight",
+        "priority": null,
+        "blocked_by": null,
+        "body_excerpt": null,
+        "repo": "alpha",
+        "hold_age_days": 1,
+        "current_role": "worker",
+        "reported": null,
+        "title": "Task B",
+        "hold_set": null,
+        "order": 1,
+        "kind": "ship",
+        "local_note": null,
+        "body_lines": [],
+        "requires_child_metadata": true,
+        "checked": false,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "raw": "- [ ] task-b - Task B (repo: alpha) (kind: ship) (since 2026-12-04)",
+        "merged": null,
+        "hold_reason": null,
+        "since": "2026-12-04",
+        "captain_actionable": false,
+        "structured": true,
+        "hold_bucket": null,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "unresolved_blocker_ids": [],
+        "report_path": null,
+        "hold_until": null
+      },
+      {
+        "body_lines": [],
+        "local_note": null,
+        "kind": "ship",
+        "order": 2,
+        "hold_set": null,
+        "blocked_by_ids": [],
+        "checked": false,
+        "requires_child_metadata": true,
+        "hold_reason": null,
+        "merged": null,
+        "raw": "- [ ] task-a - Task A (repo: alpha) (kind: ship) (since 2026-12-04)",
+        "blocked_reason": null,
+        "unresolved_blocker_ids": [],
+        "hold_until": null,
+        "report_path": null,
+        "captain_actionable": false,
+        "hold_bucket": null,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "structured": true,
+        "since": "2026-12-04",
+        "id": "task-a",
+        "done": null,
+        "links": [],
+        "pr_url": null,
+        "priority": null,
+        "hold_kind": null,
+        "state": "in_flight",
+        "reported": null,
+        "title": "Task A",
+        "current_role": "worker",
+        "body_excerpt": null,
+        "repo": "alpha",
+        "hold_age_days": 1,
+        "blocked_by": null
+      },
+      {
+        "body_lines": [
+          "Captain hold set: 2026-12-05T00:09:53Z"
+        ],
+        "local_note": null,
+        "order": 3,
+        "kind": "ship",
+        "hold_set": "2026-12-05T00:09:53Z",
+        "blocked_by_ids": [],
+        "checked": false,
+        "requires_child_metadata": false,
+        "hold_reason": "captain choice pending",
+        "merged": null,
+        "raw": "- [ ] sample-call - Choose the option (repo: alpha) (kind: ship) (since 2026-12-04) (hold: fm-hold-v1:Y2FwdGFpbiBjaG9pY2UgcGVuZGluZw==) (hold-kind: captain)",
+        "blocked_reason": null,
+        "unresolved_blocker_ids": [],
+        "report_path": null,
+        "hold_until": null,
+        "hold_bucket": "live",
+        "captain_actionable": true,
+        "structured": true,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "since": "2026-12-04",
+        "id": "sample-call",
+        "done": null,
+        "links": [],
+        "pr_url": null,
+        "priority": null,
+        "hold_kind": "captain",
+        "state": "queued",
+        "reported": null,
+        "title": "Choose the option",
+        "current_role": "queued",
+        "repo": "alpha",
+        "body_excerpt": "Captain hold set: 2026-12-05T00:09:53Z",
+        "hold_age_days": 0,
+        "blocked_by": null
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "task-a",
+      "kind": "ship",
+      "harness": "codex",
+      "model": null,
+      "effort": null,
+      "mode": "ship",
+      "yolo": "",
+      "branch": null,
+      "project": "alpha",
+      "spawn_gen": null,
+      "backend": "tmux",
+      "remote": null,
+      "paths": {
+        "meta": {
+          "path": "/tmp/fm-lab.3fs2PA/state/task-a.meta",
+          "present": true
+        },
+        "status_log": {
+          "path": "/tmp/fm-lab.3fs2PA/state/task-a.status",
+          "present": true,
+          "kind": "event_history",
+          "last_event": {
+            "state": "working",
+            "note": "started",
+            "raw": "working [at=1796429367]: started",
+            "age_seconds": 52
+          }
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.3fs2PA/projects/alpha-a",
+          "present": true
+        },
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "report": {
+          "path": "/tmp/fm-lab.3fs2PA/data/task-a/report.md",
+          "present": false
+        }
+      },
+      "secondmate_projects": [],
+      "current_state": {
+        "state": "unknown",
+        "source": "pane",
+        "detail": "harness state unavailable (unknown codex-unverified)",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown codex-unverified)",
+        "observed_at": "2026-12-05T00:10:19Z",
+        "freshness": "fresh"
+      },
+      "endpoint": {
+        "target": "firstmate:fm-task-a",
+        "exists": true,
+        "agent_alive": "not_checked",
+        "status": "unknown",
+        "observed_at": "2026-12-05T00:10:19Z",
+        "freshness": "fresh"
+      },
+      "pr": {
+        "url": null,
+        "source": "absent",
+        "head": null
+      },
+      "hints": {
+        "pending_decision": false,
+        "blocked_event": false,
+        "open_decisions": [],
+        "scout_report_present": false,
+        "last_event_text": "working [at=1796429367]: started"
+      },
+      "actions": {
+        "watch": "bin/fm-peek.sh fm-task-a",
+        "steer": "bin/fm-send.sh fm-task-a '<instruction>'",
+        "return_channel_note": null
+      },
+      "backlog": {
+        "body_lines": [],
+        "local_note": null,
+        "kind": "ship",
+        "order": 2,
+        "hold_set": null,
+        "blocked_by_ids": [],
+        "checked": false,
+        "requires_child_metadata": true,
+        "hold_reason": null,
+        "merged": null,
+        "raw": "- [ ] task-a - Task A (repo: alpha) (kind: ship) (since 2026-12-04)",
+        "blocked_reason": null,
+        "unresolved_blocker_ids": [],
+        "hold_until": null,
+        "report_path": null,
+        "captain_actionable": false,
+        "hold_bucket": null,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "structured": true,
+        "since": "2026-12-04",
+        "id": "task-a",
+        "done": null,
+        "links": [],
+        "pr_url": null,
+        "priority": null,
+        "hold_kind": null,
+        "state": "in_flight",
+        "reported": null,
+        "title": "Task A",
+        "current_role": "worker",
+        "body_excerpt": null,
+        "repo": "alpha",
+        "hold_age_days": 1,
+        "blocked_by": null
+      }
+    },
+    {
+      "id": "task-b",
+      "kind": "ship",
+      "harness": "codex",
+      "model": null,
+      "effort": null,
+      "mode": "ship",
+      "yolo": "",
+      "branch": null,
+      "project": "alpha",
+      "spawn_gen": null,
+      "backend": "tmux",
+      "remote": null,
+      "paths": {
+        "meta": {
+          "path": "/tmp/fm-lab.3fs2PA/state/task-b.meta",
+          "present": true
+        },
+        "status_log": {
+          "path": "/tmp/fm-lab.3fs2PA/state/task-b.status",
+          "present": true,
+          "kind": "event_history",
+          "last_event": {
+            "state": "working",
+            "note": "started",
+            "raw": "working [at=1796429367]: started",
+            "age_seconds": 52
+          }
+        },
+        "worktree": {
+          "path": "/tmp/fm-lab.3fs2PA/projects/alpha-b",
+          "present": true
+        },
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "report": {
+          "path": "/tmp/fm-lab.3fs2PA/data/task-b/report.md",
+          "present": false
+        }
+      },
+      "secondmate_projects": [],
+      "current_state": {
+        "state": "unknown",
+        "source": "pane",
+        "detail": "harness state unavailable (unknown codex-unverified)",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown codex-unverified)",
+        "observed_at": "2026-12-05T00:10:19Z",
+        "freshness": "fresh"
+      },
+      "endpoint": {
+        "target": "firstmate:fm-task-b",
+        "exists": true,
+        "agent_alive": "not_checked",
+        "status": "unknown",
+        "observed_at": "2026-12-05T00:10:19Z",
+        "freshness": "fresh"
+      },
+      "pr": {
+        "url": null,
+        "source": "absent",
+        "head": null
+      },
+      "hints": {
+        "pending_decision": false,
+        "blocked_event": false,
+        "open_decisions": [],
+        "scout_report_present": false,
+        "last_event_text": "working [at=1796429367]: started"
+      },
+      "actions": {
+        "watch": "bin/fm-peek.sh fm-task-b",
+        "steer": "bin/fm-send.sh fm-task-b '<instruction>'",
+        "return_channel_note": null
+      },
+      "backlog": {
+        "id": "task-b",
+        "links": [],
+        "pr_url": null,
+        "done": null,
+        "hold_kind": null,
+        "state": "in_flight",
+        "priority": null,
+        "blocked_by": null,
+        "body_excerpt": null,
+        "repo": "alpha",
+        "hold_age_days": 1,
+        "current_role": "worker",
+        "reported": null,
+        "title": "Task B",
+        "hold_set": null,
+        "order": 1,
+        "kind": "ship",
+        "local_note": null,
+        "body_lines": [],
+        "requires_child_metadata": true,
+        "checked": false,
+        "blocked_by_ids": [],
+        "blocked_reason": null,
+        "raw": "- [ ] task-b - Task B (repo: alpha) (kind: ship) (since 2026-12-04)",
+        "merged": null,
+        "hold_reason": null,
+        "since": "2026-12-04",
+        "captain_actionable": false,
+        "structured": true,
+        "hold_bucket": null,
+        "completion": {
+          "date": null,
+          "verb": null
+        },
+        "unresolved_blocker_ids": [],
+        "report_path": null,
+        "hold_until": null
+      }
+    }
+  ],
+  "main_inventory": {
+    "valid": true,
+    "reason": null,
+    "orphan_in_flight": [],
+    "unstructured_current_count": 0
+  },
+  "contributions": {
+    "known": 0,
+    "checked": 0,
+    "counts": {
+      "captain": 0,
+      "fleet": 0,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "unmeasured": 0,
+    "complete": true,
+    "proven_clear": true,
+    "stale_verdicts": 0,
+    "missing_verdicts": 0,
+    "unreadable_records": 0,
+    "valid_until": 900,
+    "captain": [],
+    "captain_omitted": 0
+  },
+  "scout_reports": [],
+  "secondmate_current": {
+    "registry": {
+      "present": false,
+      "available": true,
+      "complete": true,
+      "reason": null,
+      "provenance": "registered-table",
+      "path": "/tmp/fm-lab.3fs2PA/data/secondmates.md",
+      "freshness": {
+        "status": "fresh",
+        "observed_at": "2026-12-05T00:10:19Z"
+      },
+      "records": [],
+      "input_truncated": false,
+      "records_truncated": false,
+      "reasons": [],
+      "lines_in_window": 0,
+      "records_in_window": 0
+    },
+    "records": [],
+    "total_registered": 0,
+    "total": 0,
+    "shown": 0,
+    "truncated": 0
+  },
+  "secondmate_landed": {
+    "records": [],
+    "truncated": [],
+    "unreadable": [],
+    "partial": []
+  },
+  "secondmate_guidance": {
+    "note": "For kind=secondmate, bearings selects validated structured state from that registered home; parent events and bounded terminal evidence are fallback-only supplements and never current-state authority."
+  }
+}

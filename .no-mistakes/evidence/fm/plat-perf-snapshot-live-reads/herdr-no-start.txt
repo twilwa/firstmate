@@ -1,0 +1,8 @@
+## lab session fm-lab-snapnostart-1079079-21200 prepared (not provisioned, no server)
+before: session_listed=0 server_running=false server_procs=0
+HEAD snapshot rc=0 wall=1.619567517s mate-h row present=1 mate-h endpoint={"backend":"herdr","endpoint":{"target":"fm-lab-snapnostart-1079079-21200:w1:p1","exists":false,"agent_alive":"not_checked","status":"absent","observed_at":"2026-12-05T00:13:28Z","freshness":"fresh"}}
+after HEAD snapshot: session_listed=0 server_running=false server_procs=0
+## positive control: BASE commit (6949a8ca) snapshot of the same lab
+BASE snapshot rc=0 wall=1.550867724s mate-h endpoint={"exists":false,"status":"absent"}
+after BASE snapshot: session_listed=1 server_running=true server_procs=1
+after teardown: session_listed=0 server_procs=0

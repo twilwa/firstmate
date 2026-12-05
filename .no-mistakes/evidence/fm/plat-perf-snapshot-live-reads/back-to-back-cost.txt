@@ -1,0 +1,6 @@
+## Infinitary-style call: bash bin/fm-fleet-snapshot.sh --json (lab FM_HOME, real private tmux server, 2 tasks)
+request_time=00:10:53
+live (FM_SNAPSHOT_SHARED_MAX_AGE=0)              wall=6.31s user=0.98s sys=5.91s processes_spawned=696 doc_sha=f20f76e1fd55 generated=2026-12-05T00:10:53Z
+1st call, sharing on (computes, publishes)       wall=9.02s user=1.21s sys=8.58s processes_spawned=849 doc_sha=d3aacd5f689c generated=2026-12-05T00:11:02Z
+2nd call (served from shared result)             wall=0.42s user=0.06s sys=0.26s processes_spawned=33 doc_sha=d3aacd5f689c generated=2026-12-05T00:11:02Z
+3rd call (served from shared result)             wall=0.45s user=0.06s sys=0.30s processes_spawned=33 doc_sha=d3aacd5f689c generated=2026-12-05T00:11:02Z

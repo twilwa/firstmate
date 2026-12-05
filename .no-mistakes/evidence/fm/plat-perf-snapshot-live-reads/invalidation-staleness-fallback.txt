@@ -1,0 +1,23 @@
+## Status change invalidates
+warm: task-a note=started; repeat identical=yes
+after appending status line: task-a note=halfway through lab check
+## Backlog change invalidates
+after tasks-axi add new-work: new-work present=1
+## Task removed invalidates
+after removing task-b meta: task ids=["task-a"]
+after restoring task-b meta: task ids=["task-a","task-b"]
+## Staleness bound (default 15s)
+request at 2026-12-05T00:11:54Z (5s later): generated=2026-12-05T00:11:48Z served=yes
+request at 2026-12-05T00:12:07Z (17s after first compute): generated=2026-12-05T00:12:07Z (first was 2026-12-05T00:11:48Z) recomputed=yes
+FM_SNAPSHOT_SHARED_MAX_AGE=60 is clamped to 15:
+computed generated=2026-12-05T00:12:07Z; request at 2026-12-05T00:12:26Z: generated=2026-12-05T00:12:26Z recomputed=yes
+## Damaged shared result falls back to a live read
+after corrupting json.result bytes: rc=0 valid_json=yes schema=fm-fleet-snapshot.v1 contains_garbage=0
+after replacing json.result with junk: rc=0 schema=fm-fleet-snapshot.v1 tasks=2
+## Privacy
+total 24
+drwx------ 2 firstmate firstmate  4096 Dec  4 16:12 .
+drwxrwxr-x 4 firstmate firstmate  4096 Dec  4 16:11 ..
+-rw------- 1 firstmate firstmate     0 Dec  4 16:11 json.lock
+-rw------- 1 firstmate firstmate 13852 Dec  4 16:12 json.result
+records containing an FM_* secret value: 0

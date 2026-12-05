@@ -1,0 +1,6 @@
+## Captain clears a call; the very next Infinitary-style read must not show it open
+t=00:11:22 read1: [{"id":"sample-call","captain_actionable":true}] result_inode=1592651 generated=2026-12-05T00:11:21Z
+t=00:11:22 read2 (before answer): [{"id":"sample-call","captain_actionable":true}] result_inode=1592651 identical_to_read1=yes
+t=00:11:25 captain answered sample-call via bin/fm-captain-hold.sh answer (rc=0)
+t=00:11:27 read3 (right after answer): [{"id":"sample-call","captain_actionable":false}] result_inode=1592665 generated=2026-12-05T00:11:25Z
+open captain calls in read3: 0
