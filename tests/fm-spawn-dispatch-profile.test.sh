@@ -2565,8 +2565,10 @@ SH
   chmod +x "$FAKEBIN_DIR/codex"
   result=$(env -i HOME="$HOME_DIR/user-home" PATH="$FAKEBIN_DIR:$PATH" \
     FM_TEST_AMBIENT_SENTINEL=synthetic-unrelated FM_TEST_ALLOWED=synthetic-provider \
+    FM_STATE_OVERRIDE="$HOME_DIR/state" \
     /bin/sh -c "$(cat "$LAUNCH_LOG")") || fail "secondmate's emitted command failed"
-  [ "$result" = "unset"$'\nsynthetic-provider\n'"$sm" ] \
+  # The parent's state override is removed, not emptied (issue #106).
+  [ "$result" = "unset"$'\nsynthetic-provider\n'"$sm"$'\nunset' ] \
     || fail "secondmate's environment lost filtering or explicit home assignments: $result"
   # Exercise the same inheritance owner used by local and remote transfers;
   # removal must restore absence downstream as well as copying an opt-in.
@@ -2578,6 +2580,34 @@ SH
   ) || fail "allowlist removal failed to converge"
   [ ! -e "$sm/config/launch-env-allowlist" ] || fail "secondmate retained a removed allowlist"
   pass "secondmate launch inherits the allowlist for subsequent worker launches"
+}
+
+# A secondmate's raw launch command (the unverified-adapter escape hatch) may
+# start with a shell builtin and chain commands. It must still run, and the
+# parent's path overrides must reach none of it (issue #106).
+test_secondmate_raw_launch_with_builtin_removes_overrides() {
+  local rec id sm out status result
+  id="raw-secondmate"
+  rec=$(make_spawn_case "$id" codex "$id")
+  read_case_record "$rec"
+  sm="$CASE_DIR/secondmate-home"
+  make_seeded_secondmate_home "$sm" "$id"
+  out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$sm" "cd . && codex" --secondmate)
+  status=$?
+  expect_code 0 "$status" "secondmate with a raw launch command should spawn: $out"
+  cat > "$FAKEBIN_DIR/codex" <<'SH'
+#!/bin/sh
+printf '%s\n' "${FM_ROOT_OVERRIDE-unset}" "${FM_STATE_OVERRIDE-unset}" "${FM_DATA_OVERRIDE-unset}" \
+  "${FM_PROJECTS_OVERRIDE-unset}" "${FM_CONFIG_OVERRIDE-unset}"
+SH
+  chmod +x "$FAKEBIN_DIR/codex"
+  result=$(env -i HOME="$HOME_DIR/user-home" PATH="$FAKEBIN_DIR:$PATH" \
+    FM_ROOT_OVERRIDE="$ROOT" FM_STATE_OVERRIDE="$HOME_DIR/state" FM_DATA_OVERRIDE='' \
+    FM_PROJECTS_OVERRIDE="$HOME_DIR/projects" FM_CONFIG_OVERRIDE="$HOME_DIR/config" \
+    /bin/sh -c "$(cat "$LAUNCH_LOG")" 2>/dev/null)
+  [ "$result" = $'unset\nunset\nunset\nunset\nunset' ] \
+    || fail "secondmate raw launch did not run, or inherited a path override: $result"
+  pass "secondmate raw launch starting with a builtin runs with every path override removed"
 }
 
 run_launch_environment_inheritance() {
@@ -3213,6 +3243,7 @@ test_launch_environment_allowlist
 test_launch_environment_invalid_config_refuses
 test_launch_environment_inaccessible_config_refuses
 test_launch_environment_inherited_by_secondmate
+test_secondmate_raw_launch_with_builtin_removes_overrides
 test_launch_environment_inheritance_preserves_on_source_errors
 test_codex_permission_modes
 test_codex_permission_invalid_refuses_before_mutation

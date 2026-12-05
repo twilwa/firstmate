@@ -8128,7 +8128,17 @@ if [ "$KIND" = secondmate ]; then
   # not enable them across the launch boundary (bin/fm-trace-context-lib.sh header).
   # Reuse the single frozen decision from the carrier resolution above so the
   # injected carrier and this on/off snapshot are guaranteed to agree.
-  LAUNCH="FM_ROOT_OVERRIDE= FM_STATE_OVERRIDE= FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_CONFIG_OVERRIDE= FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$sq_primary_home FM_HOME=$sq_home FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE FM_SUPERVISION_MODEL=$supervision_model $LAUNCH"
+  # The parent's five operational overrides are removed, never emptied: an empty
+  # assignment stays exported into every shell the secondmate starts (issue #106).
+  # A verified launch stays one simple command behind an `env -u` prefix. A raw
+  # launch command may start with a shell builtin or chain commands, which env
+  # cannot exec, so it gets a separate unset statement instead.
+  sm_assignments="FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$sq_primary_home FM_HOME=$sq_home FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE FM_SUPERVISION_MODEL=$supervision_model"
+  if [ "$RAW_LAUNCH" = 1 ]; then
+    LAUNCH="unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; $sm_assignments $LAUNCH"
+  else
+    LAUNCH="env -u FM_ROOT_OVERRIDE -u FM_STATE_OVERRIDE -u FM_DATA_OVERRIDE -u FM_PROJECTS_OVERRIDE -u FM_CONFIG_OVERRIDE $sm_assignments $LAUNCH"
+  fi
 else
   # A ship or scout works for the active home itself.
   LAUNCH="export FM_HOME=$(shell_quote "$FM_HOME"); $LAUNCH"
@@ -8294,8 +8304,11 @@ if [ "$BACKEND" = t3code ]; then
     T3CODE_ENV+=("TRACEPARENT=$SPAWN_TRACEPARENT")
   fi
   if [ "$KIND" = secondmate ]; then
-    # The secondmate launch prefix above, value for value, plus the supervisor
-    # identity its own away daemon cannot discover from inside a T3 thread.
+    # The secondmate launch prefix's assignments above, value for value, plus the
+    # supervisor identity its own away daemon cannot discover from inside a T3
+    # thread. This channel can only set names, not remove them, so the five
+    # operational overrides the prefix removes are written empty here to mask any
+    # value the T3 server itself inherited.
     T3CODE_ENV+=(FM_ROOT_OVERRIDE= FM_STATE_OVERRIDE= FM_DATA_OVERRIDE= FM_PROJECTS_OVERRIDE= FM_CONFIG_OVERRIDE= \
       "FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$FM_HOME" "FM_HOME=$PROJ_ABS" "FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE" \
       "FM_SUPERVISION_MODEL=$supervision_model" FM_SUPERVISOR_BACKEND=t3code "FM_SUPERVISOR_TARGET=$T")

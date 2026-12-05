@@ -1706,11 +1706,6 @@ assert_t3_secondmate_env() {  # <reader "<file>"> <label> <home> <thread> <super
   while IFS='=' read -r name expect; do
     [ "$($read "$name")" = "$expect" ] || fail "$label: $name should be '$expect', got '$($read "$name")'"
   done <<EOF
-FM_ROOT_OVERRIDE=
-FM_STATE_OVERRIDE=
-FM_DATA_OVERRIDE=
-FM_PROJECTS_OVERRIDE=
-FM_CONFIG_OVERRIDE=
 COMPACT_ADVISER_DISABLE=1
 MISE_TRUSTED_CONFIG_PATHS=$home
 FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$CASE_DIR/home
@@ -1725,6 +1720,9 @@ GIT_CONFIG_KEY_0=core.hooksPath
 GIT_CONFIG_VALUE_0=$CASE_DIR/home/state/$id.git-hooks
 EOF
   [ "$($read FM_TASK_ID)" = undefined ] || fail "$label: a secondmate is not a task worker and must not carry FM_TASK_ID"
+  for name in FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; do
+    [ "$($read "$name")" = '' ] || fail "$label: $name must be set empty to mask the T3 server's own value, got '$($read "$name")'"
+  done
   [ "$($read TRACEPARENT)" = undefined ] || fail "$label: TRACEPARENT must be absent when trace context is off"
 }
 

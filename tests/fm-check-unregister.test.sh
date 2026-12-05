@@ -121,8 +121,8 @@ test_empty_id_and_empty_state_refuse_without_stray_rm() {
   PATH="$home/fakebin:$PATH" FM_HOME="$home" FM_STATE_OVERRIDE='' \
     "$UNREGISTER" override-empty >"$out" 2>"$err" || status=$?
   expect_code 1 "$status" "unregister with explicitly empty state override"
-  assert_contains "$(cat "$err")" "state directory is unavailable" \
-    "empty state override refusal used the wrong stderr"
+  assert_contains "$(cat "$err")" "FM_STATE_OVERRIDE is set but empty; unset it or point it at a state directory" \
+    "empty state override refusal did not name the variable and the remedy"
   assert_present "$home/state/override-empty.check.sh" \
     "empty state override deleted the home state check"
   assert_present "$home/state/override-empty.check-trust" \
