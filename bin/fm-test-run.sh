@@ -385,7 +385,7 @@ family_for_basename() {
     fm-watch-triage.test.sh|fm-watch-triage-pause.test.sh|\
     fm-watch-triage-wedge-defer.test.sh|fm-watch-triage-busy.test.sh|fm-task-inbox.test.sh|\
     fm-watcher-lock.test.sh|fm-inactive-reconcile.test.sh|fm-watch-wedge-cap.test.sh|\
-    fm-watch-wedge-cap-unconfigured-parity.test.sh)
+    fm-watch-wedge-cap-unconfigured-parity.test.sh|fm-watch-signal-gate.test.sh)
       printf '%s\n' watcher-wake-lock
       ;;
     fm-afk-inject-herdr-e2e.test.sh|fm-afk-launch.test.sh|fm-backend-autodetect-smoke.test.sh|\
@@ -1098,6 +1098,7 @@ tests/fm-watch-beacon.test.sh 28563
 tests/fm-watch-checkpoint.test.sh 29308
 tests/fm-watch-inbox-meta.test.sh 398
 tests/fm-watch-recovery-loop.test.sh 61204
+tests/fm-watch-signal-gate.test.sh 160000
 tests/fm-watch-triage-busy.test.sh 197650
 tests/fm-watch-triage-pause.test.sh 466750
 tests/fm-watch-triage-wedge-defer.test.sh 526980

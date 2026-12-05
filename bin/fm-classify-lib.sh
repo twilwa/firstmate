@@ -2414,6 +2414,21 @@ status_home_appends_path() {  # <status-file>
   printf '%s/.%s.home-appends' "$dir" "${base%.status}"
 }
 
+# status_home_appends_path_to: <var> = status_home_appends_path <status-file>
+# for a path of the form <dir>/<name>.status, built by expansion rather than
+# dirname and basename subshells. Returns 1, leaving <var> empty, for any other
+# shape, so a caller falls back to the subshell form.
+status_home_appends_path_to() {  # <var> <status-file>
+  local _ha_f=$2 _ha_base
+  case "$_ha_f" in
+    */*.status) ;;
+    *) printf -v "$1" '%s' ''; return 1 ;;
+  esac
+  _ha_base=${_ha_f##*/}
+  case "$_ha_base" in ''|.status) printf -v "$1" '%s' ''; return 1 ;; esac
+  printf -v "$1" '%s/.%s.home-appends' "${_ha_f%/*}" "${_ha_base%.status}"
+}
+
 status_home_appends_ranges() {  # <status-file> -> start<TAB>end lines
   local f=$1 path ident data first rest line start end extra
   path=$(status_home_appends_path "$f")

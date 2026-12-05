@@ -509,6 +509,23 @@ fm_task_inbox_clear_retry() {  # <state-dir> <task-id> <record-path>
   rm -f "$dir/.retry-ring" 2>/dev/null
 }
 
+# 0 when fm_task_inbox_due_action would print `quiet` and has nothing to reset:
+# no record in the inbox root, no ladder bookkeeping left to clear, and no retry
+# mark that could fall due. Builtin tests only, so a poll over idle inboxes
+# forks nothing; 1 means "ask fm_task_inbox_due_action", never "something is due".
+# The directory is the one fm_task_inbox_dir names.
+fm_task_inbox_quiet() {  # <state-dir> <task-id>
+  local dir="$1/$2.inbox" f
+  for f in "$dir"/*.msg; do
+    [ ! -e "$f" ] || return 1
+  done
+  for f in .ring-state .escalated .busy-state; do
+    [ ! -e "$dir/$f" ] && [ ! -L "$dir/$f" ] || return 1
+  done
+  [ -e "${FM_CONFIG_OVERRIDE:-${FM_HOME:-}/config}/wait-no-turns" ] || return 0
+  [ ! -e "$dir/.retry-ring" ] && [ ! -L "$dir/.retry-ring" ]
+}
+
 # The re-ring ladder decision for one task. Prints exactly one of:
 #   quiet                     nothing due (healthy, within grace or spacing,
 #                             or already escalated for the current oldest)

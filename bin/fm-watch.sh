@@ -300,6 +300,9 @@ WATCH_HOME_EXISTED=0
 # (inbox_steer_check below).
 # shellcheck source=bin/fm-task-inbox-lib.sh
 . "$SCRIPT_DIR/fm-task-inbox-lib.sh"
+# The inactive-outcome scan's cadence, so a poll with nothing due skips it.
+# shellcheck source=bin/fm-inactive-reconcile-lib.sh
+. "$SCRIPT_DIR/fm-inactive-reconcile-lib.sh"
 # shellcheck source=bin/fm-pane-question-lib.sh
 . "$SCRIPT_DIR/fm-pane-question-lib.sh"
 # The away-posture record (state/.afk-contract) is the posture in both the
@@ -527,6 +530,42 @@ hash_pane() {
   if command -v md5 >/dev/null 2>&1; then md5 -q; else md5sum | cut -d' ' -f1; fi
 }
 
+# watch_file_to: <var> = <file>'s contents with trailing newlines removed, as
+# $(cat <file>) gives, read with builtins rather than a subshell and a cat on
+# every poll. Returns 1, leaving <var> empty, when <file> cannot be opened, so a
+# caller's "cat <file> || fallback" keeps its fallback. Anything but a regular
+# file, and a file holding a NUL byte (where the builtin read would stop),
+# takes the old $(cat <file>) read, so no byte cat would keep is dropped.
+watch_file_to() {  # <var> <file>
+  local _wf_v='' _wf_rc=1
+  if [ -f "$2" ]; then
+    { IFS= read -r -d '' _wf_v; _wf_rc=$?; } 2>/dev/null < "$2" || { printf -v "$1" '%s' ''; return 1; }
+  else
+    _wf_rc=0
+  fi
+  # read returns 1 only at end of file; 0 means it stopped at a NUL.
+  if [ "$_wf_rc" -ne 1 ]; then
+    _wf_v=$(cat -- "$2" 2>/dev/null) || { printf -v "$1" '%s' ''; return 1; }
+  fi
+  while [ "${_wf_v%$'\n'}" != "$_wf_v" ]; do
+    _wf_v=${_wf_v%$'\n'}
+  done
+  printf -v "$1" '%s' "$_wf_v"
+}
+
+# hash_pane_to: <var> = hash_pane of <text>, with the digest's trailing file
+# name trimmed by expansion rather than a cut process.
+hash_pane_to() {  # <var> <text>
+  local _hp
+  if command -v md5 >/dev/null 2>&1; then
+    _hp=$(printf '%s' "$2" | md5 -q)
+  else
+    _hp=$(printf '%s' "$2" | md5sum)
+    _hp=${_hp%% *}
+  fi
+  printf -v "$1" '%s' "$_hp"
+}
+
 # window_is_busy: 0 when the semantic busy-state contract (bin/fm-busy-lib.sh)
 # reports busy. Idle, unknown, and dead return 1, so a converted
 # adapter whose semantic state is missing, malformed, stale, or unverified is
@@ -535,9 +574,9 @@ hash_pane() {
 # into the contract's harness-scoped rendered-text checks: the Grok/Rovo/AGY
 # busy fallbacks and the launch-prompt backstop that keeps a launch pinned at
 # its fm-spawn seed from reading as provably working.
-window_is_busy() {  # <window> <tail40>
-  local w=$1 tail40=$2 task meta verdict
-  task=$(window_to_task "$w" "$STATE")
+window_is_busy() {  # <window> <tail40> [task already resolved for <window> this poll]
+  local w=$1 tail40=$2 task=${3-} meta verdict
+  [ -n "$task" ] || task=$(window_to_task "$w" "$STATE")
   meta="$STATE/$task.meta"
   if [ -n "$task" ] && [ -f "$meta" ]; then
     verdict=$(fm_busy_classify_meta "$meta" "$task" "$STATE" "$tail40")
@@ -551,49 +590,118 @@ window_is_busy() {  # <window> <tail40>
   esac
 }
 
-window_kind() {
-  local w=$1 meta kind
-  meta=$(fm_backend_meta_for_window "$w" "$STATE" 2>/dev/null || true)
-  if [ -n "$meta" ]; then
-    kind=$(grep '^kind=' "$meta" | cut -d= -f2- || true)
-    [ -n "$kind" ] || kind=ship
-    echo "$kind"
-    return 0
+# watch_window_resolve: one builtin pass over the recorded metas that sets, for
+# <window>, exactly what these readers print, without a subshell or a grep|cut
+# per field (forks of this large shell dominate a quiet cycle's kernel time):
+#   WR_META     fm_backend_meta_for_window (first meta whose last window=, or last
+#               terminal= falling back to t3_thread_id=, names the window)
+#   WR_TASK     window_to_task (first meta whose last window=, terminal= or
+#               t3_thread_id= names it, else the "<session>:fm-<id>" fallback)
+#   WR_KIND     window_kind (every kind= value of WR_META, ship when none,
+#               unknown with no meta)
+#   WR_BACKEND  window_backend (every backend= value of WR_META, else tmux)
+#   WR_HARNESS  window_harness (every harness= value of WR_META)
+# It is a fresh read every call, never a cache, so a caller that wants one
+# snapshot per poll copies the values once and reuses them.
+watch_window_resolve() {  # <window>
+  local w=$1 meta line mw mt t3 kinds backends harnesses nl=$'\n' meta_term t
+  WR_META=
+  WR_TASK=
+  WR_KIND=unknown
+  WR_BACKEND=tmux
+  WR_HARNESS=
+  for meta in "$STATE"/*.meta; do
+    [ -e "$meta" ] || continue
+    [ -z "$WR_META" ] || [ -z "$WR_TASK" ] || break
+    mw=
+    mt=
+    t3=
+    kinds=
+    backends=
+    harnesses=
+    if [ -f "$meta" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+          window=*) mw=${line#window=} ;;
+          terminal=*) mt=${line#terminal=} ;;
+          t3_thread_id=*) t3=${line#t3_thread_id=} ;;
+          kind=*) kinds=${kinds:+$kinds$nl}${line#kind=} ;;
+          backend=*) backends=${backends:+$backends$nl}${line#backend=} ;;
+          harness=*) harnesses=${harnesses:+$harnesses$nl}${line#harness=} ;;
+        esac
+      done < "$meta" 2>/dev/null || true
+    fi
+    if [ -z "$WR_TASK" ] && { [ "$mw" = "$w" ] || [ "$mt" = "$w" ] || [ "$t3" = "$w" ]; }; then
+      t=${meta##*/}
+      WR_TASK=${t%.meta}
+    fi
+    if [ -z "$WR_META" ]; then
+      meta_term=${mt:-$t3}
+      if { [ -n "$mw" ] && [ "$mw" = "$w" ]; } || { [ -n "$meta_term" ] && [ "$meta_term" = "$w" ]; }; then
+        WR_META=$meta
+        WR_KIND=${kinds:-ship}
+        WR_BACKEND=${backends:-tmux}
+        WR_HARNESS=$harnesses
+      fi
+    fi
+  done
+  if [ -z "$WR_TASK" ]; then
+    t=${w##*:}
+    WR_TASK=${t#fm-}
   fi
-  echo unknown
+}
+
+window_kind() {
+  watch_window_resolve "$1"
+  printf '%s\n' "$WR_KIND"
 }
 
 # window_backend: the backend recorded in the meta whose window= matches <w>,
 # defaulting to tmux (absent backend= means tmux; the P1 compatibility
 # contract) when no matching meta carries the field, or none matches at all.
 window_backend() {
-  local w=$1 meta backend
-  meta=$(fm_backend_meta_for_window "$w" "$STATE" 2>/dev/null || true)
-  if [ -n "$meta" ]; then
-    backend=$(grep '^backend=' "$meta" | cut -d= -f2- || true)
-    [ -n "$backend" ] || backend=tmux
-    echo "$backend"
-    return 0
-  fi
-  echo tmux
+  watch_window_resolve "$1"
+  printf '%s\n' "$WR_BACKEND"
 }
 
 window_harness() {
-  local w=$1 meta
-  meta=$(fm_backend_meta_for_window "$w" "$STATE" 2>/dev/null || true)
-  [ -n "$meta" ] || return 0
-  grep '^harness=' "$meta" | cut -d= -f2- || true
+  watch_window_resolve "$1"
+  [ -z "$WR_HARNESS" ] || printf '%s\n' "$WR_HARNESS"
 }
 
 window_label() {
-  local w=$1 task
-  task=$(window_to_task "$w" "$STATE")
-  [ -n "$task" ] && printf 'fm-%s' "$task"
+  watch_window_resolve "$1"
+  [ -n "$WR_TASK" ] && printf 'fm-%s' "$WR_TASK"
 }
 
 # All per-window marker identities come from this shared owner.
 # shellcheck source=bin/fm-watch-key-lib.sh
 . "$SCRIPT_DIR/fm-watch-key-lib.sh"
+
+# window_key is a pure function of the endpoint bytes, so this process keeps
+# each derived key and reuses it instead of forking a digest on every use. An
+# endpoint carrying a newline or tab, or a derivation that produced no digest,
+# is derived fresh every time and never remembered.
+WINDOW_KEY_MEMO=$'\n'
+window_key_to() {  # <var> <window>
+  local _wk_w=$2 _wk_v
+  case "$_wk_w" in
+    *$'\n'*|*$'\t'*) _wk_v=$(window_key "$_wk_w") ;;
+    *)
+      case "$WINDOW_KEY_MEMO" in
+        *$'\n'"$_wk_w"$'\t'*)
+          _wk_v=${WINDOW_KEY_MEMO#*$'\n'"$_wk_w"$'\t'}
+          _wk_v=${_wk_v%%$'\n'*}
+          ;;
+        *)
+          _wk_v=$(window_key "$_wk_w")
+          [ "$_wk_v" = v3. ] || WINDOW_KEY_MEMO="$WINDOW_KEY_MEMO$_wk_w"$'\t'"$_wk_v"$'\n'
+          ;;
+      esac
+      ;;
+  esac
+  printf -v "$1" '%s' "$_wk_v"
+}
 
 inbox_steer_escalate_unavailable() {  # <window> <task> <record>
   local w=$1 task=$2 rec=$3 reason
@@ -632,6 +740,7 @@ inbox_steer_busy() {  # <window> <backend> <task> <tail40>
 # being healthy, while an unacknowledged instruction can still be a stuck steer.
 inbox_steer_check() {  # <window> <task>
   local w=$1 task=$2 action verb rec count tail40 reason='' ring_rc backend agent_state progress='' refused
+  fm_task_inbox_quiet "$STATE" "$task" && return 0
   action=$(fm_task_inbox_due_action "$STATE" "$task") || return 0
   verb=${action%% *}
   [ "$verb" != quiet ] || return 0
@@ -1599,7 +1708,7 @@ resurface_absorbed() {  # <window> <throttle-marker> <age> <reason> [scope] [min
 # history it had already earned).
 wedge_defer_writing() {  # <window> <since-file> <triage-label> <idle-age>
   local win=$1 since_file=$2 label=$3 age=$4 key wsf wage
-  key=$(window_key "$win")
+  window_key_to key "$win"
   wsf="$STATE/.writing-since-$key"
   [ -e "$wsf" ] || date +%s > "$wsf"
   wage=$(age_of "$wsf")
@@ -1828,7 +1937,7 @@ EOF
     triage_log "refused a malformed wait record for $label: $win"
     return 1
   fi
-  key=$(window_key "$win")
+  window_key_to key "$win"
   if [ "$whom" = captain ] && away_record_present; then
     # The backlog hold alone costs a backlog read to prove, so restart its idle
     # timer to keep that read at one per STALE_ESCALATE_SECS instead of every poll.
@@ -1893,7 +2002,7 @@ wedge_defer_validating() {  # <window> <since-file> <triage-label> <idle-age> <t
   [ -e "$CONFIG/wedge-defer-validating" ] || return 1
   verdict=$(crew_run_is_validating "$task") || return 1
   run=${verdict%% *}; step=${verdict#* }
-  key=$(window_key "$win")
+  window_key_to key "$win"
   vsf="$STATE/.validating-since-$key"
   [ "$(cat "$vsf" 2>/dev/null || true)" = "$run" ] || printf '%s' "$run" > "$vsf"
   vage=$(age_of "$vsf")
@@ -1942,7 +2051,7 @@ wedge_defer_validating() {  # <window> <since-file> <triage-label> <idle-age> <t
 wedge_dead_record() {  # <window> <since-file> <triage-label> <idle-age> <pane-hash> <task> [since-scope]
   local win=$1 since_file=$2 label=$3 age=$4 hash=$5 task=$6 key marker agent_state detail reason gen id since_value
   local since_scope=${7-}
-  key=$(window_key "$win")
+  window_key_to key "$win"
   marker="$STATE/.dead-reported-$key"
   agent_state=$(fm_backend_agent_state "$(window_backend "$win")" "$win" 2>/dev/null) || agent_state=unreadable
   case "$agent_state" in
@@ -2060,7 +2169,7 @@ wedge_guard_evidence() {  # <task> <window> -> one guard record on stdout
 # the lane escalate once every cap+1 windows.
 wedge_defer_guard() {  # <window> <since-file> <triage-label> <idle-age> <guard-record>
   local win=$1 since_file=$2 label=$3 age=$4 record=$5 key countf n max
-  key=$(window_key "$win")
+  window_key_to key "$win"
   countf="$STATE/.guard-deferrals-$key"
   max=$FM_WEDGE_GUARD_DEFER_MAX
   case "$max" in ''|*[!0-9]*) max=3 ;; esac
@@ -2162,7 +2271,7 @@ wedge_timer_check() {  # <window> <since-file> <triage-label> <escalation-count-
   local stream_snapshot=${8:-} stream_ts stream_detail='' append_status capped=0
   local _wkey _wrollback_sentinel _wrb_ts _wrb_cap_reason _wrb_cap_status _wrb_rm_status
   local _wrb_since _wrb_now _wrb_age _wrb_cap_ts _wrb_gate
-  _wkey=$(window_key "$win")
+  window_key_to _wkey "$win"
   # Cap-fire short-circuit: a previous poll wrote a rollback-failure sentinel,
   # from any of the routes that have to defend cap state this state dir would not
   # persist - the cap-marker write whose own rollback also failed, the
@@ -2501,7 +2610,7 @@ paused_wait_superseded() {  # <window> <task>
     reason="stale: $win (paused wait superseded: current run${run:+ $run} is terminal ($state))"
     state="terminal${run:+:$run}"
   fi
-  key=$(window_key "$win")
+  window_key_to key "$win"
   resurface_absorbed "$win" "$STATE/.paused-resurfaced-$key" 0 "$reason" \
     "declared:$(fm_wake_signal_sig "$statusf" || true):$state" 0
   triage_log "checked declared wait supersession ($state): $win"
@@ -2551,7 +2660,7 @@ paused_recheck_silent() {  # <window> <statusf> <key> <declaration> <status-age>
 handle_paused_stale() {  # <window> <task> <hash>
   local win=$1 task=$2 h=$3 key statusf mtime age detail reason declaration last until now min_age rc snapshot pause_age silent=0
   if paused_wait_superseded "$win" "$task"; then return 0; fi
-  key=$(window_key "$win")
+  window_key_to key "$win"
   pause_overdue_reconcile "$task" "$STATE/$task.status"; rc=$?
   if [ "$rc" -eq 0 ]; then
     triage_log "absorbed stale (overdue pause decision remains open): $win"
@@ -2681,7 +2790,7 @@ busy_turn_bound_check() {  # <window> <task> <hash> <since-file> <escalation-fil
       # not resume its count the moment the declaration is lifted. Normal-mode
       # pause tracking stays unwritten here, exactly as the idle away-mode handoff
       # leaves it, because the daemon owns that bookkeeping.
-      key=$(window_key "$win")
+      window_key_to key "$win"
       wedge_episode_end "$key"
       clear_write_tracking "$key"
       declared="declared:$(fm_wake_signal_sig "$statusf" || true)"
@@ -2842,7 +2951,7 @@ reconcile_overdue_pauses() {
 # endpoint liveness this function deliberately never reads.
 pause_state_class() {  # <window> <task>
   local win=$1 task=$2 key last recheck_file class agent_alive kind statusf rc
-  key=$(window_key "$win")
+  window_key_to key "$win"
   statusf="$STATE/$task.status"
   pause_overdue_reconcile "$task" "$statusf"; rc=$?
   if [ "$rc" -eq 0 ]; then printf 'paused'; return; fi
@@ -3137,7 +3246,7 @@ captain_call_stale_bound() {  # <window-key> <task>
 # recorded once the captain took the work in hand.
 surface_nonterminal_stale() {  # <window> <hash> [dialog-name]
   local win=$1 h=$2 dialog=${3-} key task last declared=1 bounded=1 throttled=1 until now reason=''
-  key=$(window_key "$win")
+  window_key_to key "$win"
   task=$(window_to_task "$win" "$STATE")
   last=$(status_declared_wait_line "$STATE/$task.status")
   if paused_wait_superseded "$win" "$task"; then return 0; fi
@@ -3278,25 +3387,201 @@ age_of() {  # seconds since file mtime; "due immediately" if missing
 # The caller records reported state only after surfacing or intentional absorption,
 # and commits a status classification position only after a successful span read.
 scan_signals() {
-  local f sig sf exclude
+  watch_scan_signals
+  printf '%s' "$SIGNAL_SCAN_OUT"
+}
+
+# Signal-scan change gate. Answering "is this file already seen?" costs several
+# stat, od and tr forks per file on every poll, though most polls change
+# nothing. Instead, one batched stat per scan reads an identity key for every
+# input that answer depends on: the status or turn-end file itself, its .seen-*
+# marker, and for a status file its home-appends ledger (present or absent).
+# Each key holds device, inode, size, file type and mode, owner, group, link
+# count, birth time, and modification and change times to the nanosecond.
+# A file whose whole key equals the key recorded the last time a full read found
+# it already seen may skip one scan; the scan after a skip always reads it in
+# full, so no input is ever skipped on two consecutive polls and a change that
+# metadata cannot show is still seen within one extra poll.
+# Everything else takes the full read exactly as before: a changed or missing
+# key, a symlinked input, a path holding a tab or newline, a batch whose stat
+# exited non-zero or printed anything but one well-formed row per path in
+# order, a row whose times carry no sub-second part (a coarse timestamp source),
+# a time-based identity or size reader (FM_STATUS_IDENTITY_READER,
+# FM_STATUS_SIZE_READER), a key observed within SIGNAL_SCAN_SETTLE_SECS of its
+# own modification or change time, and every grace rescan (--full). The record
+# lives in this process alone: every watcher, including one re-armed after a
+# wake, starts with none. Rows join paths by position and the memo joins files
+# with a bounded lookahead, so a scan's work grows linearly with its inputs;
+# SIGNAL_SCAN_OPS counts that work for tests.
+SIGNAL_SCAN_KEYS=()
+SIGNAL_SCAN_MEMO_PATHS=()
+SIGNAL_SCAN_MEMO_KEYS=()
+SIGNAL_SCAN_MEMO_FRESH=()
+SIGNAL_SCAN_OPS=0
+SIGNAL_SCAN_OUT=
+SIGNAL_SCAN_SETTLE_SECS=2
+SIGNAL_SCAN_EPOCH_RE='^(0|[1-9][0-9]{0,11})$'
+SIGNAL_SCAN_KEY_RE='^[0-9]+:[0-9]+:[0-9]+:[0-9a-fA-F]+:[0-9]+:[0-9]+:[0-9]+:([0-9]+)\.([0-9]{9}):([0-9]+)\.([0-9]{9}):-?[0-9]+$'
+
+# One stat for every path given (in order, at <now>). Sets SIGNAL_SCAN_KEYS[i]
+# to the key of path i, or to empty when that row is coarse or not settled.
+# Returns non-zero, leaving no keys, when stat fails or its output is not
+# exactly one well-formed row per path in order. Paths must hold no tab or
+# newline.
+_signal_scan_stat() {  # <now> <path>...
+  local _ss_now=$1 _ss_out _ss_line _ss_i=0 _ss_m _ss_c _ss_key _ss_n _ss_paths
+  shift
+  _ss_paths=("$@")
+  SIGNAL_SCAN_KEYS=()
+  _ss_n=$#
+  [ "$_ss_n" -gt 0 ] || return 0
+  if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
+    _ss_out=$(LC_ALL=C /usr/bin/stat -f $'%N\t%m\t%c\t%d:%i:%z:%p:%u:%g:%l:%Fm:%Fc:%B' -- "$@" 2>/dev/null) || return 1
+  else
+    _ss_out=$(LC_ALL=C stat -c $'%n\t%Y\t%Z\t%d:%i:%s:%f:%u:%g:%h:%.9Y:%.9Z:%W' -- "$@" 2>/dev/null) || return 1
+  fi
+  while IFS= read -r _ss_line; do
+    SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
+    [ "$_ss_i" -lt "$_ss_n" ] || { SIGNAL_SCAN_KEYS=(); return 1; }
+    _ss_key=${_ss_paths[$_ss_i]}
+    case "$_ss_line" in "$_ss_key"$'\t'*) ;; *) SIGNAL_SCAN_KEYS=(); return 1 ;; esac
+    _ss_line=${_ss_line#"$_ss_key"$'\t'}
+    case "$_ss_line" in *$'\t'*$'\t'*) ;; *) SIGNAL_SCAN_KEYS=(); return 1 ;; esac
+    _ss_m=${_ss_line%%$'\t'*}
+    _ss_line=${_ss_line#*$'\t'}
+    _ss_c=${_ss_line%%$'\t'*}
+    _ss_key=${_ss_line#*$'\t'}
+    if ! [[ $_ss_m =~ $SIGNAL_SCAN_EPOCH_RE ]] || ! [[ $_ss_c =~ $SIGNAL_SCAN_EPOCH_RE ]] \
+      || ! [[ $_ss_key =~ $SIGNAL_SCAN_KEY_RE ]] \
+      || [ "${BASH_REMATCH[1]}" != "$_ss_m" ] || [ "${BASH_REMATCH[3]}" != "$_ss_c" ]; then
+      SIGNAL_SCAN_KEYS=()
+      return 1
+    fi
+    if [ "${BASH_REMATCH[2]}${BASH_REMATCH[4]}" = 000000000000000000 ] \
+      || [ $((_ss_m + SIGNAL_SCAN_SETTLE_SECS)) -gt "$_ss_now" ] \
+      || [ $((_ss_c + SIGNAL_SCAN_SETTLE_SECS)) -gt "$_ss_now" ]; then
+      _ss_key=
+    fi
+    SIGNAL_SCAN_KEYS+=("$_ss_key")
+    _ss_i=$((_ss_i + 1))
+  done <<< "$_ss_out"
+  [ "$_ss_i" -eq "$_ss_n" ] || { SIGNAL_SCAN_KEYS=(); return 1; }
+}
+
+# Pure read: SIGNAL_SCAN_OUT holds one "<seen-file>\t<sig>\t<file>" line per
+# changed file. Updates the memo, so call it in this shell, not in $(...).
+# --full reads every file and leaves the memo as it was (the grace rescan).
+watch_scan_signals() {  # [--full]
+  local f sig sf exclude now key part ledger gate=1 i=0 ki si li mj hit mcur=0
+  local scan_files=() fidx=() sidx=() lidx=() paths=() np=() nk=() nf=()
+  SIGNAL_SCAN_OUT=
   # A remote mate's own parent channel is not a self-home task status log; the
   # home-shape-aware exclusion and its precedent live in
   # status_scan_parent_channel_exclude (fm-classify-lib.sh).
   exclude=$(status_scan_parent_channel_exclude "$STATE")
+  [ "${1:-}" != --full ] || gate=0
+  [ -z "${FM_STATUS_IDENTITY_READER:-}${FM_STATUS_SIZE_READER:-}" ] || gate=0
   for f in "$STATE"/*.status "$STATE"/*.turn-ended; do
     [ "$f" = "$exclude" ] && continue
     if [ ! -e "$f" ]; then
       case "$f" in *.status) [ -L "$f" ] || continue ;; *) continue ;; esac
     fi
+    scan_files+=("$f")
+  done
+  if [ "$gate" = 1 ]; then
+    # Keys are read before any content, so a write after this stat changes the
+    # key the next scan sees. An absent ledger is part of the key (-2); any
+    # other input that cannot be keyed leaves the file unkeyed (-1).
+    for f in ${scan_files[@]+"${scan_files[@]}"}; do
+      case "$f" in *$'\t'*|*$'\n'*) gate=0; break ;; esac
+      fm_wake_signal_seen_path_to sf "$STATE" "$f"
+      ki=-1; si=-1; li=-1
+      if [ -e "$f" ] && [ ! -L "$f" ] && [ -e "$sf" ] && [ ! -L "$sf" ]; then
+        ki=${#paths[@]}; paths+=("$f")
+        si=${#paths[@]}; paths+=("$sf")
+        case "$f" in
+          *.status)
+            if ! status_home_appends_path_to ledger "$f" || [ -L "$ledger" ]; then
+              ki=-1
+            elif [ -e "$ledger" ]; then
+              li=${#paths[@]}; paths+=("$ledger")
+            else
+              li=-2
+            fi
+            ;;
+        esac
+      fi
+      fidx+=("$ki"); sidx+=("$si"); lidx+=("$li")
+    done
+    if [ "$gate" = 1 ]; then
+      fm_epoch_seconds_to now
+      _signal_scan_stat "$now" ${paths[@]+"${paths[@]}"} || gate=0
+    fi
+  fi
+  for f in ${scan_files[@]+"${scan_files[@]}"}; do
+    SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
+    fm_wake_signal_seen_path_to sf "$STATE" "$f"
+    key=
+    if [ "$gate" = 1 ] && [ "${fidx[$i]}" -ge 0 ]; then
+      key=${SIGNAL_SCAN_KEYS[${fidx[$i]}]}
+      part=${SIGNAL_SCAN_KEYS[${sidx[$i]}]}
+      if [ -z "$key" ] || [ -z "$part" ]; then
+        key=
+      else
+        key="$key|$part"
+        case "${lidx[$i]}" in
+          -1) ;;
+          -2) key="$key|absent" ;;
+          *)
+            part=${SIGNAL_SCAN_KEYS[${lidx[$i]}]}
+            if [ -n "$part" ]; then key="$key|$part"; else key=; fi
+            ;;
+        esac
+      fi
+    fi
+    i=$((i + 1))
+    if [ -n "$key" ]; then
+      # Files come in the same order every scan, so the memo entry is at the
+      # cursor or just after it; a miss only means a full read.
+      hit=
+      mj=$mcur
+      while [ "$mj" -lt "${#SIGNAL_SCAN_MEMO_PATHS[@]}" ] && [ "$mj" -lt $((mcur + 3)) ]; do
+        SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
+        if [ "${SIGNAL_SCAN_MEMO_PATHS[$mj]}" = "$f" ]; then hit=$mj; break; fi
+        mj=$((mj + 1))
+      done
+      if [ -n "$hit" ]; then
+        mcur=$((hit + 1))
+        if [ "${SIGNAL_SCAN_MEMO_KEYS[$hit]}" = "$key" ] && [ "${SIGNAL_SCAN_MEMO_FRESH[$hit]}" = 1 ]; then
+          # Skipped now, so the next scan must read it in full.
+          np+=("$f"); nk+=("$key"); nf+=(0)
+          continue
+        fi
+      fi
+    fi
     sig=$(fm_wake_signal_sig "$f") || continue
     [ -n "$sig" ] || continue
-    sf=$(fm_wake_signal_seen_path "$STATE" "$f")
     case "$f" in
-      *.status) fm_wake_signal_seen_current "$STATE" "$f" && continue ;;
-      *) [ "$sig" = "$(cat "$sf" 2>/dev/null)" ] && continue ;;
+      *.status)
+        if fm_wake_signal_seen_current "$STATE" "$f"; then
+          [ -z "$key" ] || { np+=("$f"); nk+=("$key"); nf+=(1); }
+          continue
+        fi
+        ;;
+      *)
+        if [ "$sig" = "$(cat "$sf" 2>/dev/null)" ]; then
+          [ -z "$key" ] || { np+=("$f"); nk+=("$key"); nf+=(1); }
+          continue
+        fi
+        ;;
     esac
-    printf '%s\t%s\t%s\n' "$sf" "$sig" "$f"
+    SIGNAL_SCAN_OUT="$SIGNAL_SCAN_OUT$sf"$'\t'"$sig"$'\t'"$f"$'\n'
   done
+  if [ "${1:-}" != --full ]; then
+    SIGNAL_SCAN_MEMO_PATHS=(${np[@]+"${np[@]}"})
+    SIGNAL_SCAN_MEMO_KEYS=(${nk[@]+"${nk[@]}"})
+    SIGNAL_SCAN_MEMO_FRESH=(${nf[@]+"${nf[@]}"})
+  fi
   return 0
 }
 
@@ -3506,7 +3791,8 @@ watcher_waited() {  # <command...>
   set +m
   watcher_stop_signals
   [ -z "$FM_CHECK_SIGNAL_PENDING" ] || exit 1
-  pgid=$(ps -o pgid= -p "$FM_ACTIVE_CHECK_PID" 2>/dev/null | tr -d '[:space:]')
+  watcher_pgid_of "$FM_ACTIVE_CHECK_PID"
+  pgid=$WATCHER_PGID
   if [ -n "$pgid" ] && [ "$pgid" != "$FM_ACTIVE_CHECK_PGID" ]; then
     fm_active_check_stop || true
     fm_capture_output_cleanup
@@ -3516,9 +3802,45 @@ watcher_waited() {  # <command...>
   rc=$?
   FM_ACTIVE_CHECK_PID=
   fm_active_check_stop || { fm_capture_output_cleanup; return 2; }
-  WATCHER_CAPTURE=$(cat "$FM_CAPTURE_OUTPUT" 2>/dev/null || true)
+  watcher_read_file "$FM_CAPTURE_OUTPUT"
   fm_capture_output_cleanup
   return "$rc"
+}
+
+# watcher_pgid_of: WATCHER_PGID = the process group of <pid>, read from
+# /proc/<pid>/stat with builtins where the kernel exposes a well-formed record,
+# else from ps.
+# Empty when the process is gone or unreadable, as ps reports it.
+watcher_pgid_of() {  # <pid>
+  local stat='' rest state ppid pgid
+  WATCHER_PGID=
+  # The whole record is read: the command name may hold newlines. Only a full,
+  # well-formed record (pid, parenthesised name, one-letter state, numeric
+  # parent and group) is trusted; anything else asks ps, as before.
+  if [ -r "/proc/$1/stat" ] && { IFS= read -r -d '' stat || :; } < "/proc/$1/stat" 2>/dev/null; then
+    case "$stat" in
+      "$1 ("*") "*)
+        # The fields start after the name's last closing parenthesis.
+        rest=${stat##*) }
+        read -r state ppid pgid _ <<EOF
+$rest
+EOF
+        case "$state" in [A-Za-z]) ;; *) state= ;; esac
+        case "$ppid:$pgid" in *[!0-9:]*|:*|*:) state= ;; esac
+        if [ -n "$state" ]; then
+          WATCHER_PGID=$pgid
+          return 0
+        fi
+        ;;
+    esac
+  fi
+  WATCHER_PGID=$(ps -o pgid= -p "$1" 2>/dev/null | tr -d '[:space:]')
+}
+
+# watcher_read_file: WATCHER_CAPTURE = <file>'s contents (watch_file_to),
+# empty when the file cannot be opened.
+watcher_read_file() {  # <file>
+  watch_file_to WATCHER_CAPTURE "$1" || WATCHER_CAPTURE=
 }
 
 # watcher_capture: fm_backend_capture through watcher_waited.
@@ -3662,13 +3984,14 @@ event_wait_or_sleep() {
   local w b session first_backend="" first_session="" rec rc
   local windows=() t3_windows=()
   while IFS= read -r w; do
-    b=$(window_backend "$w")
+    watch_window_resolve "$w"
+    b=$WR_BACKEND
     fm_backend_has_push "$b" || continue
     # Secondmate endpoints are supervised via status writes, not pane/agent
     # state (an idle or blocked secondmate agent pane is healthy by design), so
     # they are excluded from the fast escalation exactly as the stale loop skips
     # them.
-    [ "$(window_kind "$w")" = secondmate ] && continue
+    [ "$WR_KIND" = secondmate ] && continue
     # T3 Code's bounded wait runs only when no other push backend is recorded,
     # so adding a T3 task to a herdr home never takes herdr's fast path away.
     if [ "$b" = t3code ]; then
@@ -4329,8 +4652,12 @@ while :; do
   # The existing poll loop also owns the bounded inactive-outcome cadence.
   # This is mechanical and silent unless a durable terminal-outcome obligation
   # was created, so quiet cycles never wake firstmate or consume model tokens.
+  # A poll whose scan has nothing due (fm_inactive_reconcile_scan_idle) starts
+  # no scan process; every other poll runs it exactly as before.
   inactive_out=
-  if inactive_out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+  if fm_inactive_reconcile_scan_idle "$FM_HOME" "$STATE"; then
+    :
+  elif inactive_out=$(FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
     "$SCRIPT_DIR/fm-inactive-reconcile.sh" scan 2>/dev/null); then
     if [ -n "$inactive_out" ]; then
       wake "check: inactive-outcome"
@@ -4588,12 +4915,14 @@ EOF
   # costs a full firstmate turn each. The re-scan also picks up a newer
   # signature for an already-pending file (last write wins below).
   reconcile_overdue_pauses
-  pending=$(scan_signals)
+  watch_scan_signals
+  pending=${SIGNAL_SCAN_OUT%$'\n'}
   watch_step_done signal-scan
   if [ -n "$pending" ]; then
     sleep "$SIGNAL_GRACE"
     reconcile_overdue_pauses
-    pending=$(printf '%s\n%s' "$pending" "$(scan_signals)" | awk -F '\t' '
+    watch_scan_signals --full
+    pending=$(printf '%s\n%s' "$pending" "${SIGNAL_SCAN_OUT%$'\n'}" | awk -F '\t' '
       NF >= 3 { if (!seen[$3]++) order[++n] = $3; row[$3] = $0 }
       END { for (i = 1; i <= n; i++) print row[order[i]] }
     ')
@@ -4764,12 +5093,19 @@ EOF
   # remembers the hash already classified, or the declaration a busy pane's
   # crossed turn bound already handed to the away-mode daemon).
   while IFS= read -r w; do
-    kind=$(window_kind "$w")
-    task=$(window_to_task "$w" "$STATE")
+    # One builtin read of the recorded metas per window per poll: every lookup
+    # below reuses this snapshot, and the next poll reads them afresh.
+    watch_window_resolve "$w"
+    kind=$WR_KIND
+    task=$WR_TASK
+    wbackend=$WR_BACKEND
+    wlabel=${task:+fm-$task}
+    wtask=$task
+    sfv=
     # Steering-inbox loss detection runs before the secondmate stale
     # exemption below, because a mate's steers land in an inbox too.
     [ -z "$task" ] || inbox_steer_check "$w" "$task"
-    key=$(window_key "$w")
+    window_key_to key "$w"
     wedge_cap_progress_check "$key" "$task"
     last=$(status_declared_wait_line "$STATE/$task.status")
     if ! status_is_paused_or_captain_held "$last" && [ -e "$STATE/.paused-$key" ]; then
@@ -4786,7 +5122,7 @@ EOF
       watch_step_done "report:$task"
       continue
     fi
-    watcher_capture "$(window_backend "$w")" "$w" 40 "$(window_label "$w")" || {
+    watcher_capture "$wbackend" "$w" 40 "$wlabel" || {
       # A declared pause whose endpoint cannot be read is exactly how a vanished
       # pane looks, so it keeps its bounded recheck (and the due liveness probe
       # inside it) instead of being skipped. pause_state_class is bypassed here:
@@ -4805,20 +5141,20 @@ EOF
     # poll already takes, and a miss drops a name the away daemon saved.
     dialog=$(fm_composer_blocking_dialog "$tail40") || dialog=
     [ -n "$dialog" ] || clear_dialog_suffix "$task"
-    h=$(printf '%s' "$tail40" | hash_pane)
+    hash_pane_to h "$tail40"
     hf="$STATE/.hash-$key"
     cf="$STATE/.count-$key"
     sf="$STATE/.stale-$key"
     ssf="$STATE/.stale-since-$key"
     ewf="$STATE/.wedge-escalations-$key"
     pf="$STATE/.paused-$key"   # flag: this key's stale is using the bounded pause cadence
-    prev=$(cat "$hf" 2>/dev/null || true)
+    watch_file_to prev "$hf" || true
     # Busy match: a backend's native semantic state when available (herdr, rex), else
     # the last 6 non-blank lines only (the TUI footer area, where every verified
     # harness renders its busy indicator) so busy-looking strings in displayed
     # content cannot suppress stale detection. Read once per window per poll and
     # reused below so a busy verdict is consistent within one cycle.
-    if window_is_busy "$w" "$tail40"; then busy_now=0; else busy_now=1; fi
+    if window_is_busy "$w" "$tail40" "$task"; then busy_now=0; else busy_now=1; fi
     # A capped window still receives dead-agent probes on the ladder's cadence,
     # even if its footer keeps repainting and never becomes stably stale.
     # A blocking prompt other than the one recorded at the cap fire is new
@@ -4835,7 +5171,8 @@ EOF
       fi
     fi
     if [ "$h" = "$prev" ]; then
-      n=$(( $(cat "$cf" 2>/dev/null || echo 0) + 1 ))
+      watch_file_to n "$cf" || n=0
+      n=$(( n + 1 ))
       echo "$n" > "$cf"
       if [ "$n" -ge 2 ] && [ "$busy_now" -ne 0 ]; then
         # The pane is idle/stale at hash $h. Triage decides whether this wakes
@@ -4852,7 +5189,7 @@ EOF
           if captain_held_silenced "$last"; then
             printf '%s' "$h" > "$sf"
             triage_log "absorbed stale (captain-held, never rechecked while the away-posture record exists): $w"
-          elif [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
+          elif { watch_file_to sfv "$sf" || true; [ "$sfv" != "$h" ]; }; then
             stale_reason=$(stale_reason_naming_dialog "stale: $w" "$dialog")
             fm_wake_append stale "$w" "$stale_reason" || exit 1
             printf '%s' "$h" > "$sf"
@@ -4875,8 +5212,8 @@ EOF
           # line. On a NEW hash, give an active run/busy pane (the same
           # authoritative source fm-crew-state.sh itself already prioritizes
           # over the log) a chance to override before trusting the log.
-          if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
-            if crew_is_provably_working "$(window_to_task "$w" "$STATE")"; then
+          if { watch_file_to sfv "$sf" || true; [ "$sfv" != "$h" ]; }; then
+            if crew_is_provably_working "$wtask"; then
               printf '%s' "$h" > "$sf"
               # Pre-cap shape kept the count here (keep-count contract).
               wedge_episode_end "$key" 0 1
@@ -4904,7 +5241,7 @@ EOF
               # Pre-cap shape kept the count here (keep-count contract).
               wedge_episode_end "$key" 0 1
               clear_write_tracking "$key"
-              stale_status="$STATE/$(window_to_task "$w" "$STATE").status"
+              stale_status="$STATE/$wtask.status"
               stale_record=$(status_span_first_actionable_record "$stale_status" 0)
               case $? in
                 0|1) stale_end=${stale_record%%$'\t'*}; stale_rest=${stale_record#*$'\t'}; stale_ident=${stale_rest%%$'\t'*} ;;
@@ -4944,8 +5281,8 @@ EOF
           #     (it may be done via an interactive menu that wrote no done: status,
           #     waiting on a decision, or wedged) instead of leaving the finish to
           #     wait out the timer.
-          if [ "$(cat "$sf" 2>/dev/null || true)" != "$h" ]; then
-            task=$(window_to_task "$w" "$STATE")
+          if { watch_file_to sfv "$sf" || true; [ "$sfv" != "$h" ]; }; then
+            task=$wtask
             case "$(pause_state_class "$w" "$task")" in
               working)
                 clear_pause_tracking "$key"
@@ -4964,7 +5301,7 @@ EOF
                 ;;
             esac
           else
-            task=$(window_to_task "$w" "$STATE")
+            task=$wtask
             if [ -e "$pf" ] || status_is_paused_or_captain_held "$(status_declared_wait_line "$STATE/$task.status")"; then
               case "$(pause_state_class "$w" "$task")" in
                 paused)  handle_paused_stale "$w" "$task" "$h" ;;
@@ -4999,7 +5336,7 @@ EOF
         # is cleared - but not in the same poll the declared-pause cadence just
         # recorded it, or the re-surface throttle it depends on would be erased and
         # the pause would re-surface every poll instead of once per long cadence.
-        if [ "$paused_bound" -ne 0 ] && [ -e "$pf" ] && { [ "$n" -ge 2 ] || ! status_is_paused_or_captain_held "$(status_declared_wait_line "$STATE/$(window_to_task "$w" "$STATE").status")"; }; then
+        if [ "$paused_bound" -ne 0 ] && [ -e "$pf" ] && { [ "$n" -ge 2 ] || ! status_is_paused_or_captain_held "$(status_declared_wait_line "$STATE/$wtask.status")"; }; then
           clear_pause_tracking "$key"
         fi
       fi
@@ -5015,7 +5352,7 @@ EOF
         rm -f "$STATE/.model-stream-episode-$key"
         clear_write_tracking "$key"
       fi
-      task=$(window_to_task "$w" "$STATE")
+      task=$wtask
       if ! afk_present && status_is_paused_or_captain_held "$(status_declared_wait_line "$STATE/$task.status")" && [ "$busy_now" -ne 0 ]; then
         case "$(pause_state_class "$w" "$task")" in
           paused) handle_paused_stale "$w" "$task" "$h" ;;
