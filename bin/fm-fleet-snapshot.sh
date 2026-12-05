@@ -19,19 +19,26 @@
 # 15, and never more than 15) before the caller asked, so a served document's
 # `generated` time is at most 15 seconds older than the request. It is also
 # served only while its key still matches exactly, so only callers with
-# identical FM_* settings share a result. The key is the mode, every FM_*
-# setting, and the identity (device, inode, size, modification and change time)
-# of the code - this script and every bin/*.sh, bin/*.jq, and bin/backends/*.sh,
-# which covers every library and helper it sources or runs - and of every record
-# the computation reads: data/backlog.md, data/<id>/contributions.json,
+# identical FM_* settings and an identical binary, socket, and backend
+# environment share a result. The key is the mode, every FM_* setting, PATH,
+# HOME, TMUX, TMUX_TMPDIR, HERDR_ENV, HERDR_SESSION, HERDR_SOCKET_PATH,
+# HERDR_PANE_ID, HC_SESSION, HC_TERMINAL_ID, HC_TERMINAL_SOCKET,
+# CMUX_WORKSPACE_ID, TERM_PROGRAM, REX_BLOCK, REX_SESSION, REX_BIN_DIR,
+# PASEO_AGENT_ID, PASEO_WORKSPACE_ID, CODEX_HOME, XDG_RUNTIME_DIR, and
+# XDG_STATE_HOME, and the identity (device, inode, size, modification and change
+# time) of the code - this script and every bin/*.sh, bin/*.jq, and
+# bin/backends/*.sh, which covers every library and helper it sources or runs -
+# and of these records the computation reads: data/backlog.md,
+# data/secondmates.md, data/<id>/contributions.json,
 # config/contribution-review-bots, state/.afk-contract,
 # state/decision-bindings/*, and every state/<id>.meta, .status, .turn-ended,
 # .review-park, .pr-poll-merge-notified, .pr-poll-retirement, .merge-authority,
 # .busy-state, .busy-state.lock, .busy-gen, .model-stream, .model-stream-order,
 # .model-progress, .cursor-session, and .muse-session, read before the
 # computation starts. Any change to those files, or a task added or removed,
-# therefore invalidates it before the next read; other inputs (live endpoints,
-# reports, remote homes) are covered by the staleness bound alone. The
+# therefore invalidates it before the next read; every other input (live
+# endpoints, reports, worktrees, remote and child homes) is covered by the
+# staleness bound alone. The
 # directory and its files are private (0700 and 0600), and a directory that is
 # not this user's or grants group or other access, or a result file that is not
 # this user's, is never read or used. A record is one fixed-width header line
@@ -344,13 +351,23 @@ SNAPSHOT_SHARED_TMP=
 SNAPSHOT_SHARED_INFO=
 SNAPSHOT_SHARED_LOCKED=0
 SNAPSHOT_SHARED_RAN=0
-# Every FM_* setting can change the document, so each is part of the key. They
-# are read once here, before any library this run sources adds its own.
+# Every FM_* setting can change the document, and so can the environment that
+# picks the binaries, sockets, and backends the computation reads, so each is
+# part of the key. They are read once here, before any library this run sources
+# adds its own; an unset name is told apart from an empty one.
 SNAPSHOT_SHARED_ENV=
-for _snapshot_shared_name in ${!FM_@}; do
+for _snapshot_shared_name in ${!FM_@} PATH HOME TMUX TMUX_TMPDIR HERDR_ENV \
+  HERDR_SESSION HERDR_SOCKET_PATH HERDR_PANE_ID HC_SESSION HC_TERMINAL_ID \
+  HC_TERMINAL_SOCKET CMUX_WORKSPACE_ID TERM_PROGRAM REX_BLOCK REX_SESSION \
+  REX_BIN_DIR PASEO_AGENT_ID PASEO_WORKSPACE_ID CODEX_HOME XDG_RUNTIME_DIR \
+  XDG_STATE_HOME; do
   [ "$_snapshot_shared_name" != FM_SNAPSHOT_SHARED_INNER ] || continue
-  printf -v _snapshot_shared_value '%q' "${!_snapshot_shared_name}"
-  SNAPSHOT_SHARED_ENV="$SNAPSHOT_SHARED_ENV $_snapshot_shared_name=$_snapshot_shared_value"
+  if [ -n "${!_snapshot_shared_name+set}" ]; then
+    printf -v _snapshot_shared_value '=%q' "${!_snapshot_shared_name}"
+  else
+    _snapshot_shared_value=' unset'
+  fi
+  SNAPSHOT_SHARED_ENV="$SNAPSHOT_SHARED_ENV $_snapshot_shared_name$_snapshot_shared_value"
 done
 unset _snapshot_shared_name _snapshot_shared_value
 
@@ -403,7 +420,7 @@ snapshot_shared_key_read() {  # <mode>
   # sources or runs. Then every record the computation reads, its own,
   # fm-crew-state.sh's, and contribution assembly's.
   for path in "$SCRIPT_DIR"/*.sh "$SCRIPT_DIR"/*.jq "$SCRIPT_DIR"/backends/*.sh \
-    "$BACKLOG" "$DATA"/*/contributions.json "$CONFIG"/contribution-review-bots \
+    "$BACKLOG" "$DATA"/secondmates.md "$DATA"/*/contributions.json "$CONFIG"/contribution-review-bots \
     "$STATE"/.afk-contract "$STATE"/*.meta "$STATE"/*.status \
     "$STATE"/*.turn-ended "$STATE"/*.review-park "$STATE"/*.pr-poll-merge-notified \
     "$STATE"/*.pr-poll-retirement "$STATE"/*.merge-authority "$STATE"/*.busy-state \
@@ -708,11 +725,15 @@ JSON is the stable machine-readable output contract. The default snapshot
 refreshes only its parent-side remote-summary cache, its per-task row cache, and
 its shared result as observational side effects.
 Every output mode is shared by concurrent and back-to-back callers through
-state/fleet-snapshot-shared between callers with identical FM_* settings: a
-result is served only while no state, data, or config record the computation
-reads, no backlog input, and none of the code changed since its computation
-began, and that computation began less than FM_SNAPSHOT_SHARED_MAX_AGE seconds
-(default and ceiling 15; 0 turns sharing off) before the call; a caller finding
+state/fleet-snapshot-shared between callers with identical FM_* settings and
+an identical PATH, HOME, and terminal-backend socket environment (the header
+lists every name): a result is served only while none of the code, the
+backlog, data/secondmates.md, contributions and their review-bot config, or
+the task and decision state records listed in the header changed since its computation began, and that
+computation began less than FM_SNAPSHOT_SHARED_MAX_AGE seconds (default and
+ceiling 15; 0 turns sharing off) before the call. Every other input (live
+endpoints, reports, worktrees, remote and child homes) may be up to that bound
+old. A caller finding
 another computation in progress waits for it up to FM_SNAPSHOT_SHARED_WAIT
 seconds (default 90), and stops waiting as soon as its own inputs differ. Any
 unprovable, damaged, or non-private shared result means a live computation.

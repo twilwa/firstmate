@@ -285,6 +285,35 @@ test_merge_authority_record_invalidates_the_shared_result() {
   pass "a merge-authority record change is visible on the very next read"
 }
 
+test_secondmate_registry_change_invalidates_the_shared_result() {
+  local home before
+  home=$(make_tmux_home invalidate-secondmate-registry)
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  before=$(tmux_calls "$home")
+  snap "$home" >/dev/null || fail "repeat snapshot failed"
+  [ "$(tmux_calls "$home")" = "$before" ] || fail "the repeat read never shared a result, so the check proves nothing"
+  printf '# Secondmates\n' > "$home/data/secondmates.md"
+  snap "$home" >/dev/null || fail "snapshot after a secondmate registry change failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a secondmate registry change did not invalidate the shared result"
+  pass "a secondmate registry change is visible on the very next read"
+}
+
+# PATH picks the tmux, tasks-axi, and no-mistakes binaries a computation runs,
+# so a caller with another PATH must never be served this one's document.
+test_callers_with_another_path_do_not_share() {
+  local home other before
+  home=$(make_tmux_home path-scoped)
+  other=$TMP_ROOT/path-scoped-extra
+  mkdir -p "$other" || fail "could not create the extra PATH directory"
+  snap "$home" >/dev/null || fail "warming snapshot failed"
+  before=$(tmux_calls "$home")
+  snap "$home" >/dev/null || fail "repeat snapshot failed"
+  [ "$(tmux_calls "$home")" = "$before" ] || fail "the repeat read never shared a result, so the check proves nothing"
+  PATH="$PATH:$other" snap "$home" >/dev/null || fail "snapshot with another PATH failed"
+  [ "$(tmux_calls "$home")" -gt "$before" ] || fail "a caller with another PATH was served the first caller's result"
+  pass "callers whose PATH differs never share a result"
+}
+
 # A copy of the code lets a case change a sourced library without touching the
 # checkout every other suite runs.
 test_sourced_library_change_invalidates_the_shared_result() {
@@ -423,6 +452,8 @@ fm_test_run \
   test_damaged_shared_result_falls_back_to_a_live_read \
   test_concurrent_callers_share_one_computation \
   test_merge_authority_record_invalidates_the_shared_result \
+  test_secondmate_registry_change_invalidates_the_shared_result \
+  test_callers_with_another_path_do_not_share \
   test_sourced_library_change_invalidates_the_shared_result \
   test_altered_document_falls_back_to_a_live_read \
   test_shared_directory_open_to_others_is_never_used \
