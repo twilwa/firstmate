@@ -732,7 +732,8 @@ def run_case(kind):
                 command = ["node", str(host), "process-event", "ext-sleep", "source.poll",
                     "--source-id", "sleep-source", "--config-ref", f"active-block|{marker}|{release}", *expected]
             process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            wait_for(marker.exists)
+            # Writers create the marker before writing the pid into it.
+            wait_for(lambda: marker.exists() and marker.read_text().strip())
             if kind == "launch":
                 group = int(marker.read_text())
             else:
