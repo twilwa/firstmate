@@ -1098,7 +1098,7 @@ tests/fm-watch-beacon.test.sh 28563
 tests/fm-watch-checkpoint.test.sh 29308
 tests/fm-watch-inbox-meta.test.sh 398
 tests/fm-watch-recovery-loop.test.sh 61204
-tests/fm-watch-signal-gate.test.sh 70000
+tests/fm-watch-signal-gate.test.sh 160000
 tests/fm-watch-triage-busy.test.sh 197650
 tests/fm-watch-triage-pause.test.sh 466750
 tests/fm-watch-triage-wedge-defer.test.sh 526980

@@ -533,11 +533,20 @@ hash_pane() {
 # watch_file_to: <var> = <file>'s contents with trailing newlines removed, as
 # $(cat <file>) gives, read with builtins rather than a subshell and a cat on
 # every poll. Returns 1, leaving <var> empty, when <file> cannot be opened, so a
-# caller's "cat <file> || fallback" keeps its fallback. Reading stops at a NUL
-# byte, which no marker or pane capture this watcher reads contains.
+# caller's "cat <file> || fallback" keeps its fallback. Anything but a regular
+# file, and a file holding a NUL byte (where the builtin read would stop),
+# takes the old $(cat <file>) read, so no byte cat would keep is dropped.
 watch_file_to() {  # <var> <file>
-  local _wf_v=
-  { IFS= read -r -d '' _wf_v || :; } 2>/dev/null < "$2" || { printf -v "$1" '%s' ''; return 1; }
+  local _wf_v='' _wf_rc=1
+  if [ -f "$2" ]; then
+    { IFS= read -r -d '' _wf_v; _wf_rc=$?; } 2>/dev/null < "$2" || { printf -v "$1" '%s' ''; return 1; }
+  else
+    _wf_rc=0
+  fi
+  # read returns 1 only at end of file; 0 means it stopped at a NUL.
+  if [ "$_wf_rc" -ne 1 ]; then
+    _wf_v=$(cat -- "$2" 2>/dev/null) || { printf -v "$1" '%s' ''; return 1; }
+  fi
   while [ "${_wf_v%$'\n'}" != "$_wf_v" ]; do
     _wf_v=${_wf_v%$'\n'}
   done
@@ -3388,156 +3397,191 @@ scan_signals() {
 # input that answer depends on: the status or turn-end file itself, its .seen-*
 # marker, and for a status file its home-appends ledger (present or absent).
 # Each key holds device, inode, size, file type and mode, owner, group, link
-# count, and modification and change times to the nanosecond. A file whose whole
-# key equals the key recorded when it was last found already seen is skipped.
+# count, birth time, and modification and change times to the nanosecond.
+# A file whose whole key equals the key recorded the last time a full read found
+# it already seen may skip one scan; the scan after a skip always reads it in
+# full, so no input is ever skipped on two consecutive polls and a change that
+# metadata cannot show is still seen within one extra poll.
 # Everything else takes the full read exactly as before: a changed or missing
-# key, a symlinked input, an input stat could not read, a time-based identity
-# or size reader (FM_STATUS_IDENTITY_READER, FM_STATUS_SIZE_READER), and a key
-# observed within SIGNAL_SCAN_SETTLE_SECS of its own modification or change time,
-# when a further write could still land inside the same timestamp tick. So the
-# gate can only add work relative to an ungated scan, never hide a change, and a
-# change is seen on the same poll it would have been. The record lives in this
-# process alone: every watcher, including one re-armed after a wake, starts with
-# none.
-SIGNAL_SCAN_MEMO=
-SIGNAL_SCAN_PATHS=()
-SIGNAL_SCAN_RESTS=()
-SIGNAL_SCAN_CURSOR=0
+# key, a symlinked input, a path holding a tab or newline, a batch whose stat
+# exited non-zero or printed anything but one well-formed row per path in
+# order, a row whose times carry no sub-second part (a coarse timestamp source),
+# a time-based identity or size reader (FM_STATUS_IDENTITY_READER,
+# FM_STATUS_SIZE_READER), a key observed within SIGNAL_SCAN_SETTLE_SECS of its
+# own modification or change time, and every grace rescan (--full). The record
+# lives in this process alone: every watcher, including one re-armed after a
+# wake, starts with none. Rows join paths by position and the memo joins files
+# with a bounded lookahead, so a scan's work grows linearly with its inputs;
+# SIGNAL_SCAN_OPS counts that work for tests.
+SIGNAL_SCAN_KEYS=()
+SIGNAL_SCAN_MEMO_PATHS=()
+SIGNAL_SCAN_MEMO_KEYS=()
+SIGNAL_SCAN_MEMO_FRESH=()
+SIGNAL_SCAN_OPS=0
 SIGNAL_SCAN_OUT=
 SIGNAL_SCAN_SETTLE_SECS=2
+SIGNAL_SCAN_EPOCH_RE='^(0|[1-9][0-9]{0,11})$'
+SIGNAL_SCAN_KEY_RE='^[0-9]+:[0-9]+:[0-9]+:[0-9a-fA-F]+:[0-9]+:[0-9]+:[0-9]+:([0-9]+)\.([0-9]{9}):([0-9]+)\.([0-9]{9}):-?[0-9]+$'
 
-# One stat for every path given, parsed once into SIGNAL_SCAN_PATHS[i] and
-# SIGNAL_SCAN_RESTS[i] = "<mtime-s>TAB<ctime-s>TAB<key>" (an unreadable path
-# gets no entry). Paths must hold no tab or newline.
-_signal_scan_stat() {  # <path>...
-  local _ss_out _ss_line
-  SIGNAL_SCAN_PATHS=()
-  SIGNAL_SCAN_RESTS=()
-  SIGNAL_SCAN_CURSOR=0
-  [ "$#" -gt 0 ] || return 0
+# One stat for every path given (in order, at <now>). Sets SIGNAL_SCAN_KEYS[i]
+# to the key of path i, or to empty when that row is coarse or not settled.
+# Returns non-zero, leaving no keys, when stat fails or its output is not
+# exactly one well-formed row per path in order. Paths must hold no tab or
+# newline.
+_signal_scan_stat() {  # <now> <path>...
+  local _ss_now=$1 _ss_out _ss_line _ss_i=0 _ss_m _ss_c _ss_key _ss_n _ss_paths
+  shift
+  _ss_paths=("$@")
+  SIGNAL_SCAN_KEYS=()
+  _ss_n=$#
+  [ "$_ss_n" -gt 0 ] || return 0
   if [ "$_FM_CLASSIFY_UNAME_S" = Darwin ]; then
-    _ss_out=$(LC_ALL=C /usr/bin/stat -f $'%N\t%m\t%c\t%d:%i:%z:%p:%u:%g:%l:%Fm:%Fc' -- "$@" 2>/dev/null)
+    _ss_out=$(LC_ALL=C /usr/bin/stat -f $'%N\t%m\t%c\t%d:%i:%z:%p:%u:%g:%l:%Fm:%Fc:%B' -- "$@" 2>/dev/null) || return 1
   else
-    _ss_out=$(LC_ALL=C stat -c $'%n\t%Y\t%Z\t%d:%i:%s:%f:%u:%g:%h:%y:%z' -- "$@" 2>/dev/null)
+    _ss_out=$(LC_ALL=C stat -c $'%n\t%Y\t%Z\t%d:%i:%s:%f:%u:%g:%h:%.9Y:%.9Z:%W' -- "$@" 2>/dev/null) || return 1
   fi
   while IFS= read -r _ss_line; do
-    case "$_ss_line" in *$'\t'*) ;; *) continue ;; esac
-    SIGNAL_SCAN_PATHS+=("${_ss_line%%$'\t'*}")
-    SIGNAL_SCAN_RESTS+=("${_ss_line#*$'\t'}")
+    SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
+    [ "$_ss_i" -lt "$_ss_n" ] || { SIGNAL_SCAN_KEYS=(); return 1; }
+    _ss_key=${_ss_paths[$_ss_i]}
+    case "$_ss_line" in "$_ss_key"$'\t'*) ;; *) SIGNAL_SCAN_KEYS=(); return 1 ;; esac
+    _ss_line=${_ss_line#"$_ss_key"$'\t'}
+    case "$_ss_line" in *$'\t'*$'\t'*) ;; *) SIGNAL_SCAN_KEYS=(); return 1 ;; esac
+    _ss_m=${_ss_line%%$'\t'*}
+    _ss_line=${_ss_line#*$'\t'}
+    _ss_c=${_ss_line%%$'\t'*}
+    _ss_key=${_ss_line#*$'\t'}
+    if ! [[ $_ss_m =~ $SIGNAL_SCAN_EPOCH_RE ]] || ! [[ $_ss_c =~ $SIGNAL_SCAN_EPOCH_RE ]] \
+      || ! [[ $_ss_key =~ $SIGNAL_SCAN_KEY_RE ]] \
+      || [ "${BASH_REMATCH[1]}" != "$_ss_m" ] || [ "${BASH_REMATCH[3]}" != "$_ss_c" ]; then
+      SIGNAL_SCAN_KEYS=()
+      return 1
+    fi
+    if [ "${BASH_REMATCH[2]}${BASH_REMATCH[4]}" = 000000000000000000 ] \
+      || [ $((_ss_m + SIGNAL_SCAN_SETTLE_SECS)) -gt "$_ss_now" ] \
+      || [ $((_ss_c + SIGNAL_SCAN_SETTLE_SECS)) -gt "$_ss_now" ]; then
+      _ss_key=
+    fi
+    SIGNAL_SCAN_KEYS+=("$_ss_key")
+    _ss_i=$((_ss_i + 1))
   done <<< "$_ss_out"
-}
-
-# <var> = the settled key of <path> from the last _signal_scan_stat. 1 when stat
-# gave the path no line; 2 when the line is malformed or not yet settled at
-# <now>. Lookups usually follow stat order, so the search starts after the last
-# match and wraps once.
-_signal_scan_key_to() {  # <var> <path> <now>
-  local _sk_rest _sk_m _sk_c _sk_n=${#SIGNAL_SCAN_PATHS[@]} _sk_i=$SIGNAL_SCAN_CURSOR _sk_left
-  printf -v "$1" '%s' ''
-  _sk_left=$_sk_n
-  while [ "$_sk_left" -gt 0 ]; do
-    [ "$_sk_i" -lt "$_sk_n" ] || _sk_i=0
-    [ "${SIGNAL_SCAN_PATHS[$_sk_i]}" = "$2" ] && break
-    _sk_i=$((_sk_i + 1))
-    _sk_left=$((_sk_left - 1))
-  done
-  [ "$_sk_left" -gt 0 ] || return 1
-  SIGNAL_SCAN_CURSOR=$((_sk_i + 1))
-  _sk_rest=${SIGNAL_SCAN_RESTS[$_sk_i]}
-  _sk_m=${_sk_rest%%$'\t'*}
-  _sk_rest=${_sk_rest#*$'\t'}
-  _sk_c=${_sk_rest%%$'\t'*}
-  _sk_rest=${_sk_rest#*$'\t'}
-  case "$_sk_m:$_sk_c" in *[!0-9:]*|:*|*:) return 2 ;; esac
-  [ -n "$_sk_rest" ] || return 2
-  [ $((_sk_m + SIGNAL_SCAN_SETTLE_SECS)) -le "$3" ] && [ $((_sk_c + SIGNAL_SCAN_SETTLE_SECS)) -le "$3" ] || return 2
-  printf -v "$1" '%s' "$_sk_m:$_sk_c:$_sk_rest"
+  [ "$_ss_i" -eq "$_ss_n" ] || { SIGNAL_SCAN_KEYS=(); return 1; }
 }
 
 # Pure read: SIGNAL_SCAN_OUT holds one "<seen-file>\t<sig>\t<file>" line per
-# changed file. Updates SIGNAL_SCAN_MEMO, so call it in this shell, not in $(...).
-watch_scan_signals() {
-  local f sig sf exclude now key fkey skey lkey ledger rc gate=1 memo_next=$'\n' paths=()
+# changed file. Updates the memo, so call it in this shell, not in $(...).
+# --full reads every file and leaves the memo as it was (the grace rescan).
+watch_scan_signals() {  # [--full]
+  local f sig sf exclude now key part ledger gate=1 i=0 ki si li mj hit mcur=0
+  local scan_files=() fidx=() sidx=() lidx=() paths=() np=() nk=() nf=()
   SIGNAL_SCAN_OUT=
   # A remote mate's own parent channel is not a self-home task status log; the
   # home-shape-aware exclusion and its precedent live in
   # status_scan_parent_channel_exclude (fm-classify-lib.sh).
   exclude=$(status_scan_parent_channel_exclude "$STATE")
+  [ "${1:-}" != --full ] || gate=0
   [ -z "${FM_STATUS_IDENTITY_READER:-}${FM_STATUS_SIZE_READER:-}" ] || gate=0
-  if [ "$gate" = 1 ]; then
-    # Keys are read before any content, so a write after this stat changes the
-    # key the next scan sees.
-    for f in "$STATE"/*.status "$STATE"/*.turn-ended; do
-      [ -e "$f" ] || [ -L "$f" ] || continue
-      # One stat line per path is only parseable when no path holds a tab or newline.
-      case "$f" in *$'\t'*|*$'\n'*) gate=0; break ;; esac
-      fm_wake_signal_seen_path_to sf "$STATE" "$f"
-      paths+=("$f" "$sf")
-      case "$f" in
-        *.status) status_home_appends_path_to ledger "$f" && paths+=("$ledger") ;;
-      esac
-    done
-    if [ "$gate" = 1 ]; then
-      fm_epoch_seconds_to now
-      _signal_scan_stat ${paths[@]+"${paths[@]}"}
-    fi
-  fi
   for f in "$STATE"/*.status "$STATE"/*.turn-ended; do
     [ "$f" = "$exclude" ] && continue
     if [ ! -e "$f" ]; then
       case "$f" in *.status) [ -L "$f" ] || continue ;; *) continue ;; esac
     fi
+    scan_files+=("$f")
+  done
+  if [ "$gate" = 1 ]; then
+    # Keys are read before any content, so a write after this stat changes the
+    # key the next scan sees. An absent ledger is part of the key (-2); any
+    # other input that cannot be keyed leaves the file unkeyed (-1).
+    for f in ${scan_files[@]+"${scan_files[@]}"}; do
+      case "$f" in *$'\t'*|*$'\n'*) gate=0; break ;; esac
+      fm_wake_signal_seen_path_to sf "$STATE" "$f"
+      ki=-1; si=-1; li=-1
+      if [ -e "$f" ] && [ ! -L "$f" ] && [ -e "$sf" ] && [ ! -L "$sf" ]; then
+        ki=${#paths[@]}; paths+=("$f")
+        si=${#paths[@]}; paths+=("$sf")
+        case "$f" in
+          *.status)
+            if ! status_home_appends_path_to ledger "$f" || [ -L "$ledger" ]; then
+              ki=-1
+            elif [ -e "$ledger" ]; then
+              li=${#paths[@]}; paths+=("$ledger")
+            else
+              li=-2
+            fi
+            ;;
+        esac
+      fi
+      fidx+=("$ki"); sidx+=("$si"); lidx+=("$li")
+    done
+    if [ "$gate" = 1 ]; then
+      fm_epoch_seconds_to now
+      _signal_scan_stat "$now" ${paths[@]+"${paths[@]}"} || gate=0
+    fi
+  fi
+  for f in ${scan_files[@]+"${scan_files[@]}"}; do
+    SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
     fm_wake_signal_seen_path_to sf "$STATE" "$f"
     key=
-    if [ "$gate" = 1 ] && [ ! -L "$f" ] && [ ! -L "$sf" ] \
-      && _signal_scan_key_to fkey "$f" "$now" && _signal_scan_key_to skey "$sf" "$now"; then
-      key="$fkey|$skey"
-      case "$f" in
-        *.status)
-          lkey=
-          if status_home_appends_path_to ledger "$f"; then
-            _signal_scan_key_to lkey "$ledger" "$now"
-            rc=$?
-            # An absent ledger is part of the key; one stat could not read is not.
-            if [ "$rc" -eq 1 ] && [ ! -e "$ledger" ] && [ ! -L "$ledger" ]; then
-              lkey=absent
-            elif [ "$rc" -ne 0 ] || [ -L "$ledger" ]; then
-              key=
-            fi
-          else
-            key=
-          fi
-          [ -z "$key" ] || key="$key|$lkey"
-          ;;
-      esac
+    if [ "$gate" = 1 ] && [ "${fidx[$i]}" -ge 0 ]; then
+      key=${SIGNAL_SCAN_KEYS[${fidx[$i]}]}
+      part=${SIGNAL_SCAN_KEYS[${sidx[$i]}]}
+      if [ -z "$key" ] || [ -z "$part" ]; then
+        key=
+      else
+        key="$key|$part"
+        case "${lidx[$i]}" in
+          -1) ;;
+          -2) key="$key|absent" ;;
+          *)
+            part=${SIGNAL_SCAN_KEYS[${lidx[$i]}]}
+            if [ -n "$part" ]; then key="$key|$part"; else key=; fi
+            ;;
+        esac
+      fi
     fi
+    i=$((i + 1))
     if [ -n "$key" ]; then
-      case "$SIGNAL_SCAN_MEMO" in
-        *$'\n'"$f"$'\t'"$key"$'\n'*)
-          memo_next="$memo_next$f"$'\t'"$key"$'\n'
+      # Files come in the same order every scan, so the memo entry is at the
+      # cursor or just after it; a miss only means a full read.
+      hit=
+      mj=$mcur
+      while [ "$mj" -lt "${#SIGNAL_SCAN_MEMO_PATHS[@]}" ] && [ "$mj" -lt $((mcur + 3)) ]; do
+        SIGNAL_SCAN_OPS=$((SIGNAL_SCAN_OPS + 1))
+        if [ "${SIGNAL_SCAN_MEMO_PATHS[$mj]}" = "$f" ]; then hit=$mj; break; fi
+        mj=$((mj + 1))
+      done
+      if [ -n "$hit" ]; then
+        mcur=$((hit + 1))
+        if [ "${SIGNAL_SCAN_MEMO_KEYS[$hit]}" = "$key" ] && [ "${SIGNAL_SCAN_MEMO_FRESH[$hit]}" = 1 ]; then
+          # Skipped now, so the next scan must read it in full.
+          np+=("$f"); nk+=("$key"); nf+=(0)
           continue
-          ;;
-      esac
+        fi
+      fi
     fi
     sig=$(fm_wake_signal_sig "$f") || continue
     [ -n "$sig" ] || continue
     case "$f" in
       *.status)
         if fm_wake_signal_seen_current "$STATE" "$f"; then
-          [ -z "$key" ] || memo_next="$memo_next$f"$'\t'"$key"$'\n'
+          [ -z "$key" ] || { np+=("$f"); nk+=("$key"); nf+=(1); }
           continue
         fi
         ;;
       *)
         if [ "$sig" = "$(cat "$sf" 2>/dev/null)" ]; then
-          [ -z "$key" ] || memo_next="$memo_next$f"$'\t'"$key"$'\n'
+          [ -z "$key" ] || { np+=("$f"); nk+=("$key"); nf+=(1); }
           continue
         fi
         ;;
     esac
     SIGNAL_SCAN_OUT="$SIGNAL_SCAN_OUT$sf"$'\t'"$sig"$'\t'"$f"$'\n'
   done
-  SIGNAL_SCAN_MEMO=$memo_next
+  if [ "${1:-}" != --full ]; then
+    SIGNAL_SCAN_MEMO_PATHS=(${np[@]+"${np[@]}"})
+    SIGNAL_SCAN_MEMO_KEYS=(${nk[@]+"${nk[@]}"})
+    SIGNAL_SCAN_MEMO_FRESH=(${nf[@]+"${nf[@]}"})
+  fi
   return 0
 }
 
@@ -3764,20 +3808,31 @@ watcher_waited() {  # <command...>
 }
 
 # watcher_pgid_of: WATCHER_PGID = the process group of <pid>, read from
-# /proc/<pid>/stat with builtins where the kernel exposes it, else from ps.
+# /proc/<pid>/stat with builtins where the kernel exposes a well-formed record,
+# else from ps.
 # Empty when the process is gone or unreadable, as ps reports it.
 watcher_pgid_of() {  # <pid>
-  local stat rest state ppid
+  local stat='' rest state ppid pgid
   WATCHER_PGID=
-  if [ -r "/proc/$1/stat" ] && IFS= read -r stat < "/proc/$1/stat" 2>/dev/null; then
-    # The command name is parenthesised and may hold spaces or parentheses,
-    # so the fields start after its last closing parenthesis.
-    rest=${stat##*) }
-    read -r state ppid WATCHER_PGID _ <<EOF
+  # The whole record is read: the command name may hold newlines. Only a full,
+  # well-formed record (pid, parenthesised name, one-letter state, numeric
+  # parent and group) is trusted; anything else asks ps, as before.
+  if [ -r "/proc/$1/stat" ] && { IFS= read -r -d '' stat || :; } < "/proc/$1/stat" 2>/dev/null; then
+    case "$stat" in
+      "$1 ("*") "*)
+        # The fields start after the name's last closing parenthesis.
+        rest=${stat##*) }
+        read -r state ppid pgid _ <<EOF
 $rest
 EOF
-    case "$WATCHER_PGID" in ''|*[!0-9]*) WATCHER_PGID= ;; esac
-    [ -n "$state" ] && [ -n "$ppid" ] && return 0
+        case "$state" in [A-Za-z]) ;; *) state= ;; esac
+        case "$ppid:$pgid" in *[!0-9:]*|:*|*:) state= ;; esac
+        if [ -n "$state" ]; then
+          WATCHER_PGID=$pgid
+          return 0
+        fi
+        ;;
+    esac
   fi
   WATCHER_PGID=$(ps -o pgid= -p "$1" 2>/dev/null | tr -d '[:space:]')
 }
@@ -4866,7 +4921,7 @@ EOF
   if [ -n "$pending" ]; then
     sleep "$SIGNAL_GRACE"
     reconcile_overdue_pauses
-    watch_scan_signals
+    watch_scan_signals --full
     pending=$(printf '%s\n%s' "$pending" "${SIGNAL_SCAN_OUT%$'\n'}" | awk -F '\t' '
       NF >= 3 { if (!seen[$3]++) order[++n] = $3; row[$3] = $0 }
       END { for (i = 1; i <= n; i++) print row[order[i]] }
