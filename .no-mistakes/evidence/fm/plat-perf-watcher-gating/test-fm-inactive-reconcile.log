@@ -87,4 +87,3 @@ ok - a stale pause line does not suppress the failure that followed it
 actionable: inactive terminal outcome awaiting captain presentation: child=child state=failed
 ok - a genuine, uncontradicted failure still reaches the captain
 all inactive reconciliation tests passed
-EXIT 0

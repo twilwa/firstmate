@@ -1,0 +1,4 @@
+head-check  (unregistered check) woke at 23.5s: check: rejected unauthenticated state checks: .../reminder.check.sh
+base-check  (unregistered check) woke at 26.9s: same
+head-check2 tree=head check_interval=20 poll=5 result=woke since_last_check=24.9s out=[check: <lab>/state/reminder.check.sh: lab reminder due ]
+base-check2 tree=base check_interval=20 poll=5 result=woke since_last_check=28.0s out=[check: <lab>/state/reminder.check.sh: lab reminder due ]

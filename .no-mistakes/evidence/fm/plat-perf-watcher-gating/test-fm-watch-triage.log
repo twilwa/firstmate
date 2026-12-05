@@ -1,0 +1,7 @@
+1..89
+ok - legacy-colliding endpoints wake independently and never revert to legacy memory
+not ok - long endpoint never produced a stale wake: 
+ok - punctuation, percent escapes and Unicode have distinct stable filename keys
+ok - opted-in current stream silence uses inspection delay across changing panes; disabled, tool, and foreign phases do not
+ok - model progress extends only opted-in bounds and obsolete stream episodes reset before legacy fallback
+ok - stream close, progress, and replacement cancel publication after queue and recovery lock waits

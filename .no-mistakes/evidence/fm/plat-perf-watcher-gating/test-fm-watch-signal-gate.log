@@ -3,6 +3,9 @@ ok - a settled status file is not re-read each poll, and an append to it still w
 ok - a same-size replacement of a settled status file still wakes
 ok - deleting a settled status file's seen marker still wakes
 ok - a write to a settled turn-ended file still wakes
-memoized scan CPU: 20 lines 52ms, 52 lines 103ms, 124 lines 276ms
-ok - a memoized scan's cost grows about linearly with its stat lines
-EXIT 0
+ok - a change no key can show is seen within one extra poll, and doubtful stat rows are never memoized
+scan work units: 8 files 32 settled, 24 with half the seen markers gone
+scan work units: 32 files 128 settled, 96 with half the seen markers gone
+scan work units: 128 files 512 settled, 427 with half the seen markers gone
+ok - a scan's work grows linearly with its files, with or without ledgers
+ok - the builtin readers give what cat and ps give

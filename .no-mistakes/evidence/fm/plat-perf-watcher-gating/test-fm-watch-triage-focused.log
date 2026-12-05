@@ -1,0 +1,8 @@
+1..6
+ok - legacy-colliding endpoints wake independently and never revert to legacy memory
+ok - a 180-byte session and 64-byte task retain bounded markers and produce a stale wake
+ok - a stale pane sitting on a terminal status is surfaced (queue + exit)
+ok - unreadable status reports are bounded without advancing classification
+ok - a routine append after an already-classified event is absorbed (no re-wake)
+ok - a record whose endpoint is dead or missing reports itself once and is never re-escalated
+FM_TEST_COMPLETE

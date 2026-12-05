@@ -1,0 +1,6 @@
+fm-watch-signal-gate rc=0 214s
+fm-inactive-reconcile rc=0 197s
+fm-task-inbox rc=0 256s
+fm-watch-beacon rc=0 40s
+fm-watch-triage: full-file run stopped after 8/89 tests (~6 min, projected ~60 min on loaded host); see focused subset
+fm-watch-triage focused subset (6 tests) rc=0 202s

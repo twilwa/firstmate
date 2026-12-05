@@ -53,4 +53,3 @@ ok - watcher: an hc refusal on a blocked status escalates naming the refusal, ne
 ok - watcher: a failed ladder row replacement keeps the prior row eligible and never drops the refusal
 ok - watcher: a positively dead pane is never typed into and surfaces exactly one stale wake
 ok - watcher: dead-pane recovery overrides stale busy state
-EXIT 0

@@ -1,0 +1,8 @@
+base-append tree=base mutation=append poll=5 warm=22 pre=alive result=woke latency=6.3s out=[signal: /tmp/fm-lab.kjN7er/state/t3.status ]
+head-append tree=01M91X9E5HQGXB1BGS11KCWMND mutation=append poll=5 warm=22 pre=alive result=woke latency=10.0s out=[signal: /tmp/fm-lab.vDMpwe/state/t3.status ]
+base-replace tree=base mutation=replace poll=5 warm=22 pre=alive result=woke latency=3.9s out=[signal: /tmp/fm-lab.shrhwM/state/t3.status ]
+head-replace tree=01M91X9E5HQGXB1BGS11KCWMND mutation=replace poll=5 warm=22 pre=alive result=woke latency=8.2s out=[signal: /tmp/fm-lab.92xZbY/state/t3.status ]
+base-turnend tree=base mutation=turnend poll=5 warm=22 pre=alive result=woke latency=4.3s out=[signal: /tmp/fm-lab.GlUwbV/state/t3.turn-ended ]
+head-turnend tree=01M91X9E5HQGXB1BGS11KCWMND mutation=turnend poll=5 warm=22 pre=alive result=woke latency=8.4s out=[signal: /tmp/fm-lab.focoyx/state/t3.turn-ended ]
+base-seenrm tree=base mutation=seenrm poll=5 warm=22 pre=alive result=woke latency=4.5s out=[signal: /tmp/fm-lab.WTmFCJ/state/t3.status ]
+head-seenrm tree=01M91X9E5HQGXB1BGS11KCWMND mutation=seenrm poll=5 warm=22 pre=alive result=woke latency=8.4s out=[signal: /tmp/fm-lab.F3dJ2c/state/t3.status ]

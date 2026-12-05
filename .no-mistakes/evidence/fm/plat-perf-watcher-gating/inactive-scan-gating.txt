@@ -1,0 +1,8 @@
+# Inactive-outcome scan process starts (execve of fm-inactive-reconcile.sh) seen by strace -f on the real watcher
+main home, head, 8 polls (~200s): 1 scan (+1 internal _scan-locked re-exec); base same fixture, 5 polls: 12 execs (6 scans)
+head pid 1362283 argv ["~/.no-mistakes/wor"..., "scan"]
+head pid 1363488 argv ["~/.no-mistakes/wor"..., "_scan-locked", "0"]
+
+second-mate home (.fm-secondmate-home present), head:
+head-sm-forks secs=45 alive_until_end=no inactive_scan_execs=2 wake_out=[check: inactive-outcome ]  -> scan was NOT skipped in a second-mate home; it ran on the first poll and woke
+head-main-forks secs=45 alive_until_end=yes poll_sleeps=2 inactive_scan_execs=2 wake_out=[]

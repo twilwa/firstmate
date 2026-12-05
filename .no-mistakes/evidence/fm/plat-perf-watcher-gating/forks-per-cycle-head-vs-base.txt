@@ -1,0 +1,35 @@
+# Fork/exec counts under strace -f, same 5-window lab fixture, FM_POLL=5, both trees run concurrently
+head: poll_sleeps=8 process_creations=4727 per_poll=590 execs=2087 inactive_scan_execs=2 ps_execs=0 (no wake, alive throughout)
+base: poll_sleeps=5 process_creations=5440 per_poll=1088 execs=2638 inactive_scan_execs=12 ps_execs=25 (no wake, alive throughout)
+== head top execs
+    360 bash
+    276 rm
+    215 stat
+    165 cat
+    149 touch
+    116 readlink
+     95 mktemp
+     90 tail
+     54 dirname
+     45 tmux
+     45 date
+     43 mv
+     41 tr
+     41 od
+     40 sed
+== base top execs
+    630 bash
+    256 stat
+    238 cat
+    233 rm
+    120 readlink
+    107 touch
+    106 cut
+     96 grep
+     86 tr
+     82 dirname
+     81 mktemp
+     61 od
+     60 tail
+     41 date
+     39 mv
