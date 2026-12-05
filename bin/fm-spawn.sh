@@ -8130,9 +8130,15 @@ if [ "$KIND" = secondmate ]; then
   # injected carrier and this on/off snapshot are guaranteed to agree.
   # The parent's five operational overrides are removed, never emptied: an empty
   # assignment stays exported into every shell the secondmate starts (issue #106).
-  # A separate unset statement, not an `env -u` prefix, keeps a raw launch command
-  # that starts with a shell builtin or chains commands working as before.
-  LAUNCH="unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$sq_primary_home FM_HOME=$sq_home FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE FM_SUPERVISION_MODEL=$supervision_model $LAUNCH"
+  # A verified launch stays one simple command behind an `env -u` prefix. A raw
+  # launch command may start with a shell builtin or chain commands, which env
+  # cannot exec, so it gets a separate unset statement instead.
+  sm_assignments="FM_PUBLIC_FOLLOWUP_PRIMARY_HOME=$sq_primary_home FM_HOME=$sq_home FM_TRACE_CONTEXT=$SPAWN_TRACE_EFFECTIVE FM_SUPERVISION_MODEL=$supervision_model"
+  if [ "$RAW_LAUNCH" = 1 ]; then
+    LAUNCH="unset FM_ROOT_OVERRIDE FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_PROJECTS_OVERRIDE FM_CONFIG_OVERRIDE; $sm_assignments $LAUNCH"
+  else
+    LAUNCH="env -u FM_ROOT_OVERRIDE -u FM_STATE_OVERRIDE -u FM_DATA_OVERRIDE -u FM_PROJECTS_OVERRIDE -u FM_CONFIG_OVERRIDE $sm_assignments $LAUNCH"
+  fi
 else
   # A ship or scout works for the active home itself.
   LAUNCH="export FM_HOME=$(shell_quote "$FM_HOME"); $LAUNCH"
