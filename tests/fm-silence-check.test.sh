@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+# Behavior tests for bin/fm-silence-check.sh, the session-independent dead-man
+# check: one captain hold per silence episode through the real
+# bin/fm-captain-hold.sh and tasks-axi, its de-duplication and evidence-backed
+# self-close, the push through a stub command channel, and the dry run. No real
+# notifier or owner app is ever invoked: the only channel is a stub script.
+set -u
+
+# shellcheck source=tests/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+command -v jq >/dev/null 2>&1 || { echo "skip: jq not found"; exit 0; }
+command -v tasks-axi >/dev/null 2>&1 || { echo "skip: tasks-axi not found"; exit 0; }
+
+CHECK="$ROOT/bin/fm-silence-check.sh"
+TMP_ROOT=$(fm_test_tmproot fm-silence-check)
+# No inherited notifier seam: the command channel below is the stub itself.
+unset FM_WEDGE_ALARM_EXEC FM_STATE_OVERRIDE FM_DATA_OVERRIDE FM_CONFIG_OVERRIDE
+
+# A home that needs supervision (one task in flight), opted in, with a watcher
+# beat <age> seconds old and an empty wake queue.
+make_silence_home() {  # <name> <beat-age-seconds> [config line...]
+  local home="$TMP_ROOT/$1" age=$2 line
+  shift 2
+  mkdir -p "$home/data" "$home/state" "$home/config"
+  fm_test_tasks_toml "$home/.tasks.toml"
+  printf '## In flight\n\n## Queued\n\n## Done\n' > "$home/data/backlog.md"
+  printf 'project=demo\nwindow=fm-demo\nharness=claude\n' > "$home/state/demo.meta"
+  : > "$home/config/silence-alert"
+  for line in "$@"; do printf '%s\n' "$line" >> "$home/config/silence-alert"; done
+  set_beat_age "$home" "$age"
+  printf '%s\n' "$home"
+}
+
+set_beat_age() {  # <home> <seconds>
+  touch -d "@$(( $(date +%s) - $2 ))" "$1/state/.last-watcher-beat"
+}
+
+queue_row_aged() {  # <home> <seconds>
+  printf '%s\t1\tsignal\tdemo.status\tsignal: demo.status\n' "$(( $(date +%s) - $2 ))" > "$1/state/.wake-queue"
+}
+
+run_check() { "$CHECK" "$@"; }
+
+# Ids of tasks held for the captain (open, any lifecycle) in <home>.
+silence_tasks() {  # <home>
+  grep -o 'silence-[0-9]*' "$1/data/backlog.md" 2>/dev/null | sort -u
+}
+
+task_full() { FM_HOME="$1" "$ROOT/bin/fm-tasks-axi.sh" show "$2" --full 2>/dev/null; }
+
+hold_open() { FM_HOME="$1" "$ROOT/bin/fm-captain-hold.sh" open "$2" >/dev/null 2>&1; }
+
+test_a_stale_beat_files_one_plain_words_hold() {
+  local home task full
+  home=$(make_silence_home beat-stale 1200 'label=on the build box')
+  run_check "$home" || fail "the check failed on a silent home"
+  task=$(silence_tasks "$home")
+  [ "$(printf '%s\n' "$task" | grep -c .)" -eq 1 ] || fail "a silent home must file exactly one hold: $task"
+  hold_open "$home" "$task" || fail "the filed silence call is not held for the captain"
+  full=$(task_full "$home" "$task")
+  assert_contains "$full" "Firstmate on the build box has not handled anything since" "the hold must name the home and since when"
+  assert_contains "$full" "UTC" "the hold must give its time in UTC"
+  assert_contains "$full" "its monitoring has stopped" "the hold must say what went silent"
+  assert_contains "$full" "Restart its session." "the hold must say what to do"
+  assert_not_contains "$full" "$home" "the hold must not carry a host path"
+  assert_not_contains "$full" "wake" "the hold must not use internal terms"
+  pass "silence check: a stale watcher beat files one plain-words captain hold"
+}
+
+test_a_stale_queue_alone_files_a_hold() {
+  local home full
+  home=$(make_silence_home queue-stale 5)
+  queue_row_aged "$home" 1200
+  run_check "$home" || fail "the check failed on a deaf home"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "an unhandled notification older than the window must file a hold"
+  full=$(task_full "$home" "$(silence_tasks "$home")")
+  assert_contains "$full" "a notification has been waiting unhandled" "the hold must say a notification is waiting"
+  pass "silence check: an old unacknowledged wake files a hold even while the watcher beats"
+}
+
+test_a_fresh_home_and_a_home_without_work_stay_quiet() {
+  local fresh idle
+  fresh=$(make_silence_home fresh 5)
+  queue_row_aged "$fresh" 60
+  idle=$(make_silence_home idle 5000)
+  queue_row_aged "$idle" 5000
+  rm -f "$idle/state/demo.meta"
+  run_check "$fresh" "$idle" || fail "the check failed on quiet homes"
+  [ -z "$(silence_tasks "$fresh")" ] || fail "a healthy home filed a hold"
+  [ -z "$(silence_tasks "$idle")" ] || fail "a home that needs no supervision filed a hold"
+  [ ! -e "$idle/state/.silence-alert" ] || fail "a home that needs no supervision opened an episode"
+  pass "silence check: a healthy home and a home with nothing to watch file nothing"
+}
+
+test_one_hold_per_episode_even_after_the_owner_closes_it() {
+  local home task decision
+  home=$(make_silence_home dedup 1200)
+  run_check "$home" || fail "first run failed"
+  run_check "$home" || fail "second run failed"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "a repeated run filed a second hold"
+  task=$(silence_tasks "$home")
+  decision="$TMP_ROOT/dedup-decision"
+  printf 'seen, restarting later\n' > "$decision"
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" answer "$task" --decision-file "$decision" >/dev/null \
+    || fail "fixture: the owner could not close the hold"
+  run_check "$home" || fail "third run failed"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "a closed hold was re-filed inside the same episode"
+  pass "silence check: one silence episode files at most one hold"
+}
+
+test_recovery_closes_the_hold_with_evidence_and_ends_the_episode() {
+  local home task full again
+  home=$(make_silence_home recovers 1200)
+  run_check "$home" || fail "filing run failed"
+  task=$(silence_tasks "$home")
+  set_beat_age "$home" 5
+  run_check "$home" || fail "the recovery run failed"
+  hold_open "$home" "$task" && fail "a healthy home left its silence hold open"
+  full=$(task_full "$home" "$task")
+  assert_contains "$full" "healthy again" "the close must record the evidence that ended it"
+  [ ! -e "$home/state/.silence-alert" ] || fail "recovery left the episode record"
+  set_beat_age "$home" 1300
+  run_check "$home" || fail "the second episode run failed"
+  again=$(silence_tasks "$home" | grep -vx "$task" || true)
+  [ "$(printf '%s\n' "$again" | grep -c .)" -eq 1 ] || fail "a new silence episode must file a new hold"
+  pass "silence check: recovery closes the hold on recorded evidence and a later silence files anew"
+}
+
+test_push_reaches_the_command_channel_once_per_episode() {
+  local home stub log
+  log="$TMP_ROOT/push.log"
+  stub="$TMP_ROOT/push-stub"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" >> %q\n' "$log" > "$stub"
+  chmod +x "$stub"
+  home=$(make_silence_home push 1200 "command:$stub \"\$1\"")
+  run_check "$home" || fail "the push run failed"
+  run_check "$home" || fail "the repeat run failed"
+  [ "$(grep -c . "$log" 2>/dev/null)" -eq 1 ] || fail "the push must fire exactly once per episode: $(cat "$log" 2>/dev/null)"
+  assert_grep "has not handled anything since" "$log" "the push must carry the plain-words alert"
+  pass "silence check: the opt-in push channel fires once per episode"
+}
+
+test_dry_run_reports_and_changes_nothing() {
+  local home stub log out
+  log="$TMP_ROOT/dry.log"
+  stub="$TMP_ROOT/dry-stub"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" >> %q\n' "$log" > "$stub"
+  chmod +x "$stub"
+  home=$(make_silence_home dry 1200 "command:$stub \"\$1\"")
+  out=$(run_check --dry-run "$home") || fail "the dry run failed"
+  assert_contains "$out" "would file a held call" "the dry run must say what it would file"
+  assert_contains "$out" "would push" "the dry run must say what it would push"
+  [ -z "$(silence_tasks "$home")" ] || fail "the dry run filed a hold"
+  [ ! -e "$home/state/.silence-alert" ] || fail "the dry run wrote the episode record"
+  [ ! -s "$log" ] || fail "the dry run pushed"
+  pass "silence check: the dry run prints what it would file and push and changes nothing"
+}
+
+test_a_home_without_the_opt_in_is_untouched() {
+  local home
+  home=$(make_silence_home disabled 1200)
+  rm -f "$home/config/silence-alert"
+  run_check "$home" || fail "the check failed on a home without the opt-in"
+  [ -z "$(silence_tasks "$home")" ] || fail "a home without the opt-in filed a hold"
+  [ ! -e "$home/state/.silence-alert" ] || fail "a home without the opt-in got an episode record"
+  pass "silence check: a home that did not opt in is never touched"
+}
+
+fm_test_run \
+  test_a_stale_beat_files_one_plain_words_hold \
+  test_a_stale_queue_alone_files_a_hold \
+  test_a_fresh_home_and_a_home_without_work_stay_quiet \
+  test_one_hold_per_episode_even_after_the_owner_closes_it \
+  test_recovery_closes_the_hold_with_evidence_and_ends_the_episode \
+  test_push_reaches_the_command_channel_once_per_episode \
+  test_dry_run_reports_and_changes_nothing \
+  test_a_home_without_the_opt_in_is_untouched
