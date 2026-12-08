@@ -39,7 +39,9 @@ for command in env 'command printenv' set 'declare -p' 'builtin export -p' \
     'infisical --domain=example.invalid export' 'infisical secrets get dummy' \
     'if true; then /usr/bin/printenv; fi' export declare 'declare -x' typeset \
     'bash -euo xtrace -c true' 'bash -o pipefail -c "set -x"' 'bash -euo pipefail -c "set -eo xtrace"' \
-    'bash -c -x true' 'bash -c -o xtrace true' 'bash -co pipefail "set -x"'; do
+    'bash -c -x true' 'bash -c -o xtrace true' 'bash -co pipefail "set -x"' \
+    'time env' 'time -p printenv' 'nice printenv' 'shopt -so xtrace' 'shopt -s -o xtrace' \
+    'setopt XTRACE' 'zsh -c "setopt no_unset x_trace"'; do
   check 0 '' "$command"
   check 2 1 "$command"
   check 2 '' "$run bash -c '$command'"
@@ -54,12 +56,25 @@ check 2 '' "python3 -I $run printenv"
 check 2 '' "$expanded_run printenv"
 check 0 '' "$expanded_run true"
 check 2 '' "eval '$run printenv'" "$unavailable"
+for prefix in time 'time -p' nice 'nice -n 5' 'stdbuf -oL' 'xargs -0' 'xargs -n 1' 'env -u DEBUG' \
+    'FOO=1 command' 'sudo -u dummy' 'timeout -s TERM 3'; do
+  check 2 '' "$prefix $run printenv"
+done
+check 0 '' "env -u DEBUG $run make"
+check 0 '' "nice $run make"
+check 0 1 'env DUMMY=one make'
+check 2 1 'env -i'
 check 0 1 'set -eu; export DUMMY=one; ps -ef; printf "%s" printenv'
 check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
 check 2 '' "$run bash -c '" "$unavailable"
 outside() {
   check 0 '' 'bash tests/fm-secret-run.test.sh'
+  check 0 '' 'git grep -n fm-secret-run -- docs/'
+  check 0 '' 'grep -rn fm-secret-run -- bin tests'
+  check 0 '' 'git log --oneline -S fm-secret-run -- bin'
+  check 0 '' 'bin/fm-secret-run --help'
+  check 0 '' 'printf "%s\n" printenv | xargs -0 grep fm-secret-run -- docs'
   check 0 '' 'for f in bin/fm-secret-run; do bash -n "$f"; done'
   check 0 '' 'ls' "$expected" "list $run env files"
 }
@@ -73,6 +88,8 @@ check 0 '' 'printenv'
 check 2 1 'true' "$unavailable"
 check 2 '' "$run true" "$unavailable"
 check 2 '' "python3 $run env" "$unavailable"
+check 2 '' "time -p $run make" "$unavailable"
+check 2 '' "env -u DEBUG $run make" "$unavailable"
 outside
 
 printf 'ok: secret-run Bash hook\n'

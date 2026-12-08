@@ -204,7 +204,10 @@ class WrapperTests(unittest.TestCase):
                  ({}, ["/bin/bash", "-euo", "xtrace", "-c", "true"]),
                  ({}, ["/bin/sh", "-c", "set -o pipefail -x; true"]),
                  ({}, ["/bin/bash", "-c", "-x", "true"]),
-                 ({}, ["/bin/bash", "-co", "pipefail", "set -x; true"])]
+                 ({}, ["/bin/bash", "-co", "pipefail", "set -x; true"]),
+                 ({}, ["/bin/bash", "-c", "shopt -so xtrace; true"]),
+                 ({}, ["/bin/bash", "-c", "shopt -s -o xtrace && true"]),
+                 ({}, ["zsh", "-c", "setopt no_unset X_TRACE; true"])]
         for env, command in cases:
             with self.subTest(env=env, command=command):
                 self.env = {"HOME": str(self.home), "PATH": os.defpath, **env}

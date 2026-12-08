@@ -1,4 +1,5 @@
-// Claude Bash PreToolUse policy for accidental disclosure; never execute shell text.
+// Claude Bash PreToolUse policy for accidental disclosure inside a secret run;
+// the hook decides scope. Never execute shell text.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { commandPosition, Lexer, splitProgram } from './fm-arm-command-policy.mjs';
@@ -6,6 +7,7 @@ import { commandPosition, Lexer, splitProgram } from './fm-arm-command-policy.mj
 const shells = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh']);
 const reserved = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!']);
 const externalWrappers = new Set(['env', 'sudo', 'nohup', 'timeout', 'gtimeout']);
+const traceOptions = ['xtrace', 'verbose'];
 const procEnviron = /(?:^|[\s=])\/proc(?:\/[^\s/]*)*\/environ(?:$|\s)/;
 
 function name(word) {
@@ -16,15 +18,30 @@ function isWrapper(word) {
   return basename(word?.value ?? '') === 'fm-secret-run';
 }
 
-function pythonScript(args) {
-  for (let i = 0; i < args.length; i += 1) {
-    const { value } = args[i];
-    if (value === '--') return i + 1;
-    if (value === '-' || /^-[A-Za-z]*[cm]$/.test(value)) return -1;
-    if (!value.startsWith('-')) return i;
-    if (/^-[WX]$/.test(value)) i += 1;
+const prefixOptions = { nice: /^-n$/, stdbuf: /^-[ioe]$/, xargs: /^-[adEILnPs]$/, time: /^-[fo]$/ };
+
+function prefixArgument(verb) {
+  return Object.hasOwn(prefixOptions, verb) ? prefixOptions[verb] : /^python[0-9.]*$/.test(verb) ? /^-[WX]$/ : null;
+}
+
+// The same command-word rule as the hook's scope recognizer.
+function locate(tokens) {
+  const position = commandPosition(tokens);
+  const verb = name(position.command);
+  const argument = prefixArgument(verb);
+  if (!argument) return position;
+  const { words, index } = position;
+  let next = index + 1;
+  while (words[next]?.literal && /^-./.test(words[next].value) && words[next].value !== '--') {
+    if (verb.startsWith('python') && /^-[A-Za-z]*[cm]$/.test(words[next].value)) return position;
+    next += argument.test(words[next].value) ? 2 : 1;
   }
-  return -1;
+  if (words[next]?.value === '--') next += 1;
+  if (!words[next]) return position;
+  const rest = locate(words.slice(next));
+  return { ...rest, wrappers: [...position.wrappers, verb, ...rest.wrappers],
+    wrapperPayloads: [...position.wrapperPayloads, ...rest.wrapperPayloads],
+    unresolvedWrapperOption: position.unresolvedWrapperOption || rest.unresolvedWrapperOption };
 }
 
 function shortFlag(words, flags) {
@@ -47,13 +64,13 @@ function scan(source, state, depth) {
   }
   for (let node of splitProgram(tokens).nodes) {
     while (node[0]?.type === 'word' && !node[0].quoted && reserved.has(node[0].value)) node = node.slice(1);
-    inspect(commandPosition(node), node, state, depth);
+    inspect(locate(node), node, state, depth);
   }
 }
 
 function inspect(position, node, state, depth) {
   const { command, index, words, wrappers, wrapperPayloads, unresolvedWrapperOption } = position;
-  state.deny ||= wrappers.includes('env');
+  state.deny ||= wrappers.includes('env') && !command;
   state.unknown ||= Boolean(unresolvedWrapperOption || command && !command.literal && !isWrapper(command));
   for (const payload of wrapperPayloads) scan(payload, state, depth + 1);
   const args = words.slice(index + 1);
@@ -64,24 +81,21 @@ function inspect(position, node, state, depth) {
     else inspect({ command: words[next], index: next, words, wrappers: [], wrapperPayloads: [] }, node, state, depth + 1);
     return;
   }
-  if (/^python(?:3(?:\.\d+)?)?$/.test(verb)) {
-    const script = pythonScript(args);
-    if (isWrapper(args[script])) {
-      inspect({ command: args[script], index: index + 1 + script, words, wrappers: [], wrapperPayloads: [] }, node, state, depth + 1);
+  if (isWrapper(command)) {
+    const split = args.findIndex(({ value, literal }) => literal && value === '--');
+    if (split < 0) {
+      state.unknown ||= args.some(({ literal }) => !literal);
       return;
     }
-  }
-  if (isWrapper(command)) {
-    state.inside = true;
-    const split = args.findIndex(({ value, literal }) => literal && value === '--');
-    if (split < 0 || !args[split + 1] || depth > 24) {
+    if (!args[split + 1]) return;
+    if (depth > 24) {
       state.unknown = true;
       return;
     }
     // execvpe consumes argv directly: the child's arguments are not shell
     // assignments, redirects or separators. Shell -c is handled below.
     const child = args.slice(split + 1);
-    const childPosition = externalWrappers.has(name(child[0])) ? commandPosition(child)
+    const childPosition = externalWrappers.has(name(child[0])) || prefixArgument(name(child[0])) ? locate(child)
       : { command: child[0], index: 0, words: child, wrappers: [], wrapperPayloads: [] };
     inspect(childPosition, node, state, depth + 1);
     return;
@@ -93,14 +107,17 @@ function inspect(position, node, state, depth) {
       && (shortFlag(args, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
   if (verb === 'ps' && (shortFlag(args, /E/) || /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0]?.value ?? '')
       || args.some(({ value }) => value === 'e'))) state.deny = true;
+  if (verb === 'shopt' && args.some(({ value }) => /^-[A-Za-z]*o/.test(value))
+      && args.some(({ value }) => traceOptions.includes(value))) state.deny = true;
+  if (verb === 'setopt' && args.some(({ value }) => traceOptions.includes(value.toLowerCase().replaceAll('_', '')))) state.deny = true;
   if (verb === 'infisical' && args.some(({ value }) => value === 'export' || value === 'secrets')) state.deny = true;
-  if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset'].includes(verb)
+  if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset', 'shopt', 'setopt'].includes(verb)
       && args.some(({ literal }) => !literal)) state.unknown = true;
   if (shells.has(verb)) inspectShell(args, node, state, depth);
 }
 
 function hasTraceOption(args) {
-  return args.some(({ value }, i) => value === '--xtrace' || /^-[A-Za-z]*o$/.test(value) && ['xtrace', 'verbose'].includes(args[i + 1]?.value));
+  return args.some(({ value }, i) => value === '--xtrace' || /^-[A-Za-z]*o$/.test(value) && traceOptions.includes(args[i + 1]?.value));
 }
 
 function inspectShell(args, node, state, depth) {
@@ -134,7 +151,6 @@ function inspectShell(args, node, state, depth) {
 const payload = JSON.parse(readFileSync(0, 'utf8'));
 const source = payload?.tool_input?.command;
 if (typeof source !== 'string' || !source) process.exit(1);
-const state = { inside: process.env.FM_SECRET_RUN_ACTIVE === '1', deny: false, unknown: false };
+const state = { deny: false, unknown: false };
 scan(source, state, 0);
-console.log(!state.inside ? (state.unknown ? 'unknown' : 'allow')
-  : state.deny ? 'deny' : state.unknown ? 'unknown-inside' : 'allow');
+console.log(state.deny ? 'deny' : state.unknown ? 'unknown' : 'allow');
