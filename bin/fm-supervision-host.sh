@@ -741,11 +741,33 @@ retire_successor() {
   "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || true
 }
 
-# Hand the close to main: stop the successor cycle, print the close, why, and
-# any further "supervision-host:" lines, and exit.
+# Hand the close to main: print the close, why, and any further
+# "supervision-host:" lines, and exit. On Claude the home stays watched
+# (keep_for_main); elsewhere, or when that cannot be arranged, the successor
+# cycle stops and main's next arm delivers the close from downtime.
 exit_to_main() {  # <why> [further lines]
   acknowledged_handback "supervision-host: $1" "${2:-}"
   local lines=${2:-} rc=0
+  if [ "$PRIMARY" = claude ]; then
+    keep_for_main
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      log_line "to-main	$1"
+      emit "supervision-host: $1" "$lines"
+      exit 0
+    fi
+    if [ "$rc" -eq 2 ]; then
+      log_line "to-main	downtime-unrestored	$1"
+      printf 'watcher: FAILED - the hand-back to main could not restore watcher downtime\n'
+      exit 1
+    fi
+    if [ "$rc" -eq 3 ]; then
+      log_line "to-main	keep-unverified	$1"
+      emit "supervision-host: $1" "${lines:+$lines$'\n'}$KEEP_FAILED_LINE"
+      exit 1
+    fi
+    rc=0
+  fi
   retire_successor
   if [ -n "$SUCCESSOR_GENERATION" ] \
     && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
@@ -906,6 +928,58 @@ detach_successor() {
   SUCCESSOR_PID=
 }
 
+# Keep the successor left for main replaced whenever it closes before the next
+# park takes it over (bin/fm-supervision-handoff.sh --keep owns the loop), so a
+# lost hand-back never leaves the home unwatched. The owner publishes its record
+# only once it has validated the arm (adopted it, or found it closed on a wake
+# and replaced it), and this returns 0 only after that record names the live
+# owner, so the next park always finds and stops it. Otherwise the owner is
+# stopped, the recorded successor stays as it is, and this returns 1: the
+# caller reports the hand-back as failed, not kept.
+keep_left_successor() {
+  local arm='' identity='' pid i=0
+  [ "$PRIMARY" = claude ] || return 0
+  IFS="$(printf '\t')" read -r arm identity < "$LEFT_RECORD" 2>/dev/null || return 1
+  [ -n "$arm" ] && [ -n "$identity" ] || return 1
+  set -m
+  FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
+    nohup "$SCRIPT_DIR/fm-supervision-handoff.sh" --keep "$arm" >/dev/null 2>&1 </dev/null &
+  pid=$!
+  set +m
+  while [ "$i" -lt 150 ] && fm_pid_alive "$pid"; do
+    if [ "$(cut -f1 "$STATE/.supervision-handoff-owner" 2>/dev/null)" = "$pid" ]; then
+      disown "$pid" 2>/dev/null || true
+      log_line "keep	arm=$arm	owner=$pid"
+      return 0
+    fi
+    sleep 0.1
+    i=$((i + 1))
+  done
+  kill -TERM "$pid" 2>/dev/null || true
+  disown "$pid" 2>/dev/null || true
+  log_line "keep-unverified	arm=$arm"
+  return 1
+}
+
+# The line a hand-back adds when it could not keep the home watched.
+KEEP_FAILED_LINE='supervision-host: the hand-back could not keep this home watched; the next turn end re-arms monitoring'
+
+# Hand a close to main before any successor took it over for an engine turn
+# with a successor cycle left running and kept, the way the main-only
+# pass-through leaves one. A close whose successor already took it for a turn
+# (this close's successor is running) returns 1 and keeps the
+# stop-and-downtime hand-back: a successor restarted after that handling
+# announced the close again at the next park (docs/supervision-host.md
+# "Failure direction"). The park clears the successor it takes over, so a
+# previous close's turn never counts. Otherwise return what
+# leave_successor_for_main returns: 1 when nothing was left, so the caller stops
+# what remains, 2 when the left successor runs but the marker could not be set,
+# and 3 when the successor was left but its keeper could not be verified.
+keep_for_main() {
+  [ -z "$SUCCESSOR_PID" ] || return 1
+  leave_successor_for_main
+}
+
 # Main receives this close only on downtime, even when a preceding engine
 # turn left handling behind (autoarm_commit in bin/fm-claude-stop-autoarm.sh)
 # Return 1 on a failed pre-start publish or successor failure, 2 on an
@@ -924,7 +998,8 @@ leave_successor_for_main() {
     log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
     return 2
   fi
-  detach_successor
+  detach_successor || return 1
+  keep_left_successor || return 3
 }
 
 # The engine conversation for this turn: the recorded one while it belongs to
@@ -1314,12 +1389,18 @@ while :; do
     if ! attended_acceptor "$(printf '%s\n' "$REASON" | head -n 1)"; then
       log_line "pass-through	attended	$ATTENDED_WHY	$(printf '%s\n' "$REASON" | head -n 1)"
       acknowledged_handback
-      if [ "$ATTENDED_WHY" = main-only ]; then
+      # Claude keeps the home watched for every attended hand-back
+      # (keep_left_successor); other primaries only for a main-only close.
+      if [ "$ATTENDED_WHY" = main-only ] || [ "$PRIMARY" = claude ]; then
         leave_successor_for_main
         PASS_THROUGH_RC=$?
         if [ "$PASS_THROUGH_RC" -eq 2 ]; then
           # An actionable banner cannot commit while the marker is handling
           printf 'watcher: FAILED - the main-only hand-back could not restore watcher downtime\n'
+          exit 1
+        fi
+        if [ "$PASS_THROUGH_RC" -eq 3 ]; then
+          emit "$KEEP_FAILED_LINE"
           exit 1
         fi
         if [ "$PASS_THROUGH_RC" -ne 0 ]; then
@@ -1368,8 +1449,20 @@ while :; do
     log_line "pass-through	attended	$ATTENDED_WHY	$(printf '%s\n' "$REASON" | head -n 1)"
     acknowledged_handback
     # The successor this turn already started and confirmed stays up. Retiring
-    # it is what left no watcher after a close that became main-only.
-    detach_successor
+    # it is what left no watcher after a close that became main-only. One that
+    # cannot be recorded for the next park is stopped instead, downtime is
+    # restored for main's next arm, and the hand-back is reported as failed.
+    if ! detach_successor; then
+      retire_successor
+      if [ -n "$SUCCESSOR_GENERATION" ] \
+        && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
+        log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
+        printf 'watcher: FAILED - the main-only hand-back could not restore watcher downtime\n'
+        exit 1
+      fi
+      emit "$KEEP_FAILED_LINE"
+      exit 1
+    fi
     # Main handles this close after all, so hand back the downtime the handoff
     # above consumed: the re-arm owner delivers the close only while the
     # recovery marker reads downtime (leave_successor_for_main). It is handed
@@ -1378,6 +1471,10 @@ while :; do
     if [ -n "$SUCCESSOR_GENERATION" ] \
       && ! fm_recovery_marker_handback "$STATE/.watcher-down" >/dev/null 2>&1; then
       log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
+      exit 1
+    fi
+    if ! keep_left_successor; then
+      emit "$KEEP_FAILED_LINE"
       exit 1
     fi
     emit

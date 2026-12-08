@@ -298,6 +298,10 @@ start_host() {  # <home> [park options...]
       done
       "$0" park "$@" > "$FM_HOME/host.out" 2>&1
       printf "%s\n" "$?" > "$FM_HOME/host.rc"
+      # A case that marks session.keep keeps the main session alive after the
+      # hand-back, as a real one is, until it marks session.stop.
+      while [ -e "$FM_HOME/session.keep" ] && [ ! -e "$FM_HOME/session.stop" ] \
+        && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
     ' "$HOST" "$@" 2>> "$home/claude.err" &
 }
 
@@ -922,6 +926,25 @@ quiet_pass_through_successor() {  # <home>
 }
 
 
+# A Claude hand-back before an engine turn leaves a kept successor (successor
+# keeping in docs/supervision-host.md). This fixture has no Stop hook to deliver
+# the close the way a real rewake does, so taking that successor over would
+# resurface the close main already drained: stop its keeper first, then quiet it
+# as a resurface pass-through's successor is quieted.
+quiet_kept_successor() {  # <home>
+  local owner i=0
+  owner=$(cut -f1 "$1/state/.supervision-handoff-owner" 2>/dev/null || true)
+  [ -n "$owner" ] || return 0
+  kill -TERM "$owner" 2>/dev/null || true
+  while [ "$i" -lt 50 ] && kill -0 "$owner" 2>/dev/null; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  kill -0 "$owner" 2>/dev/null && fail "fixture: the successor keeper did not stop"
+  quiet_pass_through_successor "$1"
+}
+
+
 resurface_delivered_since() {  # <home> <previous delivery count>
   [ -f "$1/state/.watch-deliveries.log" ] || return 1
   awk -F '\t' -v previous="$2" '
@@ -1045,6 +1068,7 @@ start_session() {  # <home>
 
 
 park_again() {  # <home>
+  quiet_kept_successor "$1"
   rm -f "$1/host.rc"
   : > "$1/park.go"
   wait_until 150 watcher_live "$1" \

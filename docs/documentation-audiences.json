@@ -426,6 +426,14 @@
       "audience": "operator-example"
     },
     {
+      "path": "docs/examples/fm-silence-check.service",
+      "audience": "operator-example"
+    },
+    {
+      "path": "docs/examples/fm-silence-check.timer",
+      "audience": "operator-example"
+    },
+    {
       "path": "docs/fm-test-isolation-proof.md",
       "audience": "maintainer-verification"
     },
@@ -663,6 +671,10 @@
     },
     {
       "path": "docs/watcher-continuity.md",
+      "audience": "operator-current"
+    },
+    {
+      "path": "docs/silence-alert.md",
       "audience": "operator-current"
     },
     {

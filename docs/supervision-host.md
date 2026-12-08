@@ -110,11 +110,12 @@ Only an away record is away: no record, or the record daemon-backed quiet mode w
 The host asks the Pi branch's offer rule (`branchOfferForWake`, through `bin/fm-branch-dispatch.mjs offer`) whether the branch may take the close.
 So a close reaches main off Pi exactly when it would on Pi: a check trigger, a decision-owned signal or stale trigger, and a scan that is unsafe or holds nothing for the branch stay main's.
 On that main-only pass-through the host republishes downtime on the watcher's recovery marker, starts the successor watcher cycle and leaves it running, then prints the close unchanged.
+A Claude primary does the same for every attended pass-through, whatever the reason the close stays main's.
 That successor, like one a turn hands back at its start (see [Away](#away)), runs in a process group of its own, so the harness tearing down the hook's group after the rewake does not stop it.
 The host confirms no handling handoff by republishing the marker as downtime before the successor starts and again once it runs, even when an earlier engine turn left it reading handling, because the re-arm owner delivers a close to main only while that marker reads downtime.
 If the publish before the start or the successor start fails, the host logs `downtime-unrestored` or `successor-unverified`, starts no further successor, still prints the close, and exits nonzero, so the arm owner cannot dismiss the undelivered close behind a healthy watcher; Claude's refused-rewake notice is described in [Failure direction](#failure-direction).
 If the publish after the start fails, the host prints a `watcher: FAILED` line instead of the close and exits nonzero, so the arm owner reports a failure rather than a hand-back it could not deliver.
-The default successor is one-shot, so a lost main continuation can still leave supervision down after that successor's next close.
+On other primaries the successor is one-shot, so a lost main continuation can still leave supervision down after that successor's next close; on Claude, [successor keeping](#successor-keeping) replaces it until the next park.
 The opt-in [acknowledged hand-back](#acknowledged-hand-back) keeps replacing those closed cycles until main acknowledges.
 The session's next park without `--restart` requests a take-over to restore a single host-owned arm; the [host header](../bin/fm-supervision-host.sh) owns successor persistence and cleanup, and the [arm header](../bin/fm-watch-arm.sh) owns take-over eligibility and fallback.
 OpenCode and omp still launch the host with `--restart`, which takes precedence over recorded take-over and lacks its acknowledgement-preserving handover; changing that first-cycle path remains a follow-up.
@@ -233,6 +234,19 @@ Anything main must act on while attended to move the work forward, such as a loc
 One limit: if the captain goes away and returns while an attended engine turn runs, and the host is terminated before that turn's `branch-outcome` wake is delivered, no immediate wake reaches main.
 The captain row is still durable, and the next drain presents it until it is acknowledged.
 
+## Successor keeping
+
+On Claude, every hand-back to main that happens before an engine turn took the close leaves a successor cycle running and one detached owner, `bin/fm-supervision-handoff.sh --keep`, that replaces that cycle whenever it closes on a wake before the next park.
+Without it, a successor that closed on a new wake while main's turn ran left the home unwatched until main's next turn end, and a lost hand-back left it unwatched for good.
+The owner first validates the recorded cycle and only then records itself: a live cycle is adopted, and one that already closed on a wake is replaced at once.
+The host counts the hand-back as kept only once that owner record names a live owner; otherwise the close still reaches main, with a line saying the home could not be kept watched, and the hand-back reports failure.
+Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
+Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
+A cycle stopped on purpose, such as by a secondmate sleep, stays stopped: the owner ends instead of replacing it.
+A kept cycle that dies without recording a wake is not replaced either; the [silence alert](silence-alert.md) reports the unwatched home.
+The owner stands down, leaving the current cycle for the next park, when the session no longer owns the home, away mode begins, the home no longer needs supervision, another owner takes the cycle over, or replacements keep closing at once.
+Its header owns the records and the fast-close bound.
+
 ## Acknowledged hand-back
 
 On Claude, the home-local [configuration flag](configuration.md#acknowledged-hand-back-configsupervision-handoff-ack) replaces the default hand-back with an acknowledged transfer.
@@ -240,7 +254,7 @@ It covers park boundaries, attended pass-throughs, and other host exits that han
 Before emitting the close, the host queues a token-bound check and verifies a detached successor against the home's watcher identity and fresh beacon.
 `bin/fm-supervision-handoff.sh` keeps replacing each closed one-shot cycle while that check remains unacknowledged.
 Only main's sequence-bound `bin/fm-wake-drain.sh` acknowledgement of that specific check confirms receipt, not a drain, hook exit, or successful terminal submission.
-The acknowledgement leaves a verified watcher running.
+The acknowledgement ends the retries, and the same owner then keeps the watcher replaced as [successor keeping](#successor-keeping) describes.
 The next park stops the retry owner before taking over its recorded arm, retaining exactly one watcher.
 The helper's header owns the records, retry interval, process cleanup, and transport guards.
 
@@ -259,12 +273,15 @@ Automatic retries currently reach Claude only through that verified tmux or herd
 A primary outside both, an unavailable pane, or a blocked composer keeps its watcher and queued work but needs another normal turn or a human message.
 A failed watcher restart or a terminated retry owner is not a guarantee of continued supervision.
 [verification/supervision.md](verification/supervision.md#supervision-host) owns the dated live results and verification entry points for both transports.
-All other primaries and the host-off Stop path retain their existing behavior.
+All other primaries and the host-off Stop path retain their existing behavior, without retries or successor keeping.
+On the host-off Claude Stop path, the detached handling successor stays one-shot and the next Stop's arm attaches to whatever cycle runs rather than taking it over, so a successor that closes during main's turn leaves the home unwatched until main's next turn end; the [silence alert](silence-alert.md) reports a wake left unhandled that long.
 
 ## Failure direction
 
 With acknowledged hand-back disabled, every path that cannot finish a wake the engine took hands that wake to main, with one `supervision-host: <why>` line after the close.
-Before handing it back, the host stops its successor cycle, and whenever a successor generation was recorded (confirmed or not), it explicitly republishes downtime for that generation.
+On Claude, a hand-back before any engine turn took the close (the home no longer runs the host, no engine, no node, or the away latch's pause) starts a successor from downtime and keeps it as [successor keeping](#successor-keeping) describes.
+After a turn took the close, or on another primary, or when that successor cannot be left, the host stops its successor cycle before handing the wake back, and whenever a successor generation was recorded (confirmed or not), it explicitly republishes downtime for that generation.
+A successor restarted after a turn took the close would announce that close again at the next park, so those hand-backs leave the home unwatched until main's next turn end, which the [silence alert](silence-alert.md) covers.
 That publication is required even when the successor already exited, because no watcher cleanup remains to make the close deliverable to the arm owner.
 If that publication fails, the hand-back adds a `supervision-host: watcher downtime could not be restored` line and the host exits nonzero.
 On Claude, a Stop hook whose rewake is refused while the recovery marker is still `pending:handling` or `announced:handling` preserves the host's actionable output on any resulting rewake, even when a handling successor is live ([watcher-continuity.md](watcher-continuity.md#claude-handling-successor) owns why).

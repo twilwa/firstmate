@@ -141,8 +141,10 @@
 #
 # The Stop hook passes no arguments, so any argument means a manual run: -h or
 # --help prints usage and an unknown argument is refused, both before anything
-# is sourced, read, or armed. A park started from a model's tool call would be
-# owned by that short-lived process and leave supervision down once it exits.
+# is sourced, read, or armed. A park started from a model's foreground tool call
+# would be owned by that short-lived process and leave supervision down once it
+# exits; the one manual run, a harness-tracked background task after a blind
+# stop, is owned by docs/watcher-continuity.md ("Claude emergency restart").
 set -u
 
 usage() {
@@ -150,7 +152,8 @@ usage() {
 Usage: fm-claude-stop-autoarm.sh
 
 Claude Stop and StopFailure hook registered in .claude/settings.json; not
-for manual use. It reads the hook payload on stdin and, in a primary home
+for routine manual use (docs/watcher-continuity.md owns the one emergency
+restart). It reads the hook payload on stdin and, in a primary home
 that needs supervision, arms the watcher or supervision host for this
 session. Exit 0 is silent; exit 2 carries a rewake banner on stderr.
 EOF

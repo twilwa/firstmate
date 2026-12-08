@@ -28,10 +28,11 @@ Every invocation is process-group bounded by `FM_WEDGE_ALARM_TIMEOUT_SECS`, whic
 On timeout or daemon shutdown, the notifier process group is terminated and the next configured channel may run.
 AppleScript receives the summary as an argv item rather than interpolated source, so summary text cannot alter the script.
 See [`examples/wedge-alarm`](examples/wedge-alarm) for a copyable config.
+`bin/fm-alert-notify-lib.sh` owns these channels, their bound, and their seam; the [silence alert](silence-alert.md) pushes through the same directives.
 
 ## Test safety
 
-Every notifier routes through `FM_WEDGE_ALARM_EXEC` in `wedge_alarm_emit`.
+Every notifier routes through `FM_WEDGE_ALARM_EXEC` in `bin/fm-alert-notify-lib.sh`.
 When the daemon is sourced as a library, that seam defaults to `discard`, so a test cannot accidentally post a real notification.
 `tests/wake-helpers.sh` replaces it with a recorder when a suite needs to assert channel selection and summary propagation.
 Production leaves the seam unset and uses the configured real channels.

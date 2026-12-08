@@ -425,8 +425,16 @@ While the home runs the host, main's lease-checked commands also take the per-ta
 Create the empty, home-local `config/supervision-handoff-ack` file to enable acknowledged hand-backs on a Claude primary that runs the supervision host.
 The flag is off when absent, is not inherited, and has no effect on other primaries or the host-off Stop path.
 The host reads its presence at each hand-back, so enabling it needs no session restart.
-Removing it stops further retries and leaves the current watcher for the ordinary next park.
+Removing it stops further retries; the hand-back owner keeps the current watcher replaced until the next park, as the default Claude hand-back does ([Successor keeping](supervision-host.md#successor-keeping)).
 [Supervision host](supervision-host.md#acknowledged-hand-back) owns the acknowledgement, retry transport, and limits.
+
+## Silence alert (config/silence-alert)
+
+Create the home-local `config/silence-alert` file to let the session-independent silence check (`bin/fm-silence-check.sh`) watch this home.
+The check is off when the file is absent, is not inherited by secondmate homes, and runs only from a timer the operator installs.
+An empty file files one captain hold per silence episode in this home.
+An optional `label=<words>` line names the home in the alert, and every other non-empty, non-comment line is an [active-alert channel directive](wedge-alarm.md#channels) (`osascript`, `herdr`, or `command:<cmd>`) that also receives the alert once per episode.
+[Silence alert](silence-alert.md) owns the trigger, the timer setup, and the dry run; the script header owns the episode record.
 
 ## Codex native Stop park (config/codex-stop-park)
 
@@ -3986,6 +3994,10 @@ FM_SUPERVISION_HOST_TURN_TIMEOUT=1200    # bound on one engine turn; a turn that
 FM_SUPERVISION_HOST_ROTATE_TURNS=20      # the engine conversation starts fresh after this many turns (and at every main session start)
 FM_SUPERVISION_ENGINE_GRACE=30           # seconds between TERM and KILL when an engine turn is stopped
 FM_SUPERVISION_HANDOFF_RETRY_SECONDS=300 # with config/supervision-handoff-ack, seconds between the detached owner's delivery retries of an unacknowledged hand-back
+FM_SUPERVISION_KEEP_FAST_SECONDS=10      # a kept replacement watcher cycle that closes within this many seconds counts as a fast close
+FM_SUPERVISION_KEEP_FAST_LIMIT=5         # consecutive fast closes after which the hand-back owner stops replacing and leaves the queue for the next park
+# silence check (bin/fm-silence-check.sh); read only in a home with config/silence-alert
+FM_SILENCE_WINDOW_SECONDS=900            # a home that needs supervision is silent once its watcher beat or oldest unacknowledged wake is this old
 # spoken interface and captain inbox; see "Spoken interface and captain inbox" above
 FM_VOICE_REGION=        # overrides config/voice-region for one relay run
 FM_VOICE_MODEL=         # overrides config/voice-model for one relay run

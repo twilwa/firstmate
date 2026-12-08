@@ -540,10 +540,12 @@ SH
 
 
 # The successor a pass-through leaves closes while main's rewoken turn is still
-# running, so no arm is attached to read it: the next turn end must still
-# deliver that close instead of stranding it in the queue.
+# running, so no arm is attached to read it. Without the acknowledged hand-back
+# opt-in, a replacement cycle must still keep the home watched (a lost
+# hand-back must never leave it unwatched), and the next turn end must take
+# that replacement over and deliver the close exactly once.
 test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
-  local home successor drained
+  local home successor replacement drained
   home=$(make_primary_home hook-successor-close)
   start_hook_session "$home"
   turn_end "$home"
@@ -555,8 +557,16 @@ test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
   main_drain "$home" >/dev/null
   append_status "$home" 'which region?' needs-decision
   wait_until_deadline 60 bash -c '! kill -0 "$1" 2>/dev/null' _ "$successor" || fail "fixture: the successor did not close on the later decision"
-  watcher_live "$home" && fail "the absent opt-in changed the default one-shot successor"
+  wait_until 150 watcher_live "$home" \
+    || fail "successor close: the closed successor left the home unwatched: $(cat "$home/state/.watch-cycle-exits.log" 2>/dev/null)"
+  replacement=$(cat "$home/state/.watch.lock/pid")
+  [ "$replacement" != "$successor" ] || fail "fixture: the watcher lock still names the closed successor"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "successor close: the replacement must be the home's only arm:"$'\n'"$(home_arms "$home")"
   [ ! -e "$home/state/.supervision-handoff-pending" ] || fail "the absent opt-in queued a hand-back receipt"
+  # The replacement marks the closed cycle's row once it confirms its watcher.
+  wait_until 100 bash -c '! grep -q "successor=none" "$1"' _ "$home/state/.watch-cycle-exits.log" \
+    || fail "successor close: an actionable close recorded no successor: $(cat "$home/state/.watch-cycle-exits.log")"
   # shellcheck disable=SC2086 # the printed acknowledgement arguments
   [ -z "$MAIN_ACK" ] || FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" "$@" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh" $MAIN_ACK \
     || fail "successor close: main's acknowledgement failed: $MAIN_ACK"
@@ -565,8 +575,181 @@ test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
   assert_rewoke_main "$home" "successor close (next turn end)"
   drained=$(main_drain "$home")
   assert_contains "$drained" 'which region?' "the successor's close must reach main's drain"
+  [ "$(printf '%s\n' "$drained" | grep -c "$(printf '\tsignal\tdemo.status\t')")" -eq 1 ] \
+    || fail "successor close: the close must be presented as exactly one wake:"$'\n'"$drained"
   watcher_live "$home" || fail "successor close: the next turn end left no watcher"
-  pass "host+hook: a successor close that lands during main's turn is delivered at the next turn end"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "successor close: the next turn end must leave exactly one arm:"$'\n'"$(home_arms "$home")"
+  stop_home_processes "$home"
+  pass "host+hook: a successor close during main's turn keeps the home watched and is delivered at the next turn end"
+}
+
+
+# A turn end that lands while the successor has just closed, before or during
+# the replacement's launch, must still leave one cycle and deliver the close
+# once: the next park stops the keeper, which never leaves an unrecorded
+# replacement behind, then takes over whatever the record names.
+test_turn_end_racing_a_successor_replacement_leaves_one_cycle() {
+  local home drained
+  home=$(make_primary_home hook-keep-race)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep race: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep race: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep race (first)"
+  main_drain "$home" >/dev/null
+  # shellcheck disable=SC2086 # the printed acknowledgement arguments
+  [ -z "$MAIN_ACK" ] || FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" "$@" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh" $MAIN_ACK \
+    || fail "keep race: main's acknowledgement failed: $MAIN_ACK"
+  append_status "$home" 'which region?' needs-decision
+  turn_end "$home"
+  wait_until_deadline 60 hook_exited "$home" || fail "keep race: the turn end never delivered the close: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep race (turn end)"
+  drained=$(main_drain "$home")
+  assert_contains "$drained" 'which region?' "keep race: the racing close must reach main's drain"
+  [ "$(printf '%s\n' "$drained" | grep -c "$(printf '\tsignal\tdemo.status\t')")" -eq 1 ] \
+    || fail "keep race: the close must be presented as exactly one wake:"$'\n'"$drained"
+  sleep 2
+  watcher_live "$home" || fail "keep race: the turn end left no watcher"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "keep race: the turn end must leave exactly one arm:"$'\n'"$(home_arms "$home")"
+  stop_home_processes "$home"
+  pass "host+hook: a turn end racing a successor replacement leaves one cycle and delivers the close once"
+}
+
+
+# A kept cycle that closes at once, again and again, is not supervision: the
+# keeper stops replacing it after the configured number of fast closes and
+# leaves the durable queue for the next park.
+test_keeper_stops_replacing_after_repeated_fast_closes() {
+  local home i watcher
+  home=$(make_primary_home hook-keep-fast)
+  FM_SUPERVISION_KEEP_FAST_SECONDS=600 FM_SUPERVISION_KEEP_FAST_LIMIT=2 start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep fast: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep fast: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep fast"
+  for i in 1 2 3; do
+    watcher=$(cat "$home/state/.watch.lock/pid")
+    append_status "$home" "decision $i?" needs-decision
+    wait_until_deadline 60 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: cycle $i did not close on its event"
+    [ "$i" -eq 3 ] && break
+    wait_until 600 bash -c 'n=$(grep -c "	replace	" "$1" 2>/dev/null); [ "${n:-0}" -ge "$2" ]' _ "$home/state/.supervision-handoff.log" "$i" \
+      || fail "keep fast: close $i was not replaced: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+    wait_until 300 watcher_live "$home" || fail "keep fast: the replacement for close $i never ran: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  done
+  wait_until 100 grep -q 'keep-stopped' "$home/state/.supervision-handoff.log" \
+    || fail "keep fast: repeated fast closes did not stop the keeper: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  wait_until 50 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" || fail "keep fast: the stopped keeper left its owner record"
+  sleep 2
+  ! watcher_live "$home" || fail "keep fast: the keeper replaced a cycle after it stopped"
+  assert_grep 'demo.status' "$home/state/.wake-queue" "keep fast: the last close must stay queued for the next park"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper stops replacing a cycle that keeps closing at once and leaves the queue for the next park"
+}
+
+
+# A cycle stopped on purpose (a secondmate sleep, an owner ending its cycle) is
+# not a close to replace: the keeper stands down and leaves the home stopped.
+test_keeper_leaves_a_deliberately_stopped_cycle_stopped() {
+  local home
+  home=$(make_primary_home hook-keep-deliberate-stop)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep stop: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep stop: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep stop"
+  wait_until 50 test -s "$home/state/.supervision-handoff-owner" || fail "fixture: the hand-back left no keeper"
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" "$home/bin/fm-watch-arm.sh" --stop > "$home/stop.out" 2>&1 || fail "fixture: the deliberate stop failed: $(cat "$home/stop.out")"
+  assert_grep 'watcher: stopped pid=' "$home/stop.out" "fixture: the deliberate stop found no watcher"
+  wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
+    || fail "keep stop: the keeper outlived a deliberate stop of its cycle: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  sleep 2
+  ! watcher_live "$home" || fail "keep stop: the keeper replaced a cycle that was stopped on purpose"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper leaves a cycle stopped on purpose stopped"
+}
+
+
+# A keeper started on a left arm that already ended: one that closed on a wake
+# is replaced before the keeper publishes itself, one that ended without a
+# wake is left and the keeper never claims it.
+start_keeper_on_ended_arm() {  # <home> <ledger reason>
+  local home=$1 dead
+  sleep 0 &
+  dead=$!
+  wait "$dead" 2>/dev/null || true
+  printf '%s\tlinux-starttime=1 cmdline-hex=00\n' "$dead" > "$home/state/.supervision-host-left"
+  printf 'arm_pid=%s\twatcher_pid=1\torigin=started\tstarted_at=1\tended_at=2\texit_code=0\tsignal=none\treason=%s\tbeacon_age=1\tlock_before=\tlock_after=\tsuccessor=none\n' \
+    "$dead" "$2" >> "$home/state/.watch-cycle-exits.log"
+  append_status "$home" 'work under way'
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" \
+    PATH="$home/fakebin:$PATH" "$FAKE_CLAUDE" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
+      "$FM_HOME/bin/fm-supervision-handoff.sh" --keep "$1" > "$FM_HOME/keeper.out" 2>&1 &
+      printf "%s\n" "$!" > "$FM_HOME/keeper.pid"
+      wait "$!"
+      printf "%s\n" "$?" > "$FM_HOME/keeper.rc"
+      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
+    ' _ "$dead" > /dev/null 2>> "$home/claude.err" &
+  printf '%s\n' "$dead"
+}
+
+test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption() {
+  local home dead keeper
+  home=$(make_primary_home hook-keep-closed-first)
+  dead=$(start_keeper_on_ended_arm "$home" actionable-signal)
+  wait_until 300 watcher_live "$home" \
+    || fail "keep first: the keeper did not replace an arm that closed on a wake before it adopted it: $(cat "$home/state/.supervision-handoff.log" "$home/keeper.out" "$home/keeper.rc" 2>/dev/null)"
+  wait_until 300 bash -c 'next=$(cut -f1 "$1" 2>/dev/null); [ -n "$next" ] && [ "$next" != "$2" ] && kill -0 "$next" 2>/dev/null' \
+    _ "$home/state/.supervision-host-left" "$dead" \
+    || fail "keep first: the replacement is not recorded for the next park: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  keeper=$(cat "$home/keeper.pid")
+  if [ "$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)" != "$keeper" ] || ! kill -0 "$keeper" 2>/dev/null; then
+    fail "keep first: the live keeper did not publish its owner record"
+  fi
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper replaces a left arm that closed on a wake before it adopted it"
+}
+
+test_keeper_never_claims_an_arm_that_ended_without_a_wake() {
+  local home
+  home=$(make_primary_home hook-keep-ended-first)
+  start_keeper_on_ended_arm "$home" stopped >/dev/null
+  wait_until 300 test -s "$home/keeper.rc" || fail "keep ended: the keeper kept running on an arm that ended without a wake"
+  [ "$(cat "$home/keeper.rc")" -ne 0 ] || fail "keep ended: the keeper reported keeping an arm that ended without a wake"
+  assert_absent "$home/state/.supervision-handoff-owner" "keep ended: the keeper published an owner record for an arm it did not keep"
+  ! watcher_live "$home" || fail "keep ended: the keeper replaced an arm that ended without a wake"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper never claims a left arm that ended without a wake"
+}
+
+
+# The keeper stands down once the session no longer owns the home, leaving the
+# cycle it kept as is for whoever owns supervision next.
+test_keeper_stands_down_when_the_session_ends() {
+  local home watcher
+  home=$(make_primary_home hook-keep-session-ends)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep session: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep session: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep session"
+  [ -s "$home/state/.supervision-handoff-owner" ] || fail "fixture: the hand-back left no keeper"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  : > "$home/session.stop"
+  wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
+    || fail "keep session: the keeper outlived the session that owned the home"
+  kill -0 "$watcher" 2>/dev/null || fail "keep session: the keeper tore down the cycle it kept"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper stands down when the session ends and leaves the kept cycle as is"
 }
 
 
@@ -732,6 +915,12 @@ fm_test_run \
   test_successor_left_at_the_turn_survives_the_hook_process_group_teardown \
   test_claude_stop_hook_notifies_when_at_turn_downtime_write_fails \
   test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end \
+  test_turn_end_racing_a_successor_replacement_leaves_one_cycle \
+  test_keeper_stops_replacing_after_repeated_fast_closes \
+  test_keeper_stands_down_when_the_session_ends \
+  test_keeper_leaves_a_deliberately_stopped_cycle_stopped \
+  test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption \
+  test_keeper_never_claims_an_arm_that_ended_without_a_wake \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
   test_a_park_stopped_mid_take_over_leaves_the_take_over_to_the_next_park \
