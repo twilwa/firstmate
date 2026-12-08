@@ -6,7 +6,8 @@
 #
 # Keep mode (--keep, every Claude host hand-back that leaves a successor for
 # main): the host records its successor arm in .supervision-host-left and
-# starts this detached child on that arm. Whenever the recorded arm exits, this
+# starts this detached child on that arm. Whenever the recorded arm closes on a
+# wake (its .watch-cycle-exits.log row records an actionable reason), this
 # owner starts one replacement arm naming the closed arm as its predecessor,
 # records it in .supervision-host-left, and keeps watching it. The replacement
 # is a handling successor, so it never re-announces an already-announced
@@ -16,6 +17,8 @@
 # home no longer needs supervision, another owner rewrites the left record, or
 # FM_SUPERVISION_KEEP_FAST_LIMIT (5) consecutive replacements each closed
 # within FM_SUPERVISION_KEEP_FAST_SECONDS (10); the durable queue keeps the work.
+# An arm that ends without a recorded wake (a deliberate --stop, a kill) is
+# left as it was and keeping ends, logged as keep-left.
 #
 # Acknowledged mode (<token>, enabled by config/supervision-handoff-ack): the
 # host queues check: supervision-handoff:<token> and starts this detached child

@@ -241,6 +241,7 @@ Without it, a successor that closed on a new wake while main's turn ran left the
 Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
 Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
 A cycle stopped on purpose, such as by a secondmate sleep, stays stopped: the owner ends instead of replacing it.
+A kept cycle that dies without recording a wake is not replaced either; the [silence alert](silence-alert.md) reports the unwatched home.
 The owner stands down, leaving the current cycle for the next park, when the session no longer owns the home, away mode begins, the home no longer needs supervision, another owner takes the cycle over, or replacements keep closing at once.
 Its header owns the records and the fast-close bound.
 
