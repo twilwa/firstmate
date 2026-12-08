@@ -239,7 +239,7 @@ CHANGED_DEFAULT_TIMEOUT_SECS=1500
 
 # How many separate-runner shards the portable serial remainder splits into.
 # One owner: CI lane names carry this count and are refused when they disagree.
-PORTABLE_SERIAL_SHARDS=13
+PORTABLE_SERIAL_SHARDS=14
 
 # Worker bound of the portable-pool CI lane, matching the hosted-Linux
 # isolation proof recorded in docs/fm-test-isolation-proof.md. Raise it only
@@ -1032,6 +1032,7 @@ tests/fm-sessionstart-hook-live-e2e.test.sh 56
 tests/fm-sessionstart-instruction-refresh-live-e2e.test.sh 83
 tests/fm-sessionstart-nudge.test.sh 77722
 tests/fm-shared-captain-inheritance.test.sh 9624
+tests/fm-silence-check.test.sh 13157
 tests/fm-spawn-batch.test.sh 4694
 tests/fm-spawn-compact-adviser-disable-remote.test.sh 76591
 tests/fm-spawn-compact-adviser-disable.test.sh 29114

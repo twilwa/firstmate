@@ -37,6 +37,7 @@ The upstream additions retain their provisional local serial measurements until 
 - `tests/fm-lavish-url.test.sh` 30000 ms, above three Linux samples of 25148-26650 ms on 2026-11-08.
 - `tests/fm-live-lab-isolation.test.sh` 6459 ms, the slowest of six Linux samples in a private `unshare -Urm` /tmp on 2026-10-29.
 - `tests/fm-remote-herdr-identity.test.sh` 6158 ms, from a successful macOS arm64 sample on 2026-11-08.
+- `tests/fm-silence-check.test.sh` 13157 ms, from a successful Linux sandbox sample on 2026-12-08; adding it moved the largest serial shard above the packing target, so the lane gained a fourteenth shard.
 
 Hints are not a formality: without one a script packs on the 45000 ms default, which can sit it beside a shard already holding more than eighteen minutes of measured work, so that shard would really have run well past the 20-minute target the guard reserves while the coverage guard still passed.
 The wedge-cap suites retain the fork's newer timing-artifact maxima rather than replacing them with the older upstream CI measurements.
@@ -171,7 +172,7 @@ No fast mode or paid runner provisioning is part of this layout.
 
 The longer-term performance objective remains a complete green run under fifteen minutes including start delay, but the four watch-triage members still sum to about 26 minutes of CI test time.
 The immediate packing target is the runner's modeled script budget, not a claim that more shards alone can make an indivisible script faster.
-The layout uses twenty long-lived Linux jobs (thirteen serial, one pool, Herdr, hc, four lint) plus macOS and the short timing aggregate and Full suite verdict jobs; insufficient shared account capacity can erase the packing gain.
+The layout uses twenty-one long-lived Linux jobs (fourteen serial, one pool, Herdr, hc, four lint) plus macOS and the short timing aggregate and Full suite verdict jobs; insufficient shared account capacity can erase the packing gain.
 Compare complete before/after runs, preserve cancelled and partial-run evidence, and measure a representative normal-run sample before claiming a P95 improvement.
 The workflow retains per-PR supersession and keeps only the newest of close main pushes' runs, without changing the compliance workflow's event semantics.
 
