@@ -110,6 +110,7 @@ Only an away record is away: no record, or the record daemon-backed quiet mode w
 The host asks the Pi branch's offer rule (`branchOfferForWake`, through `bin/fm-branch-dispatch.mjs offer`) whether the branch may take the close.
 So a close reaches main off Pi exactly when it would on Pi: a check trigger, a decision-owned signal or stale trigger, and a scan that is unsafe or holds nothing for the branch stay main's.
 On that main-only pass-through the host republishes downtime on the watcher's recovery marker, starts the successor watcher cycle and leaves it running, then prints the close unchanged.
+A Claude primary does the same for every attended pass-through, whatever the reason the close stays main's.
 That successor, like one a turn hands back at its start (see [Away](#away)), runs in a process group of its own, so the harness tearing down the hook's group after the rewake does not stop it.
 The host confirms no handling handoff by republishing the marker as downtime before the successor starts and again once it runs, even when an earlier engine turn left it reading handling, because the re-arm owner delivers a close to main only while that marker reads downtime.
 If the publish before the start or the successor start fails, the host logs `downtime-unrestored` or `successor-unverified`, starts no further successor, still prints the close, and exits nonzero, so the arm owner cannot dismiss the undelivered close behind a healthy watcher; Claude's refused-rewake notice is described in [Failure direction](#failure-direction).
@@ -235,7 +236,7 @@ The captain row is still durable, and the next drain presents it until it is ack
 
 ## Successor keeping
 
-On Claude, every hand-back that leaves a successor cycle for main also leaves one detached owner, `bin/fm-supervision-handoff.sh --keep`, that replaces that cycle whenever it closes before the next park.
+On Claude, every hand-back to main except the park boundary leaves a successor cycle running and one detached owner, `bin/fm-supervision-handoff.sh --keep`, that replaces that cycle whenever it closes before the next park.
 Without it, a successor that closed on a new wake while main's turn ran left the home unwatched until main's next turn end, and a lost hand-back left it unwatched for good.
 Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
 Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
@@ -274,7 +275,8 @@ On the host-off Claude Stop path, the detached handling successor stays one-shot
 ## Failure direction
 
 With acknowledged hand-back disabled, every path that cannot finish a wake the engine took hands that wake to main, with one `supervision-host: <why>` line after the close.
-Before handing it back, the host stops its successor cycle, and whenever a successor generation was recorded (confirmed or not), it explicitly republishes downtime for that generation.
+On Claude, the host leaves its successor cycle running for main and keeps it as [successor keeping](#successor-keeping) describes: the successor that turn confirmed is handed back as already announced, and with none it starts one from downtime.
+On another primary, or when that successor cannot be recorded, the host stops its successor cycle before handing the wake back, and whenever a successor generation was recorded (confirmed or not), it explicitly republishes downtime for that generation.
 That publication is required even when the successor already exited, because no watcher cleanup remains to make the close deliverable to the arm owner.
 If that publication fails, the hand-back adds a `supervision-host: watcher downtime could not be restored` line and the host exits nonzero.
 On Claude, a Stop hook whose rewake is refused while the recovery marker is still `pending:handling` or `announced:handling` preserves the host's actionable output on any resulting rewake, even when a handling successor is live ([watcher-continuity.md](watcher-continuity.md#claude-handling-successor) owns why).
