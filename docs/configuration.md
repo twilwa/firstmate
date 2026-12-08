@@ -425,7 +425,7 @@ While the home runs the host, main's lease-checked commands also take the per-ta
 Create the empty, home-local `config/supervision-handoff-ack` file to enable acknowledged hand-backs on a Claude primary that runs the supervision host.
 The flag is off when absent, is not inherited, and has no effect on other primaries or the host-off Stop path.
 The host reads its presence at each hand-back, so enabling it needs no session restart.
-Removing it stops further retries; the hand-back owner keeps the current watcher replaced until the next park, as every Claude hand-back does ([Successor keeping](supervision-host.md#successor-keeping)).
+Removing it stops further retries; the hand-back owner keeps the current watcher replaced until the next park, as the default Claude hand-back does ([Successor keeping](supervision-host.md#successor-keeping)).
 [Supervision host](supervision-host.md#acknowledged-hand-back) owns the acknowledgement, retry transport, and limits.
 
 ## Silence alert (config/silence-alert)
