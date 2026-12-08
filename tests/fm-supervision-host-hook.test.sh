@@ -636,7 +636,9 @@ test_keeper_stops_replacing_after_repeated_fast_closes() {
     append_status "$home" "decision $i?" needs-decision
     wait_until_deadline 60 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: cycle $i did not close on its event"
     [ "$i" -eq 3 ] && break
-    wait_until 150 watcher_live "$home" || fail "keep fast: close $i was not replaced: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+    wait_until 600 bash -c 'n=$(grep -c "	replace	" "$1" 2>/dev/null); [ "${n:-0}" -ge "$2" ]' _ "$home/state/.supervision-handoff.log" "$i" \
+      || fail "keep fast: close $i was not replaced: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+    wait_until 300 watcher_live "$home" || fail "keep fast: the replacement for close $i never ran: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
   done
   wait_until 100 grep -q 'keep-stopped' "$home/state/.supervision-handoff.log" \
     || fail "keep fast: repeated fast closes did not stop the keeper: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
@@ -646,6 +648,29 @@ test_keeper_stops_replacing_after_repeated_fast_closes() {
   assert_grep 'demo.status' "$home/state/.wake-queue" "keep fast: the last close must stay queued for the next park"
   stop_home_processes "$home"
   pass "host+hook: the keeper stops replacing a cycle that keeps closing at once and leaves the queue for the next park"
+}
+
+
+# A cycle stopped on purpose (a secondmate sleep, an owner ending its cycle) is
+# not a close to replace: the keeper stands down and leaves the home stopped.
+test_keeper_leaves_a_deliberately_stopped_cycle_stopped() {
+  local home
+  home=$(make_primary_home hook-keep-deliberate-stop)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep stop: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep stop: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep stop"
+  wait_until 50 test -s "$home/state/.supervision-handoff-owner" || fail "fixture: the hand-back left no keeper"
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" "$home/bin/fm-watch-arm.sh" --stop > "$home/stop.out" 2>&1 || fail "fixture: the deliberate stop failed: $(cat "$home/stop.out")"
+  assert_grep 'watcher: stopped pid=' "$home/stop.out" "fixture: the deliberate stop found no watcher"
+  wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
+    || fail "keep stop: the keeper outlived a deliberate stop of its cycle: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  sleep 2
+  ! watcher_live "$home" || fail "keep stop: the keeper replaced a cycle that was stopped on purpose"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper leaves a cycle stopped on purpose stopped"
 }
 
 
@@ -836,6 +861,7 @@ fm_test_run \
   test_turn_end_racing_a_successor_replacement_leaves_one_cycle \
   test_keeper_stops_replacing_after_repeated_fast_closes \
   test_keeper_stands_down_when_the_session_ends \
+  test_keeper_leaves_a_deliberately_stopped_cycle_stopped \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
   test_a_park_stopped_mid_take_over_leaves_the_take_over_to_the_next_park \

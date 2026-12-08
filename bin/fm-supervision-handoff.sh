@@ -206,6 +206,24 @@ owner_wanted() {
   fm_supervision_needed "$STATE"
 }
 
+# Whether the arm's cycle ledger row records an actionable close. The arm
+# writes that row as it ends, so a short wait covers the gap before it lands.
+closed_on_a_wake() {  # <arm-pid>
+  local tries=0 reason
+  while [ "$tries" -lt 30 ]; do
+    reason=$(awk -F '\t' -v arm="arm_pid=$1" '$1 == arm { r = $0 } END { print r }' "$STATE/.watch-cycle-exits.log" 2>/dev/null \
+      | tr '\t' '\n' | sed -n 's/^reason=//p')
+    case "$reason" in
+      actionable-*) return 0 ;;
+      '') ;;
+      *) return 1 ;;
+    esac
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  return 1
+}
+
 if [ "$MODE" = keep ]; then
   # Adopt the arm the host left, only while the record still names it.
   IFS="$(printf '\t')" read -r ARM ARM_IDENTITY < "$LEFT" 2>/dev/null || exit 1
@@ -258,6 +276,14 @@ while owner_wanted; do
     sleep 1
   done
   wait "$ARM" 2>/dev/null || true
+  # Only a cycle that closed on a wake is replaced. One stopped on purpose (a
+  # secondmate sleep, an owner ending its cycle) or ended without a recorded
+  # wake stays as it was, so this owner never undoes a deliberate stop.
+  if ! closed_on_a_wake "$ARM"; then
+    printf '%s\tkeep-left\t%s\n' "$(date +%s)" "$ARM" >> "$LOG"
+    ARM=
+    exit 0
+  fi
   # A replacement that closes at once, again and again, is not supervision:
   # stop replacing and leave the durable queue for the next park.
   if [ -n "$LAUNCHED_AT" ] && [ $((SECONDS - LAUNCHED_AT)) -lt "$FAST_SECONDS" ]; then
