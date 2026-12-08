@@ -196,8 +196,7 @@ test_attended_captain_outcome_reaches_main_through_branch_outcomes() {
   assert_grep 'MAIN processes it from its next drain' "$home/engine-report.log" "an attended captain report must say main processes it"
   assert_no_grep 'demo.status' "$home/state/.wake-queue" "the handled wake must stay acknowledged"
   assert_no_grep 'supervision-host-return' "$home/state/.wake-queue" "an attended captain report must queue no return wake"
-  assert_hand_back_keeps_the_home_watched "$home" "captain"
-  stop_home_processes "$home"
+  watcher_live "$home" && fail "the host left its successor cycle running when it woke main"
 
   drained=$(FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" 2>&1' "$ROOT/bin/fm-wake-drain.sh")
   assert_contains "$drained" "BRANCH OUTCOMES (captain outcomes the supervision session recorded for you" "main's drain must present the captain outcome"
@@ -403,19 +402,17 @@ test_attended_pass_through_for_any_reason_keeps_the_home_watched() {
   pass "host: an attended close handed to main for a reason other than main-only still leaves the home watched"
 }
 
-test_engine_failure_hand_back_keeps_the_home_watched() {
+test_hand_back_before_an_engine_turn_keeps_the_home_watched() {
   local home
-  home=$(make_home attended-engine-failure-kept attended)
-  echo fail > "$home/stub-mode"
-  start_session "$home"
-  park_again "$home"
-  append_status "$home" 'first'
-  wait_until_deadline 60 host_exited "$home" || fail "engine failure kept: the engine error did not hand the wake back"
-  assert_re '^supervision-host: the supervision session could not take this wake: the engine turn failed \(exit 3\); this wake is yours$' \
-    "$home/host.out" "fixture: the close was not an engine-failure hand-back"
-  assert_hand_back_keeps_the_home_watched "$home" "engine failure kept"
+  home=$(make_home away-no-engine-kept away 'pi')
+  start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "no engine kept: the host never started a watcher cycle"
+  append_status "$home" 'anything'
+  wait_until_deadline 60 host_exited "$home" || fail "no engine kept: the wake did not reach main"
+  assert_re "^supervision-host: no supervision engine runs here" "$home/host.out" "fixture: the close was not a no-engine hand-back"
+  assert_hand_back_keeps_the_home_watched "$home" "no engine kept"
   stop_home_processes "$home"
-  pass "host: a wake the supervision session could not take is handed to main with the home still watched"
+  pass "host: a wake handed to main before any engine turn leaves the home watched"
 }
 
 
@@ -802,14 +799,13 @@ test_away_turn_without_a_report_hands_the_wake_to_main() {
   assert_re '^signal: .*demo.status' "$home/host.out" "the handed-back close must carry the reason line"
   assert_re '^supervision-host: .*recorded no outcome for its wake; this wake is yours$' "$home/host.out" "the handback must say why"
   assert_grep 'demo.status' "$home/state/.wake-queue" "the unhandled wake must stay durable for main"
-  assert_hand_back_keeps_the_home_watched "$home" "hand-back"
+  watcher_live "$home" && fail "the host left its successor cycle running when it handed the wake to main"
   token=$(cat "$home/state/.watcher-down")
   case "$token" in
     pending:downtime:*|announced:downtime:*) ;;
     *) fail "a handback must leave the recovery marker in downtime for the owner's rewake, got: $token" ;;
   esac
   assert_absent "$home/state/.supervision-host-engine" "a turn that did not handle its wake must not keep its conversation"
-  stop_home_processes "$home"
   pass "host: an engine turn that records no outcome hands its durable wake to main"
 }
 
@@ -830,8 +826,7 @@ test_return_during_an_engine_turn_hands_its_outcomes_to_main() {
     "the handoff must carry the turn's outcome for main to relay"
   assert_re '	handled	turn=' "$home/state/.supervision-host.log" "the turn itself was handled"
   assert_no_grep 'demo.status' "$home/state/.wake-queue" "the handled wake must stay acknowledged"
-  assert_hand_back_keeps_the_home_watched "$home" "return"
-  stop_home_processes "$home"
+  watcher_live "$home" && fail "the host left its successor cycle running when it handed the outcome to main"
   pass "host: a captain return during an engine turn hands that turn's outcomes to main"
 }
 
@@ -985,8 +980,7 @@ test_report_without_acknowledgement_hands_the_wake_to_main() {
   assert_grep 'demo.status' "$home/state/.wake-queue" "the unacknowledged wake must stay durable for main"
   assert_re '	failed	turn=.*	unacked=[0-9]' "$home/state/.supervision-host.log" "the ledger must record the turn as failed"
   assert_absent "$home/state/.supervision-host-engine" "a turn that did not handle its wake must not keep its conversation"
-  assert_hand_back_keeps_the_home_watched "$home" "hand-back"
-  stop_home_processes "$home"
+  watcher_live "$home" && fail "the host left its successor cycle running when it handed the wake to main"
   pass "host: a turn that reports but leaves its granted rows queued hands the wake to main"
 }
 
@@ -1061,7 +1055,7 @@ fm_test_run \
   test_main_only_pass_through_leaves_the_successor_watcher_running \
   test_attended_close_with_unidentified_main_session_passes_to_main \
   test_attended_pass_through_for_any_reason_keeps_the_home_watched \
-  test_engine_failure_hand_back_keeps_the_home_watched \
+  test_hand_back_before_an_engine_turn_keeps_the_home_watched \
   test_close_accepted_away_that_turns_attended_passes_to_main \
   test_attended_close_that_turns_main_only_before_its_turn_passes_to_main \
   test_primary_without_a_verified_mirror_runs_away_only \

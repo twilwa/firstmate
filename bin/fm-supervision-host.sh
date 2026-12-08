@@ -952,21 +952,17 @@ keep_left_successor() {
   log_line "keep-unverified	arm=$arm"
 }
 
-# Hand a close to main with a successor cycle left running and kept: the
-# successor this turn already started when there is one, handed back as already
-# announced (as the main-only turn path does), otherwise a new one from
-# downtime. Return 1 when nothing was left, so the caller stops what remains,
-# and 2 when the left successor runs but the recovery marker could not be set.
+# Hand a close to main before any successor took it over for an engine turn
+# with a successor cycle left running and kept, the way the main-only
+# pass-through leaves one. A close whose successor already took it for a turn
+# returns 1 and keeps the stop-and-downtime hand-back: a successor restarted
+# after that handling announced the close again at the next park
+# (docs/supervision-host.md "Failure direction"). Otherwise return what
+# leave_successor_for_main returns: 1 when nothing was left, so the caller stops
+# what remains, and 2 when the left successor runs but the marker could not be
+# set.
 keep_for_main() {
-  if [ -n "$SUCCESSOR_PID" ]; then
-    detach_successor || return 1
-    if [ -n "$SUCCESSOR_GENERATION" ] \
-      && ! fm_recovery_marker_handback "$STATE/.watcher-down" >/dev/null 2>&1; then
-      return 2
-    fi
-    keep_left_successor
-    return 0
-  fi
+  [ -z "$SUCCESSOR_PID" ] && [ -z "$SUCCESSOR_GENERATION" ] || return 1
   leave_successor_for_main
 }
 
