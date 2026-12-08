@@ -289,6 +289,7 @@ The registrations in detail:
   That predicate reads the delivered payload's own `cursor_version`, never the environment.
   Cursor exports `CURSOR_INVOKED_AS`, `CURSOR_PROJECT_DIR`, and `CURSOR_VERSION` into every child process, so an environment guard would also disable the hooks of a Claude session started by hand from a Cursor pane, which is the hazard the `GROK_SESSION_ID` exclusion below records.
   The guarded set is the `SessionStart` entry, the arm and cd `PreToolUse` Bash entries, both `Stop` entries, and the `StopFailure` auto-arm entry.
+  The secret-run `PreToolUse` Bash entry, `bin/fm-secret-pretool-check.sh`, is a deliberate exception and also runs under Cursor: standing it down would switch off the value-printing guard for a Cursor agent inside a secret run, and a refusal costs less than a printed secret.
   Cursor 2026.08.11-e8db854 does not fire the Claude-shaped `Stop` entry at all, but it is guarded anyway because Cursor has no `asyncRewake`.
   If a later build did fire it, `bin/fm-claude-stop-autoarm.sh` would run synchronously inside Cursor's stop step and hold that turn open for its declared multi-hour timeout, exactly the wedge grok 1.0.0 produced.
 - Grok registers a `Stop` hook in `.grok/hooks/fm-primary-turnend-guard.json` and delegates capability selection to `bin/fm-turnend-guard-grok.sh`.
