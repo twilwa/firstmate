@@ -373,8 +373,9 @@ assert_hand_back_keeps_the_home_watched() {  # <home> <label>
   local arm
   watcher_live "$1" || fail "$2: the hand-back left the home unwatched: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
   arm=$(cut -f1 "$1/state/.supervision-host-left" 2>/dev/null)
-  [ -n "$arm" ] && kill -0 "$arm" 2>/dev/null \
-    || fail "$2: the cycle left for main is not recorded for the next park: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
+  if [ -z "$arm" ] || ! kill -0 "$arm" 2>/dev/null; then
+    fail "$2: the cycle left for main is not recorded for the next park: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
+  fi
 }
 
 test_attended_pass_through_for_any_reason_keeps_the_home_watched() {
