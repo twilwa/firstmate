@@ -709,8 +709,9 @@ test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption() {
     _ "$home/state/.supervision-host-left" "$dead" \
     || fail "keep first: the replacement is not recorded for the next park: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
   keeper=$(cat "$home/keeper.pid")
-  [ "$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)" = "$keeper" ] && kill -0 "$keeper" 2>/dev/null \
-    || fail "keep first: the live keeper did not publish its owner record"
+  if [ "$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)" != "$keeper" ] || ! kill -0 "$keeper" 2>/dev/null; then
+    fail "keep first: the live keeper did not publish its owner record"
+  fi
   : > "$home/session.stop"
   stop_home_processes "$home"
   pass "host+hook: the keeper replaces a left arm that closed on a wake before it adopted it"
