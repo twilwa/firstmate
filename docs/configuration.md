@@ -2057,6 +2057,16 @@ A refused spawn writes no task record, so the brief can be regenerated and the s
 The flag is read only for ship and scout spawns, secondmate charters never take it, and it is not inherited by secondmate homes.
 [`herdr-backend.md`](herdr-backend.md) owns the lab isolation contract itself; `bin/fm-spawn.sh`'s header owns the exact matching rule.
 
+## Infisical secrets for a single command
+
+`bin/fm-secret-run <home> <project-slug> <env> <path> [--fallback-file <file>] -- <command...>` needs Python 3 and tailnet access. It reads `client-id` and `client-secret` from `~/.config/factory/infisical/<home>/` in the wrapper process. Provision both files with mode `0600`. The wrapper uses the fixed HTTPS origin in `bin/fm-secret-run`, with no environment override, redirects, or telemetry. It adds the scope's secret values to the consumer environment and sets `FM_SECRET_RUN_ACTIVE=1` for the hook. It does not pass the login credentials or token to the consumer.
+
+If retrieval fails, the wrapper prints one line with the scope and a fixed reason code. It exits nonzero unless given an explicit fallback file it can read and parse. The fallback accepts one literal `NAME=value` per line, with optional `export`, matching outer quotes, blank lines and whole-line comments. It is not shell code: it does not expand variables or evaluate substitutions. Use fallback only with an existing trusted file; the wrapper never writes it.
+
+Never use `env`, `printenv`, bare `set`, `declare -p`, `export -p`, `/proc/*/environ`, `ps e` or `ps -E`, shell tracing (`bash -x`, `sh -x`, `set -x`), or Infisical `export` or `secrets` with injected values. The Claude Bash PreToolUse hook checks visible commands in an active secret run or a command that wraps one. If it cannot evaluate the command, it lets ordinary commands through but refuses those with the active marker or an apparent wrapper invocation. This is an accidental-disclosure guard, not a sandbox: it cannot inspect an arbitrary executable or prevent a consumer from printing its own environment. Use only trusted consumers and turn off tracing and debug modes before invoking the wrapper.
+
+The opt-in smoke check is `FM_LIVE_INFISICAL_SMOKE=1 tests/fm-secret-run.test.sh`. It uses only `sm-platform` / `smoke` / `dev` / `/`, with no fallback, and asserts that one dummy variable is present without printing its name or value. Run it only where that identity and dummy scope have already been provisioned.
+
 ## Worker launch environment (config/launch-env-allowlist)
 
 The optional local, gitignored `config/launch-env-allowlist` limits the ambient environment passed to newly launched workers, scouts, and secondmates, including relaunches.
