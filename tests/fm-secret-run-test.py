@@ -198,7 +198,13 @@ class WrapperTests(unittest.TestCase):
 
     def test_does_not_fetch_with_debugging_or_shell_trace_active(self):
         cases = [({"DEBUG": "1"}, ["true"]), ({"SHELLOPTS": "braceexpand:xtrace"}, ["true"]),
-                 ({}, ["/bin/bash", "-euxc", "true"]), ({}, ["/bin/sh", "-c", "set -x; true"])]
+                 ({}, ["/bin/bash", "-euxc", "true"]), ({}, ["/bin/sh", "-c", "set -x; true"]),
+                 ({}, ["/bin/bash", "-o", "pipefail", "-c", "set -x; true"]),
+                 ({}, ["/bin/bash", "-euo", "pipefail", "-c", "set -x; true"]),
+                 ({}, ["/bin/bash", "-euo", "xtrace", "-c", "true"]),
+                 ({}, ["/bin/sh", "-c", "set -o pipefail -x; true"]),
+                 ({}, ["/bin/bash", "-c", "-x", "true"]),
+                 ({}, ["/bin/bash", "-co", "pipefail", "set -x; true"])]
         for env, command in cases:
             with self.subTest(env=env, command=command):
                 self.env = {"HOME": str(self.home), "PATH": os.defpath, **env}
@@ -209,6 +215,13 @@ class WrapperTests(unittest.TestCase):
                                  'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
                                  'path="/" reason=debug-or-trace\n')
                 self.assertEqual(self.server.requests, [])
+
+    def test_shell_options_with_arguments_still_run_the_consumer(self):
+        result = self.run_wrapper(command=["/bin/bash", "-euo", "pipefail", "-c", 'exec "$0" "$@"', sys.executable,
+                                           "-I", str(self.probe), "original", "", "one argument"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "smoke variable present\n")
+        self.assertEqual(self.server.requests, [LOGIN, QUERY])
 
 
 def live_smoke():

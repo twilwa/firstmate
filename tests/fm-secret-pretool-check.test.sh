@@ -11,11 +11,14 @@ expected='fm-secret-run guard: refusing a command that can disclose secrets'
 unavailable='fm-secret-run guard: cannot evaluate a secret-run command'
 
 # Only serialize command text; none of these commands are actually executed.
+# Every other payload field names the wrapper and must not count as scope.
 check() {
-  local want=$1 active=$2 command=$3 reason=${4:-$expected} rc=0
-  printf '%s' "$command" | "$node_bin" -e '
+  local want=$1 active=$2 command=$3 reason=${4:-$expected} description=${5:-} rc=0
+  printf '%s' "$command" | DUMMY_DESCRIPTION=$description "$node_bin" -e '
     const fs = require("node:fs");
-    console.log(JSON.stringify({tool_input:{command:fs.readFileSync(0,"utf8")}}));
+    const dir = "/dummy/bin/fm-secret-run";
+    console.log(JSON.stringify({session_id: "dummy", transcript_path: `${dir}/transcript.jsonl`, cwd: dir,
+      tool_name: "Bash", tool_input: {description: process.env.DUMMY_DESCRIPTION, command: fs.readFileSync(0, "utf8")}}));
   ' | FM_SECRET_RUN_ACTIVE=$active "$BASH" "$hook" > "$result.out" 2> "$result.err" || rc=$?
   if [ "$rc" != "$want" ] || [ -s "$result.out" ]; then
     printf 'unexpected guard verdict (%s, want %s): %s\n' "$rc" "$want" "$command" >&2
@@ -29,11 +32,14 @@ check() {
 }
 
 run='bin/fm-secret-run sm-platform smoke dev / --'
+expanded_run='"$root/bin/fm-secret-run" sm-platform smoke dev / --'
 for command in env 'command printenv' set 'declare -p' 'builtin export -p' \
     'wc -c </proc/self/environ' 'cat /proc/*/environ' 'ps auxe' 'ps -E' \
     'printf x; set -ex' 'bash -x -c true' 'sh -o xtrace -c true' \
     'infisical --domain=example.invalid export' 'infisical secrets get dummy' \
-    'if true; then /usr/bin/printenv; fi'; do
+    'if true; then /usr/bin/printenv; fi' export declare 'declare -x' typeset \
+    'bash -euo xtrace -c true' 'bash -o pipefail -c "set -x"' 'bash -euo pipefail -c "set -eo xtrace"' \
+    'bash -c -x true' 'bash -c -o xtrace true' 'bash -co pipefail "set -x"'; do
   check 0 '' "$command"
   check 2 1 "$command"
   check 2 '' "$run bash -c '$command'"
@@ -44,10 +50,20 @@ check 2 '' "bash -c '$run printenv'"
 check 2 '' "printf '%s' \"\$($run printenv)\""
 check 0 '' "$run printf '%s' 'printenv'"
 check 0 '' "printf '%s' 'fm-secret-run' && env"
+check 2 '' "python3 -I $run printenv"
+check 2 '' "$expanded_run printenv"
+check 0 '' "$expanded_run true"
+check 2 '' "eval '$run printenv'" "$unavailable"
 check 0 1 'set -eu; export DUMMY=one; ps -ef; printf "%s" printenv'
 check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
 check 2 '' "$run bash -c '" "$unavailable"
+outside() {
+  check 0 '' 'bash tests/fm-secret-run.test.sh'
+  check 0 '' 'for f in bin/fm-secret-run; do bash -n "$f"; done'
+  check 0 '' 'ls' "$expected" "list $run env files"
+}
+outside
 
 # Copy the hook without its classifier. Verify both sides of the failure
 # policy, including a wrapped invocation.
@@ -56,5 +72,7 @@ hook=$scratch/hook
 check 0 '' 'printenv'
 check 2 1 'true' "$unavailable"
 check 2 '' "$run true" "$unavailable"
+check 2 '' "python3 $run env" "$unavailable"
+outside
 
 printf 'ok: secret-run Bash hook\n'
