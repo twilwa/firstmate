@@ -906,6 +906,35 @@ detach_successor() {
   SUCCESSOR_PID=
 }
 
+# Keep the successor left for main replaced whenever it closes before the next
+# park takes it over (bin/fm-supervision-handoff.sh --keep owns the loop), so a
+# lost hand-back never leaves the home unwatched. The owner records itself
+# before this returns, so the next park always finds and stops it. An owner
+# that cannot record itself is stopped and leaves the recorded successor as is.
+keep_left_successor() {
+  local arm='' identity='' pid i=0
+  [ "$PRIMARY" = claude ] || return 0
+  IFS="$(printf '\t')" read -r arm identity < "$LEFT_RECORD" 2>/dev/null || return 0
+  [ -n "$arm" ] && [ -n "$identity" ] || return 0
+  set -m
+  FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
+    nohup "$SCRIPT_DIR/fm-supervision-handoff.sh" --keep "$arm" >/dev/null 2>&1 </dev/null &
+  pid=$!
+  set +m
+  while [ "$i" -lt 100 ] && fm_pid_alive "$pid"; do
+    if [ "$(cut -f1 "$STATE/.supervision-handoff-owner" 2>/dev/null)" = "$pid" ]; then
+      disown "$pid" 2>/dev/null || true
+      log_line "keep	arm=$arm	owner=$pid"
+      return 0
+    fi
+    sleep 0.1
+    i=$((i + 1))
+  done
+  kill -TERM "$pid" 2>/dev/null || true
+  disown "$pid" 2>/dev/null || true
+  log_line "keep-unverified	arm=$arm"
+}
+
 # Main receives this close only on downtime, even when a preceding engine
 # turn left handling behind (autoarm_commit in bin/fm-claude-stop-autoarm.sh)
 # Return 1 on a failed pre-start publish or successor failure, 2 on an
@@ -924,7 +953,8 @@ leave_successor_for_main() {
     log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
     return 2
   fi
-  detach_successor
+  detach_successor || return 1
+  keep_left_successor
 }
 
 # The engine conversation for this turn: the recorded one while it belongs to
@@ -1380,6 +1410,7 @@ while :; do
       log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
       exit 1
     fi
+    [ -n "$SUCCESSOR_PID" ] || keep_left_successor
     emit
     exit 0
   fi

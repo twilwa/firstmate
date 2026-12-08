@@ -540,10 +540,12 @@ SH
 
 
 # The successor a pass-through leaves closes while main's rewoken turn is still
-# running, so no arm is attached to read it: the next turn end must still
-# deliver that close instead of stranding it in the queue.
+# running, so no arm is attached to read it. Without the acknowledged hand-back
+# opt-in, a replacement cycle must still keep the home watched (a lost
+# hand-back must never leave it unwatched), and the next turn end must take
+# that replacement over and deliver the close exactly once.
 test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
-  local home successor drained
+  local home successor replacement drained
   home=$(make_primary_home hook-successor-close)
   start_hook_session "$home"
   turn_end "$home"
@@ -555,8 +557,16 @@ test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
   main_drain "$home" >/dev/null
   append_status "$home" 'which region?' needs-decision
   wait_until_deadline 60 bash -c '! kill -0 "$1" 2>/dev/null' _ "$successor" || fail "fixture: the successor did not close on the later decision"
-  watcher_live "$home" && fail "the absent opt-in changed the default one-shot successor"
+  wait_until 150 watcher_live "$home" \
+    || fail "successor close: the closed successor left the home unwatched: $(cat "$home/state/.watch-cycle-exits.log" 2>/dev/null)"
+  replacement=$(cat "$home/state/.watch.lock/pid")
+  [ "$replacement" != "$successor" ] || fail "fixture: the watcher lock still names the closed successor"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "successor close: the replacement must be the home's only arm:"$'\n'"$(home_arms "$home")"
   [ ! -e "$home/state/.supervision-handoff-pending" ] || fail "the absent opt-in queued a hand-back receipt"
+  # The replacement marks the closed cycle's row once it confirms its watcher.
+  wait_until 100 bash -c '! grep -q "successor=none" "$1"' _ "$home/state/.watch-cycle-exits.log" \
+    || fail "successor close: an actionable close recorded no successor: $(cat "$home/state/.watch-cycle-exits.log")"
   # shellcheck disable=SC2086 # the printed acknowledgement arguments
   [ -z "$MAIN_ACK" ] || FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" "$@" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh" $MAIN_ACK \
     || fail "successor close: main's acknowledgement failed: $MAIN_ACK"
@@ -565,8 +575,13 @@ test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
   assert_rewoke_main "$home" "successor close (next turn end)"
   drained=$(main_drain "$home")
   assert_contains "$drained" 'which region?' "the successor's close must reach main's drain"
+  [ "$(printf '%s\n' "$drained" | grep -c "$(printf '\tsignal\tdemo.status\t')")" -eq 1 ] \
+    || fail "successor close: the close must be presented as exactly one wake:"$'\n'"$drained"
   watcher_live "$home" || fail "successor close: the next turn end left no watcher"
-  pass "host+hook: a successor close that lands during main's turn is delivered at the next turn end"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "successor close: the next turn end must leave exactly one arm:"$'\n'"$(home_arms "$home")"
+  stop_home_processes "$home"
+  pass "host+hook: a successor close during main's turn keeps the home watched and is delivered at the next turn end"
 }
 
 
