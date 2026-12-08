@@ -14,6 +14,7 @@ unavailable='fm-secret-run guard: cannot evaluate a secret-run command'
 # Every other payload field names the wrapper and must not count as scope.
 check() {
   local want=$1 active=$2 command=$3 reason=${4:-$expected} description=${5:-} rc=0
+  # shellcheck disable=SC2016 # literal JS; the template expands in node.
   printf '%s' "$command" | DUMMY_DESCRIPTION=$description "$node_bin" -e '
     const fs = require("node:fs");
     const dir = "/dummy/bin/fm-secret-run";
@@ -32,6 +33,7 @@ check() {
 }
 
 run='bin/fm-secret-run sm-platform smoke dev / --'
+# shellcheck disable=SC2016 # literal command text; never expanded here.
 expanded_run='"$root/bin/fm-secret-run" sm-platform smoke dev / --'
 for command in env 'command printenv' set 'declare -p' 'builtin export -p' \
     'wc -c </proc/self/environ' 'cat /proc/*/environ' 'ps auxe' 'ps -E' \
@@ -67,16 +69,19 @@ check 2 1 'env -i'
 check 0 1 'set -eu; export DUMMY=one; ps -ef; printf "%s" printenv'
 # Operands are never listing triggers: assignments, appends, subscripts,
 # compound arrays, positional parameters and attached ps option values.
+# shellcheck disable=SC2016 # literal command fixtures for the guard.
 for command in 'export PATH=/x:$PATH; make' 'export FOO=$(cat x)' 'declare -r X="$Y"' 'set -- "$@"' \
     'ps -p "$pid" -o rss=' 'export PATH="$HOME/bin:$PATH"; make' 'set -- -x "$@"' \
     'ps --pid="$pid" -o rss=' 'ps -p$$ -o rss=' 'set --' 'set --; make'; do
   check 0 1 "$command"
   check 0 '' "$run sh -c '$command'"
 done
+# shellcheck disable=SC2016 # literal command fixtures for the guard.
 for command in 'export PATH+=":$HOME/x"' 'declare m[j]="$v"' 'declare -a arr=("$a" "$b")' 'arr=("$a"); make'; do
   check 0 1 "$command"
   check 0 '' "$run bash -c '$command'"
 done
+# shellcheck disable=SC2016 # literal command fixture for the guard.
 check 2 1 'arr=($(printenv))'
 check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
@@ -91,6 +96,7 @@ done
 # Mentions of the wrapper outside a run are ordinary commands.
 mentions() {
   check 0 '' 'bash tests/fm-secret-run.test.sh'
+  # shellcheck disable=SC2016 # literal command fixture for the guard.
   check 0 '' 'for f in bin/fm-secret-run; do bash -n "$f"; done'
   check 0 '' 'git grep -n fm-secret-run -- docs/'
   check 0 '' 'grep -rn fm-secret-run -- bin tests'
@@ -98,6 +104,7 @@ mentions() {
   check 0 '' 'bin/fm-secret-run --help'
   check 0 '' 'printf "%s\n" printenv | xargs -0 grep fm-secret-run -- docs'
   check 0 '' $'bash tests/fm-secret-run.test.sh && git commit -F - <<\'EOF\'\nAdd wrapper\n\n`fm-secret-run sm-platform smoke dev / -- make`\nEOF'
+  # shellcheck disable=SC2016 # literal command fixture for the guard.
   check 0 '' '"$EDITOR" f; git commit -m "(fm-secret-run a b c d -- x)"'
   check 0 '' "bash -c \"\$X\"; printf '%s\n' '$run env'"
 }
