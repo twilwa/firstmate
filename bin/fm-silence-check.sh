@@ -9,7 +9,7 @@
 # through bin/fm-supervision-lib.sh and the age of its oldest unacknowledged
 # wake (the first row of state/.wake-queue). A home is silent while it needs
 # supervision and either its watcher beat or its oldest unacknowledged wake is
-# older than FM_SILENCE_WINDOW_SECONDS (900). A home that does not need
+# at least FM_SILENCE_WINDOW_SECONDS (900) old. A home that does not need
 # supervision is never silent. A home with no watcher beat at all is dated from
 # the first run that found none (state/.silence-alert-seen).
 #

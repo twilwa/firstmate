@@ -5,7 +5,7 @@ Nothing inside that session can report this, so `bin/fm-silence-check.sh` runs f
 
 ## What it reports
 
-A home is silent while it needs supervision (`fm_supervision_status` in `bin/fm-supervision-lib.sh`) and either of these is older than 15 minutes:
+A home is silent while it needs supervision (`fm_supervision_status` in `bin/fm-supervision-lib.sh`) and either of these is at least 15 minutes old:
 
 - its watcher beat, so nothing is watching its work;
 - its oldest unacknowledged wake, so something is watching but nobody is handling what it found.
