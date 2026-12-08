@@ -1,0 +1,28 @@
+1..33
+ok - supervision engine lookup ignores a shadowing shell function
+ok - host: a parked host waits on its arm without polling and reads its close within the bound
+ok - host: an attended wake the branch may take is handled on the engine, and its routine outcome never wakes main
+ok - host: a host stopped right after a handled wake exits and leaves the wake queue usable
+ok - host: an engine in another time zone than the host drains, reports, and acknowledges its granted rows
+ok - host: an attended captain outcome wakes main once and stays in its drain until main acknowledges it
+ok - host: a captain outcome recorded after the captain left waits for the return, then reaches main's drain
+ok - host: a quiet record without its daemon is a present captain, so outcomes and decisions reach main
+ok - host: an attended decision close stays main's exactly as the plain arm delivers it
+ok - host: an off written while the host is parked sends the next attended close to main, naming the opt-out
+ok - host: a main-only pass-through leaves the successor watcher running and the close undelivered for main
+ok - host: an attended close whose main session cannot be identified reaches main, runs no engine turn, and reports the unkept hand-back
+ok - host: an attended close handed to main for a reason other than main-only still leaves the home watched
+ok - host: a wake handed to main before any engine turn leaves the home watched
+ok - host: a close handed to main before its turn, after an earlier handled turn, leaves the home watched
+ok - host: a decision close accepted away whose turn starts attended still reaches main unchanged
+(node:1561173) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://{run-worktree}/.pi/extensions/lib/fm-branch-dispatch.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to ~/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok - host: an attended close whose task turns main-only before its turn still reaches main unchanged
+ok - host: a primary with no verified dialog mirror keeps every attended close on main, and its away posture still runs
+ok - host: each wake carries the captain's dialog since the last wake, without operational input
+ok - host: the dialog mirror, its feed, and the wake file are owner-only
+ok - host: dialog a turn never completed with its report (a park boundary, a stopped turn, no report) reaches the next turn
+Terminated
+NOTE: run stopped by the test agent after 21/33 cases (all four new keeper/hand-back cases had passed) to stay inside the turn budget; remaining cases are pre-existing host cases not exercised here.

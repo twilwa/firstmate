@@ -1,0 +1,28 @@
+
+========== S2c push via stub command channel carries the plain-words text exactly once ==========
+check exit=0
+check exit=0
+PUSH: Firstmate zeta has not handled anything since 2026-12-08 06:19 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+push count: 1
+
+========== S3c recovery close leaves another decision binding intact ==========
+bind other-source rc=0
+--- bindings before recovery:
+cat: /tmp/fm-lab.03VcPS/zeta/state/decision-bindings: Is a directory
+check exit=0
+--- bindings after recovery:
+cat: /tmp/fm-lab.03VcPS/zeta/state/decision-bindings: Is a directory
+
+========== S6 adversarial home path with an apostrophe and shell syntax ==========
+check exit=0
+second run exit=0
+RESULT: no PWNED/PWNED2 file created anywhere checked
+ids: silence-1796711999
+RESULT: lock released after run
+
+========== S8 lock: held by a live other run is skipped; held by a dead run is reclaimed ==========
+helper took lock pid 1358459
+check exit with live-held lock=0 ids=[]
+helper killed; lock left behind: .silence-alert.lock
+.silence-alert.lock.owner.J8VmKh
+check exit after dead owner=0 ids=[silence-1796712008]

@@ -1,0 +1,133 @@
+
+========== S1 dry run on an opted-in silent home (beat 20 min old, push channel configured) ==========
+the build box: would file a held call: Firstmate the build box is not responding - Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+the build box: would push: Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+the build box: the hold owner can file here
+dry-run exit=0
+RESULT: dry run changed nothing in the home
+RESULT: dry run sent no push
+
+========== S1b dry run with no tasks-axi on PATH (hold owner cannot run) ==========
+the build box: would file a held call: Firstmate the build box is not responding - Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+the build box: would push: Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+the build box: cannot file a held call: no compatible tasks-axi is on PATH
+dry-run exit=1
+
+========== S2 real run files one plain-words hold and pushes once ==========
+check exit=0
+silence task ids in backlog:
+silence-1796712318
+open-rc=0
+--- hold as the owner sees it (fm-tasks-axi show --full):
+task:
+  id: silence-1796712318
+  title: Firstmate the build box is not responding
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: "Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: firstmate
+  priority: "-"
+  created: 2026-12-07
+  closed: "-"
+  deps: none
+  links: none
+  body: "Captain hold set: 2026-12-08T06:45:20Z"
+--- episode record:
+since=1796711115
+task=silence-1796712318
+pushed=1
+filed=1
+--- stub push log:
+PUSH: Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+RESULT: hold carries no host path
+
+========== S2b second and third runs in the same episode (no duplicate hold, no second push) ==========
+check exit=0
+check exit=0
+silence task ids:
+silence-1796712318
+push count: 1
+the build box: silent; already filed silence-1796712318
+the build box: the hold owner can file here
+
+========== S3 home recovers (fresh beat) -> hold closed on evidence, record removed ==========
+bound unrelated source other-source rc=0
+the build box: would close the held call silence-1796712318: The silence check found Firstmate the build box healthy again at 2026-12-08 06:45 UTC: its monitoring is running and no notification has waited longer than 15 minutes.
+check exit=0
+open-rc=1
+RESULT: episode record removed
+--- closed task as recorded:
+task:
+  id: silence-1796712318
+  title: Firstmate the build box is not responding
+  state: done
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "Firstmate the build box has not handled anything since 2026-12-08 06:25 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: firstmate
+  priority: "-"
+  created: "-"
+  closed: 2026-12-07
+  deps: none
+  links: none
+  body: "Resolution recorded by fm-captain-hold.\nDecision digest: 61800d0cc3e2e7bb6634a6614dae53e66ed20201041b1bcb55f6d6ffa79807d9\nResolution mode: reconciled\nCaptain hold answered: 2026-12-08T06:45:20Z\n\nReconciliation evidence:\nThe silence check found Firstmate the build box healthy again at 2026-12-08 06:45 UTC: its monitoring is running and no notification has waited longer than 15 minutes."
+--- bindings file(s):
+decision-bindings
+post-recovery run exit=0 ids:
+silence-1796712318
+
+========== S3b silence returns -> a new episode files a new task id ==========
+check exit=0
+silence task ids:
+silence-1796712318
+silence-1796712342
+push count: 2
+
+========== S4 home that did not opt in, and a not-needed home ==========
+check exit=0
+beta: not enabled (no config/silence-alert)
+ids in non-opted home: []
+no silence state written
+check exit=0
+gamma: healthy
+ids in not-needed home: []
+
+========== S5 old unacknowledged wake behind newer queue rows, watcher beat fresh ==========
+check exit=0
+  hold_reason: "Firstmate delta has not handled anything since 2026-12-08 06:20 UTC (25 minutes): a notification has been waiting unhandled. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+
+========== S6 adversarial home path with an apostrophe and shell syntax ==========
+check exit=0
+RESULT: no file named PWNED or PWNED2 created
+ids: silence-1796712356
+lock released
+
+========== S7 overlapping runs on many homes in parallel (idempotent) ==========
+silence task ids after 5 parallel runs:
+silence-1796712363
+push count: 1
+
+========== S9 interrupted filing (record written, hold not yet filed) retries the same task ==========
+iota: would retry filing the held call silence-4242: Firstmate iota is not responding - Firstmate iota has not handled anything since 2026-12-08 06:26 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+check exit=0
+silence task ids:
+silence-4242
+since=1796711169
+task=silence-4242
+pushed=0
+filed=1
+
+========== S10 home that needs supervision but never beat: first run anchors, files nothing ==========
+check exit=0
+ids: []
+seen anchor written: 1796712375
+after anchor aged 1000s: exit=0 ids: [silence-1796712376]

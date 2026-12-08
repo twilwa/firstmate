@@ -1,0 +1,10 @@
+1..7
+ok - host+hook: a successor close during main's turn keeps the home watched and is delivered at the next turn end
+ok - host+hook: a turn end racing a successor replacement leaves one cycle and delivers the close once
+ok - host+hook: the keeper stops replacing a cycle that keeps closing at once and leaves the queue for the next park
+ok - host+hook: the keeper stands down when the session ends and leaves the kept cycle as is
+ok - host+hook: the keeper leaves a cycle stopped on purpose stopped
+ok - host+hook: the keeper replaces a left arm that closed on a wake before it adopted it
+ok - host+hook: the keeper never claims a left arm that ended without a wake
+FM_TEST_COMPLETE
+rc=0

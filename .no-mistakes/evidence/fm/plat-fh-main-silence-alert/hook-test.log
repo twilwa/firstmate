@@ -1,0 +1,27 @@
+1..35
+#!/usr/bin/env bash
+# The absolute target and guard prevent this shim from re-entering itself.
+ok - host+hook: a live successor does not replace delivery of an uncommitted main wake (writable notice)
+#!/usr/bin/env bash
+# The absolute target and guard prevent this shim from re-entering itself.
+ok - host+hook: a live successor does not replace delivery of an uncommitted main wake (unwritable notice)
+ok - host+hook: a main-only close after a handled turn restores inherited handling and rewakes main
+ok - host+hook: a refused inherited handling restore delivers a failure instead of silent success
+ok - host+hook: a driver returning to an idle worker is stale-handled while attended
+ok - host+hook: a driver returning to an idle worker is stale-handled while away
+ok - host+hook: boundary survives a lost continuation, retries, and transfers one watcher after acknowledgement
+ok - host+hook: pass-through survives a lost continuation, retries, and transfers one watcher after acknowledgement
+ok - host+hook: an acknowledged hand-back at the turn keeps its pass-through row
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-doorbell/state/.supervision-handoff.log: No such file or directory
+ok - host+hook: hand-back retry submits only to the idle owning pane without replacing human input
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.wvIl2b/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+ok - host+hook: hand-back retry submits only to the idle owning herdr pane without replacing human input
+NOTE: this full-file run was stopped by the test agent at 10/35 cases (none of them keeper cases) and replaced by hook-keeper-cases.log, which runs the seven keeper cases alone.

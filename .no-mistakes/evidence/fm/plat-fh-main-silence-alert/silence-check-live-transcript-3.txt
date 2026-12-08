@@ -1,0 +1,17 @@
+== S3c recovery close leaves another decision binding intact
+bound: other-source -> (any)
+bind other-source rc=0
+silent run exit=0
+--- bindings while silent:
+[other-source.origin]
+schema=fm-decision-binding.v1
+origin=(any)
+recovery run exit=0
+--- bindings after recovery close:
+[other-source.origin]
+schema=fm-decision-binding.v1
+origin=(any)
+[silence-check.origin]
+schema=fm-decision-binding.v1
+origin=(any)
+- [x] silence-1796712022 - Firstmate theta is not responding (repo: firstmate) (kind: captain) (done 2026-12-07) (hold: fm-hold-v1:Rmlyc3RtYXRlIHRoZXRhIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTA4IDA2OjIwIFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)

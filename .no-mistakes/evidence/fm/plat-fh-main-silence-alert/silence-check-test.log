@@ -1,0 +1,19 @@
+1..17
+ok - silence check: a stale watcher beat files one plain-words captain hold
+ok - silence check: an old unacknowledged wake files a hold even while the watcher beats
+ok - silence check: a healthy home and a home with nothing to watch file nothing
+ok - silence check: one silence episode files at most one hold
+ok - silence check: recovery closes the hold on recorded evidence and a later silence files anew
+ok - silence check: a recovery run that cannot read the hold keeps the episode and the next run closes it
+ok - silence check: a home that never beat is reported once it has gone the window without one
+ok - silence check: the opt-in push channel fires once per episode
+ok - silence check: the dry run prints what it would file and push and changes nothing
+ok - silence check: the dry run reports a hold owner that cannot file here
+ok - silence check: a home that did not opt in is never touched
+ok - silence check: a home path with an apostrophe and shell syntax is never run as code
+ok - silence check: the oldest unacknowledged wake counts wherever it sits in the queue
+ok - silence check: a returning need under the same old beat files a new task
+ok - silence check: an interrupted filing retries the same task
+ok - silence check: the push is recorded before it is sent
+ok - silence check: the check lock skips a live run, reclaims a dead one, and reports a lock it cannot take
+FM_TEST_COMPLETE
