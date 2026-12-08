@@ -44,6 +44,20 @@ function locate(tokens) {
     unresolvedWrapperOption: position.unresolvedWrapperOption || rest.unresolvedWrapperOption };
 }
 
+const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const psValueOption = /^(?:-[pouUgGtCqOs]|--(?:pid|ppid|format|sort|user|group|tty|sid|cols|columns|rows|width|lines|Group|User|quick-pid))$/;
+
+// The words that can select what a listing builtin or ps prints.
+function selectors(verb, args) {
+  if (verb === 'set') {
+    const end = args.findIndex(({ value, literal }) => literal && value === '--');
+    return end < 0 ? args : args.slice(0, end);
+  }
+  if (verb === 'ps') return args.filter((word, i) => !(i > 0 && args[i - 1].literal && psValueOption.test(args[i - 1].value)));
+  if (['declare', 'export', 'typeset'].includes(verb)) return args.filter(({ value }) => !assignment.test(value));
+  return args;
+}
+
 function shortFlag(words, flags) {
   return words.some(({ value }) => /^-[A-Za-z]+$/.test(value) && flags.test(value.slice(1)));
 }
@@ -97,20 +111,21 @@ function inspect(position, node, state, depth) {
     inspect(childPosition, node, state, depth + 1);
     return;
   }
+  const selected = selectors(verb, args);
   if (verb === 'printenv' || verb === 'env') state.deny = true;
   if (verb === 'set' && (args.length === 0 || args[0].value === '--' && args.length === 1
-      || shortFlag(args, /[xv]/) || hasTraceOption(args))) state.deny = true;
+      || shortFlag(selected, /[xv]/) || hasTraceOption(selected))) state.deny = true;
   if (['declare', 'export', 'typeset'].includes(verb)
-      && (shortFlag(args, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
-  if (verb === 'ps' && (shortFlag(args, /E/) || /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0]?.value ?? '')
-      || args.some(({ value }) => value === 'e'))) state.deny = true;
+      && (shortFlag(selected, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
+  if (verb === 'ps' && (shortFlag(selected, /E/) || /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0]?.value ?? '')
+      || selected.some(({ value }) => value === 'e'))) state.deny = true;
   if (verb === 'shopt' && args.some(({ value }) => /^-[A-Za-z]*o/.test(value))
       && args.some(({ value }) => traceOptions.includes(value))) state.deny = true;
   if (verb === 'setopt' && args.some(({ value }) => traceOptions.includes(value.toLowerCase().replaceAll('_', '')))) state.deny = true;
   if (verb === 'infisical' && args.some(({ value }) => value === 'export' || value === 'secrets')) state.deny = true;
   if (verb === 'eval' && args.every(({ literal }) => literal)) scan(args.map(({ value }) => value).join(' '), state, depth + 1);
   else if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset', 'shopt', 'setopt'].includes(verb)
-      && args.some(({ literal }) => !literal)) state.unknown = true;
+      && selected.some(({ literal }) => !literal)) state.unknown = true;
   if (shells.has(verb)) inspectShell(args, node, state, depth);
 }
 
