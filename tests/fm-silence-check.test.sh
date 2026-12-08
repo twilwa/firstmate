@@ -43,6 +43,13 @@ queue_row_aged() {  # <home> <seconds>
 
 run_check() { "$CHECK" "$@"; }
 
+# A tasks-axi that cannot run, ahead of the real one on PATH, so the hold
+# owner cannot establish whether a call is open.
+BROKEN_AXI="$TMP_ROOT/broken-axi"
+mkdir -p "$BROKEN_AXI"
+printf '#!/bin/sh\nexit 1\n' > "$BROKEN_AXI/tasks-axi"
+chmod +x "$BROKEN_AXI/tasks-axi"
+
 # Ids of tasks held for the captain (open, any lifecycle) in <home>.
 silence_tasks() {  # <home>
   grep -o 'silence-[0-9]*' "$1/data/backlog.md" 2>/dev/null | sort -u
@@ -130,6 +137,37 @@ test_recovery_closes_the_hold_with_evidence_and_ends_the_episode() {
   pass "silence check: recovery closes the hold on recorded evidence and a later silence files anew"
 }
 
+test_an_unreadable_hold_keeps_the_episode_for_the_next_run() {
+  local home task
+  home=$(make_silence_home open-unknown 1200)
+  run_check "$home" || fail "filing run failed"
+  task=$(silence_tasks "$home")
+  set_beat_age "$home" 5
+  if PATH="$BROKEN_AXI:$PATH" run_check "$home" 2>/dev/null; then
+    fail "a recovery run that could not read the hold reported success"
+  fi
+  [ -e "$home/state/.silence-alert" ] || fail "a recovery run that could not read the hold dropped the episode record"
+  hold_open "$home" "$task" || fail "a recovery run that could not read the hold changed it"
+  run_check "$home" || fail "the retry run failed"
+  hold_open "$home" "$task" && fail "the retry run left the silence hold open"
+  [ ! -e "$home/state/.silence-alert" ] || fail "the retry run left the episode record"
+  pass "silence check: a recovery run that cannot read the hold keeps the episode and the next run closes it"
+}
+
+test_a_home_without_any_beat_is_dated_from_its_first_sighting() {
+  local home full
+  home=$(make_silence_home never-beat 0)
+  rm -f "$home/state/.last-watcher-beat"
+  run_check "$home" || fail "the first run failed"
+  [ -z "$(silence_tasks "$home")" ] || fail "a home first seen without a beat filed a hold at once"
+  printf '%s\n' "$(( $(date +%s) - 960 ))" > "$home/state/.silence-alert-seen"
+  run_check "$home" || fail "the later run failed"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "a home without a beat for the whole window filed no hold"
+  full=$(task_full "$home" "$(silence_tasks "$home")")
+  assert_contains "$full" "(16 minutes)" "the hold must date the silence from the first run that saw no beat"
+  pass "silence check: a home that never beat is reported once it has gone the window without one"
+}
+
 test_push_reaches_the_command_channel_once_per_episode() {
   local home stub log
   log="$TMP_ROOT/push.log"
@@ -154,10 +192,22 @@ test_dry_run_reports_and_changes_nothing() {
   out=$(run_check --dry-run "$home") || fail "the dry run failed"
   assert_contains "$out" "would file a held call" "the dry run must say what it would file"
   assert_contains "$out" "would push" "the dry run must say what it would push"
+  assert_contains "$out" "the hold owner can file here" "the dry run must say the hold owner can file"
   [ -z "$(silence_tasks "$home")" ] || fail "the dry run filed a hold"
   [ ! -e "$home/state/.silence-alert" ] || fail "the dry run wrote the episode record"
   [ ! -s "$log" ] || fail "the dry run pushed"
   pass "silence check: the dry run prints what it would file and push and changes nothing"
+}
+
+test_dry_run_reports_a_hold_owner_that_cannot_file() {
+  local home out
+  home=$(make_silence_home dry-broken 1200)
+  if out=$(PATH="$BROKEN_AXI:$PATH" run_check --dry-run "$home" 2>/dev/null); then
+    fail "a dry run whose hold owner cannot run reported success"
+  fi
+  assert_contains "$out" "cannot file a held call" "the dry run must say real runs would fail to file"
+  [ -z "$(silence_tasks "$home")" ] || fail "the dry run filed a hold"
+  pass "silence check: the dry run reports a hold owner that cannot file here"
 }
 
 test_a_home_without_the_opt_in_is_untouched() {
@@ -176,6 +226,9 @@ fm_test_run \
   test_a_fresh_home_and_a_home_without_work_stay_quiet \
   test_one_hold_per_episode_even_after_the_owner_closes_it \
   test_recovery_closes_the_hold_with_evidence_and_ends_the_episode \
+  test_an_unreadable_hold_keeps_the_episode_for_the_next_run \
+  test_a_home_without_any_beat_is_dated_from_its_first_sighting \
   test_push_reaches_the_command_channel_once_per_episode \
   test_dry_run_reports_and_changes_nothing \
+  test_dry_run_reports_a_hold_owner_that_cannot_file \
   test_a_home_without_the_opt_in_is_untouched

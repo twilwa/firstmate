@@ -416,6 +416,28 @@ test_hand_back_before_an_engine_turn_keeps_the_home_watched() {
   pass "host: a wake handed to main before any engine turn leaves the home watched"
 }
 
+# The park takes over the successor a handled turn started, so a later close
+# handed back before its own turn is still kept: the earlier turn's successor
+# must not count as this close's.
+test_hand_back_after_a_handled_turn_keeps_the_next_close_watched() {
+  local home
+  home=$(make_home away-handled-then-off-kept away)
+  start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "handled then off: the host never started a watcher cycle"
+  append_status "$home" 'step one'
+  wait_until_deadline 60 handled_at_least "$home" 1 \
+    || fail "handled then off: the first wake was not handled: $(cat "$home/host.out"; cat "$home/state/.supervision-host.log")"
+  : > "$home/config/supervision-host-off"
+  append_status "$home" 'step two'
+  wait_until_deadline 60 host_exited "$home" || fail "handled then off: the second wake did not reach main"
+  assert_re '^supervision-host: the home no longer runs the supervision host' "$home/host.out" \
+    "fixture: the second close was not a host-off hand-back"
+  [ "$(engine_calls "$home")" -eq 1 ] || fail "handled then off: the engine ran for the second close"
+  assert_hand_back_keeps_the_home_watched "$home" "handled then off kept"
+  stop_home_processes "$home"
+  pass "host: a close handed to main before its turn, after an earlier handled turn, leaves the home watched"
+}
+
 
 # The captain returns after the loop accepted a decision close away but before
 # its turn starts: the turn meets the attended rule, so the close still reaches
@@ -1057,6 +1079,7 @@ fm_test_run \
   test_attended_close_with_unidentified_main_session_passes_to_main \
   test_attended_pass_through_for_any_reason_keeps_the_home_watched \
   test_hand_back_before_an_engine_turn_keeps_the_home_watched \
+  test_hand_back_after_a_handled_turn_keeps_the_next_close_watched \
   test_close_accepted_away_that_turns_attended_passes_to_main \
   test_attended_close_that_turns_main_only_before_its_turn_passes_to_main \
   test_primary_without_a_verified_mirror_runs_away_only \

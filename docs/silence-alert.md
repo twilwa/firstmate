@@ -11,6 +11,7 @@ A home is silent while it needs supervision (`fm_supervision_status` in `bin/fm-
 - its oldest unacknowledged wake, so something is watching but nobody is handling what it found.
 
 A home that does not need supervision is never silent.
+A home with no watcher beat at all is dated from the first check run that found none, so it is reported once it has gone 15 minutes without one.
 The second condition matters because a home whose watcher keeps running while its session is deaf keeps a fresh beat.
 
 For each silence episode the check files one captain hold in the affected home through `bin/fm-captain-hold.sh`, so the call appears on the owner's held-call list, and in a secondmate home it also reaches the parent channel through that script.
@@ -24,13 +25,14 @@ The check is disabled by default.
 A home opts in by creating `config/silence-alert` ([configuration](configuration.md#silence-alert-configsilence-alert) owns its lines), and the operator installs a timer that runs the check for the homes it should watch.
 Both steps are deliberate, so a fleet update installs the script without enabling anything.
 
-Review a home first with a dry run, which prints what would be filed, pushed, or closed and changes nothing:
+Review a home first with a dry run, which prints what would be filed, pushed, or closed, and whether the hold owner can file in that home, and changes nothing:
 
 ```sh
 bin/fm-silence-check.sh --dry-run ~/firstmate ~/secondmates/<mate>
 ```
 
 To run it every five minutes as a user-level systemd timer, copy [`examples/fm-silence-check.service`](examples/fm-silence-check.service) and [`examples/fm-silence-check.timer`](examples/fm-silence-check.timer) into `~/.config/systemd/user/`, set the service's `ExecStart` to this checkout and the homes to watch, then run `systemctl --user daemon-reload` and `systemctl --user enable --now fm-silence-check.timer`.
+The timer does not run with your shell's environment, so the service sets `Environment=PATH` to directories that resolve `tasks-axi` and `jq`; without them every real run fails to file, and a dry run under the same PATH reports it.
 One timer can list every home on the machine; each home keeps its own episode record and lock, so overlapping runs never file twice.
 
 ## Pushing the alert
@@ -43,6 +45,6 @@ The push reuses the shared notifier (`bin/fm-alert-notify-lib.sh`), so it is bou
 
 - The check sees only the homes its timer lists, on the machine where the timer runs.
 - A silence shorter than the window, or between two timer runs, is not reported.
-- Restarting the session is left to the owner; the check never touches a session, a watcher, or any other state of the home besides its own record and the hold.
+- Restarting the session is left to the owner; the check never touches a session, a watcher, or any other state of the home besides its own records and the hold.
 
-`tests/fm-silence-check.test.sh` covers filing, either condition, the not-needed home, one hold per episode, the evidence-backed close, the push, the dry run, and a home that did not opt in.
+`tests/fm-silence-check.test.sh` covers filing, either condition, a home that never beat, the not-needed home, one hold per episode, the evidence-backed close and its retry when the hold cannot be read, the push, the dry run and its hold-owner probe, and a home that did not opt in.

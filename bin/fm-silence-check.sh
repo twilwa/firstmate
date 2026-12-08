@@ -10,12 +10,14 @@
 # wake (the first row of state/.wake-queue). A home is silent while it needs
 # supervision and either its watcher beat or its oldest unacknowledged wake is
 # older than FM_SILENCE_WINDOW_SECONDS (900). A home that does not need
-# supervision is never silent.
+# supervision is never silent. A home with no watcher beat at all is dated from
+# the first run that found none (state/.silence-alert-seen).
 #
 # One silence episode files one captain hold in the affected home through
 # bin/fm-captain-hold.sh (task silence-<episode start epoch>), in plain words.
-# The episode record state/.silence-alert is this script's only state; while it
-# exists no second hold is filed, even if the owner closed the first one. When
+# The episode record state/.silence-alert and that first-seen date are this
+# script's only state; while the record exists no second hold is filed, even if
+# the owner closed the first one. When
 # the home is healthy again (or no longer needs supervision), the episode ends:
 # a still-open hold is closed through the hold owner's evidence-backed
 # reconcile close under the bound source id silence-check, never through an
@@ -28,8 +30,10 @@
 # the same plain-words alert is pushed through them at most once per episode.
 # An empty file files the hold only.
 #
-# --dry-run prints what each home would file, push, or close, and changes
-# nothing: no hold, no push, no record, no lock.
+# --dry-run prints what each home would file, push, or close, and whether the
+# hold owner can run here (jq and tasks-axi on PATH, the backlog readable), and
+# changes nothing: no hold, no push, no record, no lock. It exits 1 when the hold
+# owner cannot run, because real runs would then fail to file.
 #
 # A home whose check is already running in another process is skipped, so
 # overlapping timer runs are idempotent. Exit status: 0, or 1 when any home's
@@ -63,6 +67,31 @@ captain() {  # <home> <args...>
     "$SCRIPT_DIR/fm-captain-hold.sh" "$@"
 }
 
+home_label() {  # <home>
+  local label
+  label=$(sed -n 's/^label=//p' "$1/config/silence-alert" 2>/dev/null | head -n 1)
+  [ -n "$label" ] || { label=${1%/}; label=${label##*/}; }
+  printf '%s\n' "$label"
+}
+
+# Whether the hold owner can file here, without filing: an absent task reads 3.
+probe_home() {  # <home>
+  local label tool rc
+  [ -f "$1/config/silence-alert" ] || return 0
+  label=$(home_label "$1")
+  for tool in jq tasks-axi; do
+    command -v "$tool" >/dev/null 2>&1 && continue
+    printf '%s: cannot file a held call: %s is not on PATH\n' "$label" "$tool"
+    return 1
+  done
+  captain "$1" open silence-probe --distinguish-absent >/dev/null
+  rc=$?
+  case "$rc" in
+    0|1|3) printf '%s: the hold owner can file here\n' "$label" ;;
+    *) printf '%s: cannot file a held call: the hold owner could not read the backlog\n' "$label"; return 1 ;;
+  esac
+}
+
 record_get() {  # <record> <key>
   sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
 }
@@ -77,7 +106,7 @@ record_write() {  # <record> <since> <task> <pushed>
 
 check_home() {  # <home>
   local home=$1 state config label directives now beat_m oldest beat_stale=0 queue_stale=0
-  local since what text title task pushed record evidence evfile lock lock_m
+  local since what text title task pushed record evidence evfile lock lock_m seen anchored=0 open_rc
   state="$home/state"
   config="$home/config/silence-alert"
   label=${home%/}
@@ -87,10 +116,10 @@ check_home() {  # <home>
     return 0
   fi
   [ -d "$state" ] || { printf '%s: no state directory; skipped\n' "$label" >&2; return 1; }
-  label=$(sed -n 's/^label=//p' "$config" | head -n 1)
-  [ -n "$label" ] || { label=${home%/}; label=${label##*/}; }
+  label=$(home_label "$home")
   directives=$(fm_alert_channels "$config" | grep -v '^label=' || true)
   record="$state/.silence-alert"
+  seen="$state/.silence-alert-seen"
   lock="$state/.silence-alert.lock"
   now=$(date +%s)
   if [ "$DRY" -eq 0 ]; then
@@ -108,9 +137,20 @@ check_home() {  # <home>
   fm_supervision_status "$state" "$WINDOW"
   if [ "$FM_SUP_NEEDED" = true ]; then
     if [ "$FM_SUP_WATCHER_FRESH" = false ]; then
-      beat_stale=1
       beat_m=$(fm_sup_stat_mtime "$state/.last-watcher-beat")
-      case "$beat_m" in ''|*[!0-9]*) beat_m=$now ;; esac
+      case "$beat_m" in
+        ''|*[!0-9]*)
+          anchored=1
+          beat_m=$(cat "$seen" 2>/dev/null)
+          case "$beat_m" in
+            ''|*[!0-9]*)
+              beat_m=$now
+              [ "$DRY" -eq 1 ] || printf '%s\n' "$now" > "$seen" || return 1
+              ;;
+          esac
+          ;;
+      esac
+      [ $((now - beat_m)) -lt "$WINDOW" ] || beat_stale=1
     fi
     oldest=
     [ ! -s "$state/.wake-queue" ] || IFS="$(printf '\t')" read -r oldest _ < "$state/.wake-queue" || true
@@ -119,6 +159,7 @@ check_home() {  # <home>
       *) [ $((now - oldest)) -lt "$WINDOW" ] || queue_stale=1 ;;
     esac
   fi
+  [ "$DRY" -eq 1 ] || [ "$anchored" -eq 1 ] || rm -f "$seen"
 
   if [ "$beat_stale" -eq 0 ] && [ "$queue_stale" -eq 0 ]; then
     [ -f "$record" ] || { [ "$DRY" -eq 0 ] || printf '%s: healthy\n' "$label"; return 0; }
@@ -132,7 +173,19 @@ check_home() {  # <home>
       printf '%s: would close the held call %s: %s\n' "$label" "$task" "$evidence"
       return 0
     fi
-    if [ -n "$task" ] && captain "$home" open "$task" >/dev/null 2>&1; then
+    open_rc=1
+    if [ -n "$task" ]; then
+      captain "$home" open "$task" >/dev/null
+      open_rc=$?
+    fi
+    case "$open_rc" in
+      0|1) ;;
+      *)
+        printf '%s: could not tell whether the held call %s is still open; retrying next run\n' "$label" "$task" >&2
+        return 1
+        ;;
+    esac
+    if [ "$open_rc" -eq 0 ]; then
       evfile=$(mktemp "$state/.silence-alert-evidence.XXXXXX") || return 1
       printf '%s\n' "$evidence" > "$evfile"
       if ! captain "$home" bind "$SOURCE_ID" >/dev/null \
@@ -193,5 +246,6 @@ check_home() {  # <home>
 rc=0
 for home in "$@"; do
   ( check_home "$home" ) || rc=1
+  [ "$DRY" -eq 0 ] || probe_home "$home" || rc=1
 done
 exit "$rc"

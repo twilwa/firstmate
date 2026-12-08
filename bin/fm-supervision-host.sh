@@ -955,14 +955,16 @@ keep_left_successor() {
 # Hand a close to main before any successor took it over for an engine turn
 # with a successor cycle left running and kept, the way the main-only
 # pass-through leaves one. A close whose successor already took it for a turn
-# returns 1 and keeps the stop-and-downtime hand-back: a successor restarted
-# after that handling announced the close again at the next park
-# (docs/supervision-host.md "Failure direction"). Otherwise return what
+# (this close's successor is running) returns 1 and keeps the
+# stop-and-downtime hand-back: a successor restarted after that handling
+# announced the close again at the next park (docs/supervision-host.md
+# "Failure direction"). The park clears the successor it takes over, so a
+# previous close's turn never counts. Otherwise return what
 # leave_successor_for_main returns: 1 when nothing was left, so the caller stops
 # what remains, and 2 when the left successor runs but the marker could not be
 # set.
 keep_for_main() {
-  [ -z "$SUCCESSOR_PID" ] && [ -z "$SUCCESSOR_GENERATION" ] || return 1
+  [ -z "$SUCCESSOR_PID" ] || return 1
   leave_successor_for_main
 }
 

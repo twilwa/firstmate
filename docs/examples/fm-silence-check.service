@@ -1,9 +1,12 @@
 # Copy to ~/.config/systemd/user/fm-silence-check.service and set ExecStart to
 # this checkout's bin/fm-silence-check.sh followed by every home to watch.
 # Each listed home must also opt in with its own config/silence-alert.
+# Set PATH so it resolves tasks-axi and jq; the user manager does not use your
+# shell's PATH.
 [Unit]
 Description=Firstmate silence check
 
 [Service]
 Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/firstmate/bin/fm-silence-check.sh %h/firstmate
