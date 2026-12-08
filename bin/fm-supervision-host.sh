@@ -741,11 +741,28 @@ retire_successor() {
   "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || true
 }
 
-# Hand the close to main: stop the successor cycle, print the close, why, and
-# any further "supervision-host:" lines, and exit.
+# Hand the close to main: print the close, why, and any further
+# "supervision-host:" lines, and exit. On Claude the home stays watched
+# (keep_for_main); elsewhere, or when that cannot be arranged, the successor
+# cycle stops and main's next arm delivers the close from downtime.
 exit_to_main() {  # <why> [further lines]
   acknowledged_handback "supervision-host: $1" "${2:-}"
   local lines=${2:-} rc=0
+  if [ "$PRIMARY" = claude ]; then
+    keep_for_main
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      log_line "to-main	$1"
+      emit "supervision-host: $1" "$lines"
+      exit 0
+    fi
+    if [ "$rc" -eq 2 ]; then
+      log_line "to-main	downtime-unrestored	$1"
+      printf 'watcher: FAILED - the hand-back to main could not restore watcher downtime\n'
+      exit 1
+    fi
+    rc=0
+  fi
   retire_successor
   if [ -n "$SUCCESSOR_GENERATION" ] \
     && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
@@ -933,6 +950,24 @@ keep_left_successor() {
   kill -TERM "$pid" 2>/dev/null || true
   disown "$pid" 2>/dev/null || true
   log_line "keep-unverified	arm=$arm"
+}
+
+# Hand a close to main with a successor cycle left running and kept: the
+# successor this turn already started when there is one, handed back as already
+# announced (as the main-only turn path does), otherwise a new one from
+# downtime. Return 1 when nothing was left, so the caller stops what remains,
+# and 2 when the left successor runs but the recovery marker could not be set.
+keep_for_main() {
+  if [ -n "$SUCCESSOR_PID" ]; then
+    detach_successor || return 1
+    if [ -n "$SUCCESSOR_GENERATION" ] \
+      && ! fm_recovery_marker_handback "$STATE/.watcher-down" >/dev/null 2>&1; then
+      return 2
+    fi
+    keep_left_successor
+    return 0
+  fi
+  leave_successor_for_main
 }
 
 # Main receives this close only on downtime, even when a preceding engine
@@ -1344,7 +1379,9 @@ while :; do
     if ! attended_acceptor "$(printf '%s\n' "$REASON" | head -n 1)"; then
       log_line "pass-through	attended	$ATTENDED_WHY	$(printf '%s\n' "$REASON" | head -n 1)"
       acknowledged_handback
-      if [ "$ATTENDED_WHY" = main-only ]; then
+      # Claude keeps the home watched for every attended hand-back
+      # (keep_left_successor); other primaries only for a main-only close.
+      if [ "$ATTENDED_WHY" = main-only ] || [ "$PRIMARY" = claude ]; then
         leave_successor_for_main
         PASS_THROUGH_RC=$?
         if [ "$PASS_THROUGH_RC" -eq 2 ]; then

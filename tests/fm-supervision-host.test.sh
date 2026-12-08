@@ -366,6 +366,58 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
 }
 
 
+# Every close the host hands to main, whatever the reason, leaves the home
+# watched: a rewake that never reaches main must not leave nobody watching.
+# The cycle is the one recorded for the next park to take over.
+assert_hand_back_keeps_the_home_watched() {  # <home> <label>
+  local arm
+  watcher_live "$1" || fail "$2: the hand-back left the home unwatched: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
+  arm=$(cut -f1 "$1/state/.supervision-host-left" 2>/dev/null)
+  [ -n "$arm" ] && kill -0 "$arm" 2>/dev/null \
+    || fail "$2: the cycle left for main is not recorded for the next park: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
+}
+
+test_attended_pass_through_for_any_reason_keeps_the_home_watched() {
+  local home
+  home=$(make_home attended-unidentified-kept attended)
+  FM_HOME="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" PATH="$home/fakebin:$PATH" \
+    "$FAKE_CLAUDE" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
+      mkdir -p "$FM_HOME/proc/$$"
+      printf "%s (claude) S\n" "$$" > "$FM_HOME/proc/$$/stat"
+      printf "claude\0" > "$FM_HOME/proc/$$/cmdline"
+      export FM_PROC_ROOT_OVERRIDE="$FM_HOME/proc"
+      "$0" park > "$FM_HOME/host.out" 2>&1
+      printf "%s\n" "$?" > "$FM_HOME/host.rc"
+      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
+    ' "$HOST" 2>> "$home/claude.err" &
+  wait_until 150 watcher_live "$home" || fail "unidentified kept: the host never started a watcher cycle: $(cat "$home/host.out")"
+  append_status "$home" 'step one'
+  wait_until_deadline 60 host_exited "$home" || fail "unidentified kept: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
+  assert_re '	pass-through	attended	the main session could not be identified	signal:' "$home/state/.supervision-host.log" \
+    "fixture: the close was not an unidentified-session pass-through"
+  assert_hand_back_keeps_the_home_watched "$home" "unidentified kept"
+  stop_home_processes "$home"
+  pass "host: an attended close handed to main for a reason other than main-only still leaves the home watched"
+}
+
+test_engine_failure_hand_back_keeps_the_home_watched() {
+  local home
+  home=$(make_home attended-engine-failure-kept attended)
+  echo fail > "$home/stub-mode"
+  start_session "$home"
+  park_again "$home"
+  append_status "$home" 'first'
+  wait_until_deadline 60 host_exited "$home" || fail "engine failure kept: the engine error did not hand the wake back"
+  assert_re '^supervision-host: the supervision session could not take this wake: the engine turn failed \(exit 3\); this wake is yours$' \
+    "$home/host.out" "fixture: the close was not an engine-failure hand-back"
+  assert_hand_back_keeps_the_home_watched "$home" "engine failure kept"
+  stop_home_processes "$home"
+  pass "host: a wake the supervision session could not take is handed to main with the home still watched"
+}
+
+
 # The captain returns after the loop accepted a decision close away but before
 # its turn starts: the turn meets the attended rule, so the close still reaches
 # main exactly as the arm printed it instead of being scoped to nothing.
@@ -1004,6 +1056,8 @@ fm_test_run \
   test_off_written_while_parked_passes_the_next_attended_close_to_main \
   test_main_only_pass_through_leaves_the_successor_watcher_running \
   test_attended_close_with_unidentified_main_session_passes_to_main \
+  test_attended_pass_through_for_any_reason_keeps_the_home_watched \
+  test_engine_failure_hand_back_keeps_the_home_watched \
   test_close_accepted_away_that_turns_attended_passes_to_main \
   test_attended_close_that_turns_main_only_before_its_turn_passes_to_main \
   test_primary_without_a_verified_mirror_runs_away_only \

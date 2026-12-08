@@ -269,6 +269,7 @@ A primary outside both, an unavailable pane, or a blocked composer keeps its wat
 A failed watcher restart or a terminated retry owner is not a guarantee of continued supervision.
 [verification/supervision.md](verification/supervision.md#supervision-host) owns the dated live results and verification entry points for both transports.
 All other primaries and the host-off Stop path retain their existing behavior, without retries or successor keeping.
+On the host-off Claude Stop path, the detached handling successor stays one-shot and the next Stop's arm attaches to whatever cycle runs rather than taking it over, so a successor that closes during main's turn leaves the home unwatched until main's next turn end; the [silence alert](silence-alert.md) reports a wake left unhandled that long.
 
 ## Failure direction
 

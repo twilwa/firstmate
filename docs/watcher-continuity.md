@@ -244,7 +244,7 @@ When the turn-end guard has blocked a Claude Stop as blind and the home still ha
 Run it from the primary home with `FM_HOME` set, as a harness-tracked background task (the Bash tool's background mode), never through `nohup`, `&`, or a foreground call, with this session's Stop payload on stdin:
 
 ```sh
-printf '%s' '{"hook_event_name":"Stop","session_id":"<this session id>"}' | bin/fm-claude-stop-autoarm.sh
+printf '%s' '{"hook_event_name":"Stop","session_id":"<this session id>","stop_hook_active":true}' | bin/fm-claude-stop-autoarm.sh
 ```
 
 The run takes the same single-flight generation claim a real Stop firing takes, so a real firing during its park stands aside rather than starting a second owner, and the run itself stands aside while another claim is open.

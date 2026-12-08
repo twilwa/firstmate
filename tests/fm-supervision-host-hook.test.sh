@@ -585,6 +585,92 @@ test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end() {
 }
 
 
+# A turn end that lands while the successor has just closed, before or during
+# the replacement's launch, must still leave one cycle and deliver the close
+# once: the next park stops the keeper, which never leaves an unrecorded
+# replacement behind, then takes over whatever the record names.
+test_turn_end_racing_a_successor_replacement_leaves_one_cycle() {
+  local home drained
+  home=$(make_primary_home hook-keep-race)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep race: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep race: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep race (first)"
+  main_drain "$home" >/dev/null
+  # shellcheck disable=SC2086 # the printed acknowledgement arguments
+  [ -z "$MAIN_ACK" ] || FM_HOME="$home" "$FAKE_CLAUDE" -c '"$0" "$@" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh" $MAIN_ACK \
+    || fail "keep race: main's acknowledgement failed: $MAIN_ACK"
+  append_status "$home" 'which region?' needs-decision
+  turn_end "$home"
+  wait_until_deadline 60 hook_exited "$home" || fail "keep race: the turn end never delivered the close: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep race (turn end)"
+  drained=$(main_drain "$home")
+  assert_contains "$drained" 'which region?' "keep race: the racing close must reach main's drain"
+  [ "$(printf '%s\n' "$drained" | grep -c "$(printf '\tsignal\tdemo.status\t')")" -eq 1 ] \
+    || fail "keep race: the close must be presented as exactly one wake:"$'\n'"$drained"
+  sleep 2
+  watcher_live "$home" || fail "keep race: the turn end left no watcher"
+  [ "$(home_arms "$home" | grep -c .)" -eq 1 ] \
+    || fail "keep race: the turn end must leave exactly one arm:"$'\n'"$(home_arms "$home")"
+  stop_home_processes "$home"
+  pass "host+hook: a turn end racing a successor replacement leaves one cycle and delivers the close once"
+}
+
+
+# A kept cycle that closes at once, again and again, is not supervision: the
+# keeper stops replacing it after the configured number of fast closes and
+# leaves the durable queue for the next park.
+test_keeper_stops_replacing_after_repeated_fast_closes() {
+  local home i watcher
+  home=$(make_primary_home hook-keep-fast)
+  FM_SUPERVISION_KEEP_FAST_SECONDS=600 FM_SUPERVISION_KEEP_FAST_LIMIT=2 start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep fast: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep fast: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep fast"
+  for i in 1 2 3; do
+    watcher=$(cat "$home/state/.watch.lock/pid")
+    append_status "$home" "decision $i?" needs-decision
+    wait_until_deadline 60 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: cycle $i did not close on its event"
+    [ "$i" -eq 3 ] && break
+    wait_until 150 watcher_live "$home" || fail "keep fast: close $i was not replaced: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  done
+  wait_until 100 grep -q 'keep-stopped' "$home/state/.supervision-handoff.log" \
+    || fail "keep fast: repeated fast closes did not stop the keeper: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  wait_until 50 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" || fail "keep fast: the stopped keeper left its owner record"
+  sleep 2
+  ! watcher_live "$home" || fail "keep fast: the keeper replaced a cycle after it stopped"
+  assert_grep 'demo.status' "$home/state/.wake-queue" "keep fast: the last close must stay queued for the next park"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper stops replacing a cycle that keeps closing at once and leaves the queue for the next park"
+}
+
+
+# The keeper stands down once the session no longer owns the home, leaving the
+# cycle it kept as is for whoever owns supervision next.
+test_keeper_stands_down_when_the_session_ends() {
+  local home watcher
+  home=$(make_primary_home hook-keep-session-ends)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "keep session: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "keep session: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "keep session"
+  [ -s "$home/state/.supervision-handoff-owner" ] || fail "fixture: the hand-back left no keeper"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  : > "$home/session.stop"
+  wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
+    || fail "keep session: the keeper outlived the session that owned the home"
+  kill -0 "$watcher" 2>/dev/null || fail "keep session: the keeper tore down the cycle it kept"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper stands down when the session ends and leaves the kept cycle as is"
+}
+
+
 # The live loop (2026-10-07): the successor a main-only pass-through leaves
 # for main shared the Stop hook's process group, so Claude's teardown of that
 # group after the exit-2 rewake stopped it mid-turn. The stop published
@@ -747,6 +833,9 @@ fm_test_run \
   test_successor_left_at_the_turn_survives_the_hook_process_group_teardown \
   test_claude_stop_hook_notifies_when_at_turn_downtime_write_fails \
   test_successor_close_during_main_turn_is_delivered_at_the_next_turn_end \
+  test_turn_end_racing_a_successor_replacement_leaves_one_cycle \
+  test_keeper_stops_replacing_after_repeated_fast_closes \
+  test_keeper_stands_down_when_the_session_ends \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
   test_a_park_stopped_mid_take_over_leaves_the_take_over_to_the_next_park \
