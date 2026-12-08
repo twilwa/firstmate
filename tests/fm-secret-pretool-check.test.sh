@@ -55,7 +55,7 @@ check 0 '' "printf '%s' 'fm-secret-run' && env"
 check 2 '' "python3 -I $run printenv"
 check 2 '' "$expanded_run printenv"
 check 0 '' "$expanded_run true"
-check 2 '' "eval '$run printenv'" "$unavailable"
+check 2 '' "eval '$run printenv'"
 for prefix in time 'time -p' nice 'nice -n 5' 'stdbuf -oL' 'xargs -0' 'xargs -n 1' 'env -u DEBUG' \
     'FOO=1 command' 'sudo -u dummy' 'timeout -s TERM 3'; do
   check 2 '' "$prefix $run printenv"
@@ -67,29 +67,41 @@ check 2 1 'env -i'
 check 0 1 'set -eu; export DUMMY=one; ps -ef; printf "%s" printenv'
 check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
-check 2 '' "$run bash -c '" "$unavailable"
-outside() {
+check 2 '' "$run \"\$CONSUMER\"" "$unavailable"
+
+# Line continuations join words before the command word is found.
+for active in '' 1; do
+  check 2 "$active" $'bin/fm-secret-run sm-platform smoke dev / \\\n-- printenv'
+  check 2 "$active" $'bin/fm-secret-run sm-platform smoke dev / -- \\\nprintenv'
+done
+
+# Mentions of the wrapper outside a run are ordinary commands.
+mentions() {
   check 0 '' 'bash tests/fm-secret-run.test.sh'
+  check 0 '' 'for f in bin/fm-secret-run; do bash -n "$f"; done'
   check 0 '' 'git grep -n fm-secret-run -- docs/'
   check 0 '' 'grep -rn fm-secret-run -- bin tests'
   check 0 '' 'git log --oneline -S fm-secret-run -- bin'
   check 0 '' 'bin/fm-secret-run --help'
   check 0 '' 'printf "%s\n" printenv | xargs -0 grep fm-secret-run -- docs'
-  check 0 '' 'for f in bin/fm-secret-run; do bash -n "$f"; done'
-  check 0 '' 'ls' "$expected" "list $run env files"
+  check 0 '' $'bash tests/fm-secret-run.test.sh && git commit -F - <<\'EOF\'\nAdd wrapper\n\n`fm-secret-run sm-platform smoke dev / -- make`\nEOF'
+  check 0 '' '"$EDITOR" f; git commit -m "(fm-secret-run a b c d -- x)"'
+  check 0 '' "bash -c \"\$X\"; printf '%s\n' '$run env'"
 }
-outside
+mentions
+check 0 '' 'ls' "$expected" "list $run env files"
 
-# Copy the hook without its classifier. Verify both sides of the failure
-# policy, including a wrapped invocation.
+# Copy the hook without its classifier: refuse only with the active marker or
+# when the command text names the wrapper.
 cp -- "$hook" "$scratch/hook"
 hook=$scratch/hook
+broken='fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs'
 check 0 '' 'printenv'
-check 2 1 'true' "$unavailable"
-check 2 '' "$run true" "$unavailable"
-check 2 '' "python3 $run env" "$unavailable"
-check 2 '' "time -p $run make" "$unavailable"
-check 2 '' "env -u DEBUG $run make" "$unavailable"
-outside
+check 0 '' 'bash tests/fm-secret-pretool-check.test.sh'
+check 0 '' 'ls' "$expected" "list $run env files"
+check 2 1 'true' "$broken"
+check 2 '' "$run true" "$broken"
+check 2 '' "python3 $run env" "$broken"
+check 2 '' 'git grep -n fm-secret-run -- docs/' "$broken"
 
 printf 'ok: secret-run Bash hook\n'

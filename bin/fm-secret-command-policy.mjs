@@ -1,8 +1,9 @@
-// Claude Bash PreToolUse policy for accidental disclosure inside a secret run;
-// the hook decides scope. Never execute shell text.
+// Claude Bash PreToolUse policy for accidental disclosure inside a secret run.
+// A command is in scope with FM_SECRET_RUN_ACTIVE=1 or when it invokes
+// fm-secret-run as a command word. Never execute shell text.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { commandPosition, Lexer, splitProgram } from './fm-arm-command-policy.mjs';
+import { commandPosition, Lexer, normalizeLineContinuations, splitProgram } from './fm-arm-command-policy.mjs';
 
 const shells = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh']);
 const reserved = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!']);
@@ -24,7 +25,6 @@ function prefixArgument(verb) {
   return Object.hasOwn(prefixOptions, verb) ? prefixOptions[verb] : /^python[0-9.]*$/.test(verb) ? /^-[WX]$/ : null;
 }
 
-// The same command-word rule as the hook's scope recognizer.
 function locate(tokens) {
   const position = commandPosition(tokens);
   const verb = name(position.command);
@@ -53,7 +53,7 @@ function scan(source, state, depth) {
     state.unknown = true;
     return;
   }
-  const { tokens, error } = new Lexer(source).tokenize();
+  const { tokens, error } = new Lexer(normalizeLineContinuations(source)).tokenize();
   state.unknown ||= Boolean(error);
   for (const token of tokens) {
     if (token.type === 'group') scan(token.content, state, depth + 1);
@@ -83,12 +83,9 @@ function inspect(position, node, state, depth) {
   }
   if (isWrapper(command)) {
     const split = args.findIndex(({ value, literal }) => literal && value === '--');
-    if (split < 0) {
-      state.unknown ||= args.some(({ literal }) => !literal);
-      return;
-    }
-    if (!args[split + 1]) return;
-    if (depth > 24) {
+    if (split < 0 ? args.every(({ literal }) => literal) : !args[split + 1]) return;
+    state.inside = true;
+    if (split < 0 || depth > 24) {
       state.unknown = true;
       return;
     }
@@ -111,7 +108,8 @@ function inspect(position, node, state, depth) {
       && args.some(({ value }) => traceOptions.includes(value))) state.deny = true;
   if (verb === 'setopt' && args.some(({ value }) => traceOptions.includes(value.toLowerCase().replaceAll('_', '')))) state.deny = true;
   if (verb === 'infisical' && args.some(({ value }) => value === 'export' || value === 'secrets')) state.deny = true;
-  if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset', 'shopt', 'setopt'].includes(verb)
+  if (verb === 'eval' && args.every(({ literal }) => literal)) scan(args.map(({ value }) => value).join(' '), state, depth + 1);
+  else if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset', 'shopt', 'setopt'].includes(verb)
       && args.some(({ literal }) => !literal)) state.unknown = true;
   if (shells.has(verb)) inspectShell(args, node, state, depth);
 }
@@ -151,6 +149,6 @@ function inspectShell(args, node, state, depth) {
 const payload = JSON.parse(readFileSync(0, 'utf8'));
 const source = payload?.tool_input?.command;
 if (typeof source !== 'string' || !source) process.exit(1);
-const state = { deny: false, unknown: false };
+const state = { inside: process.env.FM_SECRET_RUN_ACTIVE === '1', deny: false, unknown: false };
 scan(source, state, 0);
-console.log(state.deny ? 'deny' : state.unknown ? 'unknown' : 'allow');
+console.log(!state.inside ? 'allow' : state.deny ? 'deny' : state.unknown ? 'unknown' : 'allow');
