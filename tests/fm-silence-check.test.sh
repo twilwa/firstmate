@@ -4,6 +4,7 @@
 # bin/fm-captain-hold.sh and tasks-axi, its de-duplication and evidence-backed
 # self-close, the push through a stub command channel, and the dry run. No real
 # notifier or owner app is ever invoked: the only channel is a stub script.
+# shellcheck disable=SC2016 # the stub's $1 expands when the stub runs
 set -u
 
 # shellcheck source=tests/lib.sh

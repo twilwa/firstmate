@@ -1,0 +1,12 @@
+# Copy to ~/.config/systemd/user/fm-silence-check.timer beside the service, then:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now fm-silence-check.timer
+[Unit]
+Description=Run the Firstmate silence check every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

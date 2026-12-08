@@ -86,7 +86,8 @@ It re-arms by parking that awaited hook on `bin/fm-watch-arm.sh` and returning a
 ### Claude Stop hook
 
 Claude's `.claude/settings.json` Stop/StopFailure `asyncRewake` hook (`bin/fm-claude-stop-autoarm.sh`) owns routine tokenless re-arm.
-Do not run the hook as a manual arm from a tool turn: a short-lived tool process cannot own its park; its header and help own the invocation contract.
+Do not run the hook as a manual arm from a foreground tool turn: a short-lived tool process cannot own its park; its header and help own the invocation contract.
+The one manual run is the [emergency restart](#claude-emergency-restart-after-a-blind-stop) below.
 The hook fires on every Stop and StopFailure, covering API-error turn ends that skip Stop entirely.
 On either event, an eligible primary with supervision need admits one home-scoped owner, which foregrounds `bin/fm-watch-arm.sh` inside the hook-owned process tree.
 If a session exits mid-cycle and leaves an orphaned auto-arm hook, the replacement session's first eligible Stop or StopFailure supersedes its claim, attaches to the running watcher through `bin/fm-watch-arm.sh`, and delivers the cycle's close.
@@ -130,7 +131,7 @@ The beacon is `state/.last-watcher-beat`, which only the watcher process touches
 On a non-Pi primary, a home that runs the supervision host runs `bin/fm-supervision-host.sh` in place of the arm its re-arm owner would start.
 The host owns successive watcher cycles through the same arm.
 [supervision-host.md](supervision-host.md#failure-direction) owns the default hand-back's downtime restoration, including when the successor already exited.
-Its [acknowledged hand-back](supervision-host.md#acknowledged-hand-back) section owns the opt-in Claude transfer that preserves supervision and retries delivery until main acknowledges the specific queued check.
+Its [successor keeping](supervision-host.md#successor-keeping) section owns how a Claude hand-back keeps the home watched until the next park, and its [acknowledged hand-back](supervision-host.md#acknowledged-hand-back) section owns the opt-in Claude transfer that also retries delivery until main acknowledges the specific queued check.
 The arm's recovery and acknowledgement contracts below still apply.
 
 ## Actionable wake ordering
@@ -236,6 +237,20 @@ The Claude hook's detached handling successor is launched by the hook itself, wh
 
 The turn-end guard remains the final backstop rather than the normal continuity mechanism.
 In its `--claude` mode it cooperates with the auto-arm.
+
+### Claude emergency restart after a blind stop
+
+When the turn-end guard has blocked a Claude Stop as blind and the home still has no live watcher and no live `arming` owner in `state/.claude-autoarm-epoch`, main may start the Stop hook once by hand.
+Run it from the primary home with `FM_HOME` set, as a harness-tracked background task (the Bash tool's background mode), never through `nohup`, `&`, or a foreground call, with this session's Stop payload on stdin:
+
+```sh
+printf '%s' '{"hook_event_name":"Stop","session_id":"<this session id>"}' | bin/fm-claude-stop-autoarm.sh
+```
+
+The run takes the same single-flight generation claim a real Stop firing takes, so a real firing during its park stands aside rather than starting a second owner, and the run itself stands aside while another claim is open.
+Its exit-2 close arrives as the background task's completion notification, which opens main's next turn the way a Stop rewake does; drain and acknowledge as usual.
+Use it at most once per blind episode: a second blind Stop after it means the automatic mechanism itself is broken, so report that rather than repeating the run.
+The [silence alert](silence-alert.md) is the backstop when nobody is in the session to run it.
 
 ## Recovery episode acknowledgement
 

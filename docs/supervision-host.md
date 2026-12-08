@@ -233,6 +233,15 @@ Anything main must act on while attended to move the work forward, such as a loc
 One limit: if the captain goes away and returns while an attended engine turn runs, and the host is terminated before that turn's `branch-outcome` wake is delivered, no immediate wake reaches main.
 The captain row is still durable, and the next drain presents it until it is acknowledged.
 
+## Successor keeping
+
+On Claude, every hand-back that leaves a successor cycle for main also leaves one detached owner, `bin/fm-supervision-handoff.sh --keep`, that replaces that cycle whenever it closes before the next park.
+Without it, a successor that closed on a new wake while main's turn ran left the home unwatched until main's next turn end, and a lost hand-back left it unwatched for good.
+Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
+Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
+The owner stands down, leaving the current cycle for the next park, when the session no longer owns the home, away mode begins, the home no longer needs supervision, another owner takes the cycle over, or replacements keep closing at once.
+Its header owns the records and the fast-close bound.
+
 ## Acknowledged hand-back
 
 On Claude, the home-local [configuration flag](configuration.md#acknowledged-hand-back-configsupervision-handoff-ack) replaces the default hand-back with an acknowledged transfer.
@@ -240,7 +249,7 @@ It covers park boundaries, attended pass-throughs, and other host exits that han
 Before emitting the close, the host queues a token-bound check and verifies a detached successor against the home's watcher identity and fresh beacon.
 `bin/fm-supervision-handoff.sh` keeps replacing each closed one-shot cycle while that check remains unacknowledged.
 Only main's sequence-bound `bin/fm-wake-drain.sh` acknowledgement of that specific check confirms receipt, not a drain, hook exit, or successful terminal submission.
-The acknowledgement leaves a verified watcher running.
+The acknowledgement ends the retries, and the same owner then keeps the watcher replaced as [successor keeping](#successor-keeping) describes.
 The next park stops the retry owner before taking over its recorded arm, retaining exactly one watcher.
 The helper's header owns the records, retry interval, process cleanup, and transport guards.
 
@@ -259,7 +268,7 @@ Automatic retries currently reach Claude only through that verified tmux or herd
 A primary outside both, an unavailable pane, or a blocked composer keeps its watcher and queued work but needs another normal turn or a human message.
 A failed watcher restart or a terminated retry owner is not a guarantee of continued supervision.
 [verification/supervision.md](verification/supervision.md#supervision-host) owns the dated live results and verification entry points for both transports.
-All other primaries and the host-off Stop path retain their existing behavior.
+All other primaries and the host-off Stop path retain their existing behavior, without retries or successor keeping.
 
 ## Failure direction
 

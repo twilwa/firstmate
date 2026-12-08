@@ -1,0 +1,48 @@
+# Silence alert
+
+A Firstmate home can go deaf without any agent noticing: its watcher stops, or its wakes sit unhandled, while the session that should act on them is wedged or gone.
+Nothing inside that session can report this, so `bin/fm-silence-check.sh` runs from a timer outside every agent session and files the alert into the owner's own list of held calls.
+
+## What it reports
+
+A home is silent while it needs supervision (`fm_supervision_status` in `bin/fm-supervision-lib.sh`) and either of these is older than 15 minutes:
+
+- its watcher beat, so nothing is watching its work;
+- its oldest unacknowledged wake, so something is watching but nobody is handling what it found.
+
+A home that does not need supervision is never silent.
+The second condition matters because a home whose watcher keeps running while its session is deaf keeps a fresh beat.
+
+For each silence episode the check files one captain hold in the affected home through `bin/fm-captain-hold.sh`, so the call appears on the owner's held-call list, and in a secondmate home it also reaches the parent channel through that script.
+The hold says, in plain words, which home went silent, what went silent, since when in UTC, and what to do: restart that home's session.
+While the episode lasts, no second hold is filed, even if the owner closes the first one.
+When the home is healthy again, or no longer needs supervision, the check closes a still-open hold on recorded evidence, never as if the owner had answered, and a later silence starts a new episode.
+
+## Opting in
+
+The check is disabled by default.
+A home opts in by creating `config/silence-alert` ([configuration](configuration.md#silence-alert-configsilence-alert) owns its lines), and the operator installs a timer that runs the check for the homes it should watch.
+Both steps are deliberate, so a fleet update installs the script without enabling anything.
+
+Review a home first with a dry run, which prints what would be filed, pushed, or closed and changes nothing:
+
+```sh
+bin/fm-silence-check.sh --dry-run ~/firstmate ~/secondmates/<mate>
+```
+
+To run it every five minutes as a user-level systemd timer, copy [`examples/fm-silence-check.service`](examples/fm-silence-check.service) and [`examples/fm-silence-check.timer`](examples/fm-silence-check.timer) into `~/.config/systemd/user/`, set the service's `ExecStart` to this checkout and the homes to watch, then run `systemctl --user daemon-reload` and `systemctl --user enable --now fm-silence-check.timer`.
+One timer can list every home on the machine; each home keeps its own episode record and lock, so overlapping runs never file twice.
+
+## Pushing the alert
+
+The hold waits on the owner's list until someone looks.
+To also push the alert once per episode, add active-alert channel directives to `config/silence-alert`, in the grammar [`wedge-alarm.md`](wedge-alarm.md#channels) documents, for example a `command:` line that posts a note to a phone app.
+The push reuses the shared notifier (`bin/fm-alert-notify-lib.sh`), so it is bounded, best-effort, and never logs the configured command.
+
+## Limits
+
+- The check sees only the homes its timer lists, on the machine where the timer runs.
+- A silence shorter than the window, or between two timer runs, is not reported.
+- Restarting the session is left to the owner; the check never touches a session, a watcher, or any other state of the home besides its own record and the hold.
+
+`tests/fm-silence-check.test.sh` covers filing, either condition, the not-needed home, one hold per episode, the evidence-backed close, the push, the dry run, and a home that did not opt in.
