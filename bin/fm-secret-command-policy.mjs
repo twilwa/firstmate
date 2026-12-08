@@ -44,38 +44,40 @@ function locate(tokens) {
     unresolvedWrapperOption: position.unresolvedWrapperOption || rest.unresolvedWrapperOption };
 }
 
-const assignment = /^[A-Za-z_][A-Za-z0-9_]*=/;
-const psValueOption = /^(?:-[pouUgGtCqOs]|--(?:pid|ppid|format|sort|user|group|tty|sid|cols|columns|rows|width|lines|Group|User|quick-pid))$/;
+const arrayAssignment = /^[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=$/;
 
-// The words that can select what a listing builtin or ps prints.
-function selectors(verb, args) {
-  if (verb === 'set') {
-    const end = args.findIndex(({ value, literal }) => literal && value === '--');
-    return end < 0 ? args : args.slice(0, end);
+// Leading option words, with each -o/+o argument; operands end the options.
+function leadingOptions(args) {
+  const options = [];
+  for (let i = 0; i < args.length && args[i].value !== '--' && /^[-+]/.test(args[i].value); i += 1) {
+    options.push(args[i]);
+    if (/^[-+][A-Za-z]*o$/.test(args[i].value) && args[i + 1]) options.push(args[(i += 1)]);
   }
-  if (verb === 'ps') return args.filter((word, i) => !(i > 0 && args[i - 1].literal && psValueOption.test(args[i - 1].value)));
-  if (['declare', 'export', 'typeset'].includes(verb)) return args.filter(({ value }) => !assignment.test(value));
-  return args;
+  return options;
 }
 
 function shortFlag(words, flags) {
   return words.some(({ value }) => /^-[A-Za-z]+$/.test(value) && flags.test(value.slice(1)));
 }
 
-function scan(source, state, depth) {
+function scan(source, state, depth, array = false) {
   if (depth > 24) {
     state.unknown = true;
     return;
   }
   const { tokens, error } = new Lexer(normalizeLineContinuations(source)).tokenize();
   state.unknown ||= Boolean(error);
-  for (const token of tokens) {
-    if (token.type === 'group') scan(token.content, state, depth + 1);
+  for (const [i, token] of tokens.entries()) {
+    if (token.type === 'group') {
+      const previous = tokens[i - 1];
+      scan(token.content, state, depth + 1, previous?.type === 'word' && arrayAssignment.test(previous.value));
+    }
     if (token.type === 'word') {
       state.deny ||= procEnviron.test(token.value);
       for (const sub of token.subs) scan(sub.content, state, depth + 1);
     }
   }
+  if (array) return;
   for (let node of splitProgram(tokens).nodes) {
     while (node[0]?.type === 'word' && !node[0].quoted && reserved.has(node[0].value)) node = node.slice(1);
     inspect(locate(node), node, state, depth);
@@ -111,21 +113,20 @@ function inspect(position, node, state, depth) {
     inspect(childPosition, node, state, depth + 1);
     return;
   }
-  const selected = selectors(verb, args);
+  const options = leadingOptions(args);
   if (verb === 'printenv' || verb === 'env') state.deny = true;
-  if (verb === 'set' && (args.length === 0 || args[0].value === '--' && args.length === 1
-      || shortFlag(selected, /[xv]/) || hasTraceOption(selected))) state.deny = true;
+  if (verb === 'set' && (args.length === 0 || shortFlag(options, /[xv]/) || hasTraceOption(options))) state.deny = true;
   if (['declare', 'export', 'typeset'].includes(verb)
-      && (shortFlag(selected, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
-  if (verb === 'ps' && (shortFlag(selected, /E/) || /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0]?.value ?? '')
-      || selected.some(({ value }) => value === 'e'))) state.deny = true;
+      && (shortFlag(options, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
+  if (verb === 'ps' && (shortFlag(args, /E/) || args[0]?.literal && /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0].value)
+      || args.some(({ value, literal }) => literal && value === 'e'))) state.deny = true;
   if (verb === 'shopt' && args.some(({ value }) => /^-[A-Za-z]*o/.test(value))
       && args.some(({ value }) => traceOptions.includes(value))) state.deny = true;
   if (verb === 'setopt' && args.some(({ value }) => traceOptions.includes(value.toLowerCase().replaceAll('_', '')))) state.deny = true;
   if (verb === 'infisical' && args.some(({ value }) => value === 'export' || value === 'secrets')) state.deny = true;
   if (verb === 'eval' && args.every(({ literal }) => literal)) scan(args.map(({ value }) => value).join(' '), state, depth + 1);
-  else if (['eval', 'source', '.'].includes(verb) || ['ps', 'infisical', 'set', 'declare', 'export', 'typeset', 'shopt', 'setopt'].includes(verb)
-      && selected.some(({ literal }) => !literal)) state.unknown = true;
+  else if (['eval', 'source', '.'].includes(verb) || ['infisical', 'shopt', 'setopt'].includes(verb)
+      && args.some(({ literal }) => !literal)) state.unknown = true;
   if (shells.has(verb)) inspectShell(args, node, state, depth);
 }
 

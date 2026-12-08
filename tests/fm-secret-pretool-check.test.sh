@@ -65,14 +65,19 @@ check 0 '' "nice $run make"
 check 0 1 'env DUMMY=one make'
 check 2 1 'env -i'
 check 0 1 'set -eu; export DUMMY=one; ps -ef; printf "%s" printenv'
+# Operands are never listing triggers: assignments, appends, subscripts,
+# compound arrays, positional parameters and attached ps option values.
 for command in 'export PATH=/x:$PATH; make' 'export FOO=$(cat x)' 'declare -r X="$Y"' 'set -- "$@"' \
-    'ps -p "$pid" -o rss=' 'export PATH="$HOME/bin:$PATH"; make' 'set -- -x "$@"'; do
+    'ps -p "$pid" -o rss=' 'export PATH="$HOME/bin:$PATH"; make' 'set -- -x "$@"' \
+    'ps --pid="$pid" -o rss=' 'ps -p$$ -o rss=' 'set --' 'set --; make'; do
   check 0 1 "$command"
   check 0 '' "$run sh -c '$command'"
 done
-for command in 'export "$X"' 'set "$X"' 'ps "$X"'; do
-  check 2 1 "$command" "$unavailable"
+for command in 'export PATH+=":$HOME/x"' 'declare m[j]="$v"' 'declare -a arr=("$a" "$b")' 'arr=("$a"); make'; do
+  check 0 1 "$command"
+  check 0 '' "$run bash -c '$command'"
 done
+check 2 1 'arr=($(printenv))'
 check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
 check 2 '' "$run \"\$CONSUMER\"" "$unavailable"
