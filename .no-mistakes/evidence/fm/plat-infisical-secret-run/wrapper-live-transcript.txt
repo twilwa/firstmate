@@ -1,0 +1,149 @@
+
+=== S2 happy path
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 0
+stdout: child: SMOKE_DUMMY present = True
+child: FM_SECRET_RUN_ACTIVE = 1
+child: client-id/client-secret/token visible in env or argv = False
+child: env keys = ['FM_SECRET_RUN_ACTIVE', 'HOME', 'LC_CTYPE', 'PATH', 'SMOKE_DUMMY']
+stderr lines = 0 | stderr: (empty)
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login', '/api/v3/secrets/raw'] | decoy endpoint hits: 0
+child started: True | HOME tree unchanged (no cache/temp written): True
+
+=== S3 login failure, no fallback (401 body carries dummy secret)
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=login-http-401
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login'] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S3b fetch failure 500, no fallback (body carries dummy value)
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=fetch-http-500
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login', '/api/v3/secrets/raw'] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S4 login failure with explicit --fallback-file
+$ fm-secret-run sm-platform smoke dev / --fallback-file /tmp/fmsr-home.o9rrtcvm/fallback.env -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 0
+stdout: child: SMOKE_DUMMY present = True
+child: FM_SECRET_RUN_ACTIVE = 1
+child: client-id/client-secret/token visible in env or argv = False
+child: env keys = ['FM_SECRET_RUN_ACTIVE', 'HOME', 'LC_CTYPE', 'PATH', 'SMOKE_DUMMY']
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=login-http-401;fallback-used
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login'] | decoy endpoint hits: 0
+child started: True | HOME tree unchanged (no cache/temp written): True
+fallback file unchanged (sha256, mtime, mode): True | still at original path: True
+
+=== S4b login failure, fallback file missing
+$ fm-secret-run sm-platform smoke dev / --fallback-file /tmp/fmsr-home.o9rrtcvm/nope.env -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=login-http-401;fallback-unavailable
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login'] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+missing fallback not created: True
+
+=== S4c success with fallback given -> fallback not used
+$ fm-secret-run sm-platform smoke dev / --fallback-file /tmp/fmsr-home.o9rrtcvm/fallback.env -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 0
+stdout: child: SMOKE_DUMMY present = True
+child: FM_SECRET_RUN_ACTIVE = 1
+child: client-id/client-secret/token visible in env or argv = False
+child: env keys = ['FM_SECRET_RUN_ACTIVE', 'HOME', 'LC_CTYPE', 'PATH', 'SMOKE_DUMMY']
+stderr lines = 0 | stderr: (empty)
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login', '/api/v3/secrets/raw'] | decoy endpoint hits: 0
+child started: True | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse bash -x
+$ fm-secret-run sm-platform smoke dev /  -- -x -c true
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse sh -c 'set -x'
+$ fm-secret-run sm-platform smoke dev /  -- sh -c set -x; true
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse bash -c 'shopt -so xtrace'
+$ fm-secret-run sm-platform smoke dev /  -- bash -c shopt -so xtrace; true
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse DEBUG=1
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+  extra env: {'DEBUG': '1'}
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse SHELLOPTS=xtrace
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+  extra env: {'SHELLOPTS': 'braceexpand:xtrace'}
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S5 refuse SSLKEYLOGFILE
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+  extra env: {'SSLKEYLOGFILE': '/tmp/fmsr-home.o9rrtcvm/keys'}
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: [] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S6 adversarial: proxy/endpoint env overrides are ignored
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+  extra env: {'HTTPS_PROXY': 'http://127.0.0.1:37319', 'https_proxy': 'http://127.0.0.1:37319', 'HTTP_PROXY': 'http://127.0.0.1:37319', 'http_proxy': 'http://127.0.0.1:37319', 'ALL_PROXY': 'http://127.0.0.1:37319', 'INFISICAL_API_URL': 'http://127.0.0.1:37319', 'INFISICAL_DOMAIN': 'http://127.0.0.1:37319', 'PYTHONPATH': '/tmp/fmsr-home.o9rrtcvm'}
+exit = 0
+stdout: child: SMOKE_DUMMY present = True
+child: FM_SECRET_RUN_ACTIVE = 1
+child: client-id/client-secret/token visible in env or argv = False
+child: env keys = ['ALL_PROXY', 'FM_SECRET_RUN_ACTIVE', 'HOME', 'HTTPS_PROXY', 'HTTP_PROXY', 'INFISICAL_API_URL', 'INFISICAL_DOMAIN', 'LC_CTYPE', 'PATH', 'PYTHONPATH', 'SMOKE_DUMMY', 'http_proxy', 'https_proxy']
+stderr lines = 0 | stderr: (empty)
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login', '/api/v3/secrets/raw'] | decoy endpoint hits: 0
+child started: True | HOME tree unchanged (no cache/temp written): True
+
+=== S6 adversarial: fetched key DEBUG refused before exec
+$ fm-secret-run sm-platform smoke dev /  -- /usr/bin/python3 -I /tmp/fmsr-home.o9rrtcvm/probe.py
+exit = 1
+stdout: (empty)
+stderr lines = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+dummy secrets in stderr/stdout-outside-child: False
+API requests: ['/api/v1/auth/universal-auth/login', '/api/v3/secrets/raw'] | decoy endpoint hits: 0
+child started: False | HOME tree unchanged (no cache/temp written): True
+
+=== S6 unpatched real bin/fm-secret-run with EMPTY temp HOME (no credentials -> no network)
+exit = 1 | stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=credentials-unavailable
+
+fixture removed: True

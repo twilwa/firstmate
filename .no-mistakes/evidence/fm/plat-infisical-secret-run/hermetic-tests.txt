@@ -1,0 +1,23 @@
+$ uptime
+ 01:23:01 up 33 days, 14:04,  1 user,  load average: 8.01, 8.54, 7.95
+$ env -u FM_LIVE_INFISICAL_SMOKE bash tests/fm-secret-run.test.sh -v
+test_auth_refusal_uses_fallback_and_logs_only_scope_and_reason (__main__.WrapperTests.test_auth_refusal_uses_fallback_and_logs_only_scope_and_reason) ... ok
+test_bad_fallback_is_not_executed_or_partially_used (__main__.WrapperTests.test_bad_fallback_is_not_executed_or_partially_used) ... ok
+test_does_not_fetch_with_debugging_or_shell_trace_active (__main__.WrapperTests.test_does_not_fetch_with_debugging_or_shell_trace_active) ... ok
+test_does_not_follow_redirects_from_auth (__main__.WrapperTests.test_does_not_follow_redirects_from_auth) ... ok
+test_fetch_failures_use_the_same_fallback_without_logging_response_content (__main__.WrapperTests.test_fetch_failures_use_the_same_fallback_without_logging_response_content) ... ok
+test_fetches_one_scope_and_execs_with_only_the_fetched_values (__main__.WrapperTests.test_fetches_one_scope_and_execs_with_only_the_fetched_values) ... ok
+test_missing_credentials_do_not_start_login (__main__.WrapperTests.test_missing_credentials_do_not_start_login) ... ok
+test_shell_options_with_arguments_still_run_the_consumer (__main__.WrapperTests.test_shell_options_with_arguments_still_run_the_consumer) ... ok
+test_unreachable_uses_fallback_and_missing_fallback_does_not_start_child (__main__.WrapperTests.test_unreachable_uses_fallback_and_missing_fallback_does_not_start_child) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.213s
+
+OK
+exit=0
+$ uptime
+ 01:23:06 up 33 days, 14:04,  1 user,  load average: 7.53, 8.43, 7.92
+$ bash tests/fm-secret-pretool-check.test.sh
+ok: secret-run Bash hook
+exit=0

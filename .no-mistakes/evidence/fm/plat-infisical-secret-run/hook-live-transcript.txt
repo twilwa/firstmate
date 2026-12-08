@@ -1,0 +1,48 @@
+registered hook: {"matcher":"Bash","command":"[ -z \"${GROK_AGENT:-}${GROK_HOOK_EVENT:-}\" ] || exit 0; exec \"$CLAUDE_PROJECT_DIR\"/bin/fm-secret-pretool-check.sh"}
+
+== H1 inside a secret run (FM_SECRET_RUN_ACTIVE=1): never-run list refused, ordinary allowed
+H1                           marker=1   exit=2  cmd=env                                                             stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=printenv                                                        stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=printenv\ HOME                                                  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=set                                                             stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=declare\ -p                                                     stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=export\ -p                                                      stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=cat\ /proc/self/environ                                         stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=ps\ e                                                           stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=ps\ -E                                                          stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=bash\ -x\ -c\ true                                              stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=set\ -x                                                         stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=infisical\ export                                               stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=2  cmd=infisical\ secrets                                              stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H1                           marker=1   exit=0  cmd=ls\ -la                                                         stderr=(none)  cmd-echoed=no
+H1                           marker=1   exit=0  cmd=make\ test                                                      stderr=(none)  cmd-echoed=no
+H1                           marker=1   exit=0  cmd=git\ status                                                     stderr=(none)  cmd-echoed=no
+H1                           marker=1   exit=0  cmd=set\ -eu                                                        stderr=(none)  cmd-echoed=no
+
+== H2 outside a secret run: same commands allowed (ordinary work unaffected)
+H2                           marker=off exit=0  cmd=env                                                             stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=printenv                                                        stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=cat\ /proc/self/environ                                         stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=bash\ -x\ -c\ true                                              stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=ls\ -la                                                         stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=git\ grep\ -n\ fm-secret-run\ --\ docs/                         stderr=(none)  cmd-echoed=no
+H2                           marker=off exit=0  cmd=bash\ tests/fm-secret-run.test.sh                               stderr=(none)  cmd-echoed=no
+
+== H3 outside a run, command WRAPPING the secret run: printing refused, ordinary consumer allowed
+H3                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ printenv  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ env  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ bash\ -x\ -c\ make  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ sh\ -c\ \'set\ -x\;\ make\'  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ infisical\ export  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=2  cmd=time\ /nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ printenv  stderr=fm-secret-run guard: refusing a command that can disclose secrets  cmd-echoed=no
+H3                           marker=off exit=0  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ make  stderr=(none)  cmd-echoed=no
+H3                           marker=off exit=0  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ npm\ run\ build  stderr=(none)  cmd-echoed=no
+
+== H4 classifier cannot run (node not on PATH): refuse inside a run, allow outside
+H4                           marker=1   exit=2  cmd=printenv                                                        stderr=fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs  cmd-echoed=no
+H4                           marker=1   exit=2  cmd=ls\ -la                                                         stderr=fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs  cmd-echoed=no
+H4                           marker=1   exit=2  cmd=make\ test                                                      stderr=fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs  cmd-echoed=no
+H4                           marker=off exit=0  cmd=printenv                                                        stderr=(none)  cmd-echoed=no
+H4                           marker=off exit=0  cmd=ls\ -la                                                         stderr=(none)  cmd-echoed=no
+H4                           marker=off exit=0  cmd=make\ test                                                      stderr=(none)  cmd-echoed=no
+H4                           marker=off exit=2  cmd=/nonexistent/fm-secret-run\ sm-platform\ smoke\ dev\ /\ --\ make  stderr=fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs  cmd-echoed=no
