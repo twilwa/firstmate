@@ -3404,7 +3404,8 @@ test_wedge_alarm_shutdown_stops_active_notifier_group() {
     pid=$!
     while [ ! -s "$child_file" ]; do sleep 0.05; done
     child=$(cat "$child_file")
-    WEDGE_ALARM_NOTIFIER_PID=$pid
+    # The notifier library records the active notifier it started.
+    FM_ALERT_NOTIFIER_PID=$pid
     wedge_alarm_stop_active_notifier
     if kill -0 "$child" 2>/dev/null; then
       fail "shutdown left a notifier descendant running (pid $child)"
