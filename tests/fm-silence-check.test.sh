@@ -113,6 +113,7 @@ test_one_hold_per_episode_even_after_the_owner_closes_it() {
 test_recovery_closes_the_hold_with_evidence_and_ends_the_episode() {
   local home task full again
   home=$(make_silence_home recovers 1200)
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" bind other-channel >/dev/null || fail "fixture: could not bind another answer source"
   run_check "$home" || fail "filing run failed"
   task=$(silence_tasks "$home")
   set_beat_age "$home" 5
@@ -121,6 +122,7 @@ test_recovery_closes_the_hold_with_evidence_and_ends_the_episode() {
   full=$(task_full "$home" "$task")
   assert_contains "$full" "healthy again" "the close must record the evidence that ended it"
   [ ! -e "$home/state/.silence-alert" ] || fail "recovery left the episode record"
+  FM_HOME="$home" "$ROOT/bin/fm-captain-hold.sh" binding other-channel >/dev/null 2>&1 || fail "the close removed another answer source's binding"
   set_beat_age "$home" 1300
   run_check "$home" || fail "the second episode run failed"
   again=$(silence_tasks "$home" | grep -vx "$task" || true)
