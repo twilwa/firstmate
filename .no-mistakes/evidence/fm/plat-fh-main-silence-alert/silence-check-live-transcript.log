@@ -1,0 +1,271 @@
+++ bin/fm-lab-home.sh create /tmp/fm-lab.Siosme
+/tmp/fm-lab.Siosme
+++ bin/fm-lab-home.sh create /tmp/fm-lab.Eo36FE
+/tmp/fm-lab.Eo36FE
+++ for H in "$LAB" "$LAB2"
+++ cat
+++ printf '## In flight\n\n## Queued\n\n## Done\n'
+++ printf 'project=demo\nwindow=fm-demo\nharness=claude\n'
++++ date +%s
+++ touch -d @1796703407 /tmp/fm-lab.Siosme/state/.last-watcher-beat
+++ for H in "$LAB" "$LAB2"
+++ cat
+++ printf '## In flight\n\n## Queued\n\n## Done\n'
+++ printf 'project=demo\nwindow=fm-demo\nharness=claude\n'
++++ date +%s
+++ touch -d @1796703407 /tmp/fm-lab.Eo36FE/state/.last-watcher-beat
+++ STUB=/tmp/fm-lab.Siosme/push-stub.sh
+++ printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> %s/pushes.log\n' /tmp/fm-lab.Siosme
+++ chmod +x /tmp/fm-lab.Siosme/push-stub.sh
+++ printf 'label=Lab Main\ncommand:%s\n' /tmp/fm-lab.Siosme/push-stub.sh
+++ : S1 not-opted-in home is untouched
+++ bin/fm-silence-check.sh /tmp/fm-lab.Eo36FE
+++ echo rc=0
+rc=0
+++ ls -A /tmp/fm-lab.Eo36FE/state
+.last-watcher-beat
+demo.meta
+++ bin/fm-silence-check.sh --dry-run /tmp/fm-lab.Eo36FE
+fm-lab.Eo36FE: not enabled (no config/silence-alert)
+++ echo rc=0
+rc=0
+++ : S2 dry run reports and changes nothing
+++ find /tmp/fm-lab.Siosme -type f -newer /tmp/fm-lab.Siosme/config/silence-alert
+++ [[ -x ~/.local/share/claude/versions/2.1.339 ]]
+++ [[ -n '' ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
+++ sort
+++ exec -a bfs ~/.local/share/claude/versions/2.1.339 -S dfs -regextype findutils-default /tmp/fm-lab.Siosme -type f -newer /tmp/fm-lab.Siosme/config/silence-alert
+++ bin/fm-silence-check.sh --dry-run /tmp/fm-lab.Siosme
+Lab Main: would file a held call silence-1796703407: Firstmate Lab Main is not responding - Firstmate Lab Main has not handled anything since 2026-12-08 04:16 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+Lab Main: would push: Firstmate Lab Main has not handled anything since 2026-12-08 04:16 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+Lab Main: the hold owner can file here
+++ echo rc=0
+rc=0
+++ ls -A /tmp/fm-lab.Siosme/state
+.last-watcher-beat
+demo.meta
+++ cat /tmp/fm-lab.Siosme/data/backlog.md
+## In flight
+
+## Queued
+
+## Done
+++ ls /tmp/fm-lab.Siosme/pushes.log
+ls: cannot access '/tmp/fm-lab.Siosme/pushes.log': No such file or directory
+++ : S3 stale beat files one plain-words hold and pushes once
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ cat /tmp/fm-lab.Siosme/state/.silence-alert
+since=1796703407
+task=silence-1796703407
+pushed=1
+++ cat /tmp/fm-lab.Siosme/data/backlog.md
+## In flight
+
+## Queued
+- [ ] silence-1796703407 - Firstmate Lab Main is not responding (repo: firstmate) (kind: captain) (since 2026-12-07) (hold: fm-hold-v1:Rmlyc3RtYXRlIExhYiBNYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTA4IDA0OjE2IFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Captain hold set: 2026-12-08T04:36:50Z
+## Done
+++ cat /tmp/fm-lab.Siosme/pushes.log
+
++++ sed -n 's/^task=//p' /tmp/fm-lab.Siosme/state/.silence-alert
+++ TASK=silence-1796703407
+++ FM_HOME=/tmp/fm-lab.Siosme
+++ bin/fm-tasks-axi.sh show silence-1796703407 --full
+task:
+  id: silence-1796703407
+  title: Firstmate Lab Main is not responding
+  state: queued
+  blocked: no
+  blocked_by: none
+  held: yes
+  hold_reason: "Firstmate Lab Main has not handled anything since 2026-12-08 04:16 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: firstmate
+  priority: "-"
+  created: 2026-12-07
+  closed: "-"
+  deps: none
+  links: none
+  body: "Captain hold set: 2026-12-08T04:36:50Z"
+++ FM_HOME=/tmp/fm-lab.Siosme
+++ bin/fm-captain-hold.sh open silence-1796703407
+++ echo open_rc=0
+open_rc=0
+++ : S4 second run during same episode: no second hold, no second push
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ grep -c silence- /tmp/fm-lab.Siosme/data/backlog.md
+++ local _cc_a
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ local _cc_w _cc_m _cc_o
+++ builtin unset _cc_w _cc_m _cc_o
+++ local +i _cc_w _cc_m _cc_o
+++ _cc_m=
+++ _cc_o=
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ [[ -x ~/.local/share/claude/versions/2.1.339 ]]
+++ case "$_cc_m" in
+++ [[ -n '' ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
+++ local +r -x BUN_ENABLE_CRASH_REPORTING
+++ BUN_ENABLE_CRASH_REPORTING=0
+++ exec -a ugrep ~/.local/share/claude/versions/2.1.339 -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl -c silence- /tmp/fm-lab.Siosme/data/backlog.md
+1
+++ wc -l
+1
+++ : S5 recovery: fresh beat closes the hold on evidence, record removed
+++ touch /tmp/fm-lab.Siosme/state/.last-watcher-beat
+++ bin/fm-silence-check.sh --dry-run /tmp/fm-lab.Siosme
+Lab Main: would close the held call silence-1796703407: The silence check found Firstmate Lab Main healthy again at 2026-12-08 04:36 UTC: its monitoring is running and no notification has waited longer than 15 minutes.
+Lab Main: the hold owner can file here
+++ echo rc=0
+rc=0
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ ls -A /tmp/fm-lab.Siosme/state
+.last-watcher-beat
+decision-bindings
+demo.meta
+reconcile-requests
+++ FM_HOME=/tmp/fm-lab.Siosme
+++ bin/fm-captain-hold.sh open silence-1796703407
+++ echo open_rc_after=1
+open_rc_after=1
+++ FM_HOME=/tmp/fm-lab.Siosme
+++ bin/fm-tasks-axi.sh show silence-1796703407 --full
+task:
+  id: silence-1796703407
+  title: Firstmate Lab Main is not responding
+  state: done
+  blocked: no
+  blocked_by: none
+  held: no
+  hold_reason: "Firstmate Lab Main has not handled anything since 2026-12-08 04:16 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+  hold_kind: captain
+  hold_until: "-"
+  kind: captain
+  repo: firstmate
+  priority: "-"
+  created: "-"
+  closed: 2026-12-07
+  deps: none
+  links: none
+  body: "Resolution recorded by fm-captain-hold.\nDecision digest: 22cb60993296f1c3bb8418a0b98fee172f6d161ff5845c36273c7c88c8c2fdcd\nResolution mode: reconciled\nCaptain hold answered: 2026-12-08T04:36:50Z\n\nReconciliation evidence:\nThe silence check found Firstmate Lab Main healthy again at 2026-12-08 04:36 UTC: its monitoring is running and no notification has waited longer than 15 minutes."
+++ cat /tmp/fm-lab.Siosme/data/backlog.md
+## In flight
+
+## Queued
+## Done
+- [x] silence-1796703407 - Firstmate Lab Main is not responding (repo: firstmate) (kind: captain) (done 2026-12-07) (hold: fm-hold-v1:Rmlyc3RtYXRlIExhYiBNYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTA4IDA0OjE2IFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Resolution recorded by fm-captain-hold.
+  Decision digest: 22cb60993296f1c3bb8418a0b98fee172f6d161ff5845c36273c7c88c8c2fdcd
+  Resolution mode: reconciled
+  Captain hold answered: 2026-12-08T04:36:50Z
+
+  Reconciliation evidence:
+  The silence check found Firstmate Lab Main healthy again at 2026-12-08 04:36 UTC: its monitoring is running and no notification has waited longer than 15 minutes.
+
+++ : S6 stale unacknowledged wake alone with fresh beat starts a new episode
++++ date +%s
+++ printf '%s\t1\tsignal\tdemo.status\tsignal: demo.status\n' 1796703627
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ cat /tmp/fm-lab.Siosme/state/.silence-alert
+since=1796703627
+task=silence-1796703627
+pushed=1
+++ wc -l
+2
+++ tail -1 /tmp/fm-lab.Siosme/pushes.log
+
+++ : S7 home no longer needs supervision: episode ends and hold closes
+++ rm /tmp/fm-lab.Siosme/state/demo.meta
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ ls -A /tmp/fm-lab.Siosme/state
+.last-watcher-beat
+.wake-queue
+decision-bindings
+reconcile-requests
+++ cat /tmp/fm-lab.Siosme/data/backlog.md
+## In flight
+
+## Queued
+## Done
+- [x] silence-1796703627 - Firstmate Lab Main is not responding (repo: firstmate) (kind: captain) (done 2026-12-07) (hold: fm-hold-v1:Rmlyc3RtYXRlIExhYiBNYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTA4IDA0OjIwIFVUQyAoMTYgbWludXRlcyk6IGEgbm90aWZpY2F0aW9uIGhhcyBiZWVuIHdhaXRpbmcgdW5oYW5kbGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Resolution recorded by fm-captain-hold.
+  Decision digest: fe16d9da68c6600a92870bfad8bc7938a08289aea9f907e8a72554791b2d31ca
+  Resolution mode: reconciled
+  Captain hold answered: 2026-12-08T04:37:07Z
+
+  Reconciliation evidence:
+  The silence check found at 2026-12-08 04:37 UTC that Firstmate Lab Main no longer has work it needs to watch.
+
+- [x] silence-1796703407 - Firstmate Lab Main is not responding (repo: firstmate) (kind: captain) (done 2026-12-07) (hold: fm-hold-v1:Rmlyc3RtYXRlIExhYiBNYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTA4IDA0OjE2IFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Resolution recorded by fm-captain-hold.
+  Decision digest: 22cb60993296f1c3bb8418a0b98fee172f6d161ff5845c36273c7c88c8c2fdcd
+  Resolution mode: reconciled
+  Captain hold answered: 2026-12-08T04:36:50Z
+
+  Reconciliation evidence:
+  The silence check found Firstmate Lab Main healthy again at 2026-12-08 04:36 UTC: its monitoring is running and no notification has waited longer than 15 minutes.
+
+++ set +x

@@ -1,0 +1,12 @@
+  ⎿  1796704966      2       signal  demo.status     signal: /tmp/fm-lab.OLbD8N/state/demo.status
+     WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 677771.1796704967.bCzNdU
+     wake annotation: latest wake-EVENT observed at drain, not current state: demo.status: working [at=1796704926]: lab step two
+     … +3 lines (ctrl+o to expand)
+● Bash(bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 677771.1796704967.bCzNdU)
+  ⎿  (No output)
+● Captain, shipshape.
+✻ Churned for 17s · done 8:43 PM
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent

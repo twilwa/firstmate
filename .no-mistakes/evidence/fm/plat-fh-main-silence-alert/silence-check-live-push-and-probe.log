@@ -1,0 +1,229 @@
+++ STUB=/tmp/fm-lab.Siosme/push-stub2.sh
+++ printf '#!/bin/sh\n{ printf "arg: %%s\\n" "$1"; printf "stdin: "; cat; } >> %s/pushes2.log\n' /tmp/fm-lab.Siosme
+++ chmod +x /tmp/fm-lab.Siosme/push-stub2.sh
+++ printf 'label=Lab Main\ncommand:%s "$1"\n' /tmp/fm-lab.Siosme/push-stub2.sh
+++ printf 'project=demo\nwindow=fm-demo\nharness=claude\n'
+++ rm -f /tmp/fm-lab.Siosme/state/.wake-queue
++++ date +%s
+++ touch -d @1796703158 /tmp/fm-lab.Siosme/state/.last-watcher-beat
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ bin/fm-silence-check.sh /tmp/fm-lab.Siosme
+++ echo rc=0
+rc=0
+++ cat /tmp/fm-lab.Siosme/state/.silence-alert
+since=1796703158
+task=silence-1796703158
+pushed=1
+++ cat /tmp/fm-lab.Siosme/pushes2.log
+arg: Firstmate Lab Main has not handled anything since 2026-12-08 04:12 UTC (25 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+stdin: Firstmate Lab Main has not handled anything since 2026-12-08 04:12 UTC (25 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+++ grep -c '^- \[ \] silence-' /tmp/fm-lab.Siosme/data/backlog.md
+++ local _cc_a
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ local _cc_w _cc_m _cc_o
+++ builtin unset _cc_w _cc_m _cc_o
+++ local +i _cc_w _cc_m _cc_o
+++ _cc_m=
+++ _cc_o=
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ [[ -x ~/.local/share/claude/versions/2.1.339 ]]
+++ case "$_cc_m" in
+++ [[ -n '' ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
+++ local +r -x BUN_ENABLE_CRASH_REPORTING
+++ BUN_ENABLE_CRASH_REPORTING=0
+++ exec -a ugrep ~/.local/share/claude/versions/2.1.339 -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl -c '^- \[ \] silence-' /tmp/fm-lab.Siosme/data/backlog.md
+1
+++ : A home with no beat at all is dated from first sighting, not alerted immediately
+++ rm -f /tmp/fm-lab.Eo36FE/state/.last-watcher-beat
+++ :
+++ bin/fm-silence-check.sh /tmp/fm-lab.Eo36FE
+++ echo rc=0
+rc=0
+++ ls -A /tmp/fm-lab.Eo36FE/state
+.silence-alert-seen
+demo.meta
+++ grep -c silence- /tmp/fm-lab.Eo36FE/data/backlog.md
+++ local _cc_a
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ local _cc_w _cc_m _cc_o
+++ builtin unset _cc_w _cc_m _cc_o
+++ local +i _cc_w _cc_m _cc_o
+++ _cc_m=
+++ _cc_o=
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[ '' == *a* ]]
+++ case "$_cc_w" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ [[ -x ~/.local/share/claude/versions/2.1.339 ]]
+++ case "$_cc_m" in
+++ [[ -n '' ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
+++ local +r -x BUN_ENABLE_CRASH_REPORTING
+++ BUN_ENABLE_CRASH_REPORTING=0
+++ exec -a ugrep ~/.local/share/claude/versions/2.1.339 -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl -c silence- /tmp/fm-lab.Eo36FE/data/backlog.md
+0
++++ date +%s
+++ touch -d @1796703662 /tmp/fm-lab.Eo36FE/state/.silence-alert-seen
++++ date +%s
+++ printf '%s\n' 1796703662
+++ bin/fm-silence-check.sh /tmp/fm-lab.Eo36FE
+++ echo rc=0
+rc=0
+++ grep -E 'title|hold_reason'
+++ local _cc_a
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ for _cc_a in ${1+"$@"}
+++ case "$_cc_a" in
+++ local _cc_w _cc_m _cc_o
+++ builtin unset _cc_w _cc_m _cc_o
+++ local +i _cc_w _cc_m _cc_o
+++ _cc_m=
+++ _cc_o=
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ _cc_m=' e'
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[  e == *a* ]]
+++ case "$_cc_w" in
+++ for _cc_w in ${1+"$@"}
+++ [[ -n '' ]]
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ case "$_cc_w" in
+++ [[  e == *a* ]]
+++ case "$_cc_w" in
+++ case "$_cc_m" in
+++ _cc_m=' e'
+++ case "$_cc_m" in
+++ case "$_cc_m" in
+++ [[ -x ~/.local/share/claude/versions/2.1.339 ]]
+++ case "$_cc_m" in
+++ [[ -n '' ]]
+++ [[ -n '' ]]
+++ [[ linux-gnu == \m\s\y\s ]]
+++ [[ linux-gnu == \c\y\g\w\i\n ]]
+++ [[ linux-gnu == \w\i\n\3\2 ]]
++++ sed -n 's/^task=//p' /tmp/fm-lab.Eo36FE/state/.silence-alert
+++ local +r -x BUN_ENABLE_CRASH_REPORTING
+++ BUN_ENABLE_CRASH_REPORTING=0
+++ exec -a ugrep ~/.local/share/claude/versions/2.1.339 -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl -E 'title|hold_reason'
+++ FM_HOME=/tmp/fm-lab.Eo36FE
+++ bin/fm-tasks-axi.sh show silence-1796703662 --full
+  title: Firstmate fm-lab.Eo36FE is not responding
+  hold_reason: "Firstmate fm-lab.Eo36FE has not handled anything since 2026-12-08 04:21 UTC (16 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session."
+++ : Dry-run probe with an incompatible tasks-axi on PATH
+++ mkdir -p /tmp/fm-lab.Siosme/badaxi
+++ printf '#!/bin/sh\nexit 1\n'
+++ chmod +x /tmp/fm-lab.Siosme/badaxi/tasks-axi
+++ PATH=/tmp/fm-lab.Siosme/badaxi:~/.local/bin:~/.local/bin:~/.kimi-code/bin:~/.local/bin:~/.local/bin:~/.local/share/mise/shims:~/.ascii/bin:~/.local/bin:~/.local/share/mise/shims:~/.local/bin:~/go/bin:~/.cargo/bin:~/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin:/snap/bin
+++ bin/fm-silence-check.sh --dry-run /tmp/fm-lab.Siosme
+Lab Main: silent; already filed silence-1796703158
+Lab Main: cannot file a held call: no compatible tasks-axi is on PATH
+++ echo rc=1
+rc=1
+++ set +x

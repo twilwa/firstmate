@@ -1,0 +1,20 @@
+== host log
+1796704835	start	gen=host-609538-1796704834	primary=claude
+1796704906	handled	turn=host-609538-1796704834.1	posture=attended	rc=0	reports=1	error=0 cost=0.101433 conversation_cost=0.101433 input=16 cache_read=148493 cache_write=19223 output=966 turns=8	signal: /tmp/fm-lab.OLbD8N/state/demo.status
+1796704968	pass-through	attended	no supervision engine	signal: /tmp/fm-lab.OLbD8N/state/demo.status
+1796704971	keep	arm=782464	owner=784912
+== .supervision-host-left
+782464	linux-starttime=288503138 cmdline-hex=62617368002f686f6d652f66697273746d6174652f2e6e6f2d6d697374616b65732f776f726b74726565732f6165626139393661633862332f30314d39395847515a413854433835335a333644385342515a4d2f62696e2f666d2d77617463682d61726d2e736800
+left arm 782464 alive
+== keeper owner record
+784912	linux-starttime=288503293 cmdline-hex=62617368002f686f6d652f66697273746d6174652f2e6e6f2d6d697374616b65732f776f726b74726565732f6165626139393661633862332f30314d39395847515a413854433835335a333644385342515a4d2f62696e2f666d2d7375706572766973696f6e2d68616e646f66662e7368002d2d6b6565700037383234363400
+== lab processes now
+782464 bash {run-worktree}/bin/fm-watch-arm.sh 
+782588 bash {run-worktree}/bin/fm-watch.sh 
+784912 bash {run-worktree}/bin/fm-supervision-handoff.sh --keep 782464 
+809786 bash {run-worktree}/bin/fm-claude-stop-autoarm.sh 
+812844 bash {run-worktree}/bin/fm-supervision-host.sh park 
+== count of live fm-watch.sh in lab:
+1
+== watcher beat age
+7s

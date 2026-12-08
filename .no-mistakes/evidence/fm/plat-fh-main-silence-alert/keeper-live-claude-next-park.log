@@ -1,0 +1,16 @@
+== after main's turn end: host log tail
+1796704971	keep	arm=782464	owner=784912
+1796704992	start	gen=host-812844-1796704990	primary=claude
+1796704992	take-over	arm=782464
+== lab processes
+809786 bash {run-worktree}/bin/fm-claude-stop-autoarm.sh 
+812844 bash {run-worktree}/bin/fm-supervision-host.sh park 
+815335 bash {run-worktree}/bin/fm-watch-arm.sh --take-over 782464 
+816989 bash {run-worktree}/bin/fm-watch.sh 
+live fm-watch.sh count: 1
+keeper alive: 0
+== left record
+782464	linux-starttime=288503138 cmdline
+== watch-cycle-exits tail
+arm_pid=782464 watcher_pid=782588 origin=started reason=signal-exit successor=none
+arm_pid=815335 watcher_pid=782588 origin=attached reason=taken-over successor=started:816989
