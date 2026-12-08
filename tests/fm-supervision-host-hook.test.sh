@@ -674,6 +674,62 @@ test_keeper_leaves_a_deliberately_stopped_cycle_stopped() {
 }
 
 
+# A keeper started on a left arm that already ended: one that closed on a wake
+# is replaced before the keeper publishes itself, one that ended without a
+# wake is left and the keeper never claims it.
+start_keeper_on_ended_arm() {  # <home> <ledger reason>
+  local home=$1 dead
+  sleep 0 &
+  dead=$!
+  wait "$dead" 2>/dev/null || true
+  printf '%s\tlinux-starttime=1 cmdline-hex=00\n' "$dead" > "$home/state/.supervision-host-left"
+  printf 'arm_pid=%s\twatcher_pid=1\torigin=started\tstarted_at=1\tended_at=2\texit_code=0\tsignal=none\treason=%s\tbeacon_age=1\tlock_before=\tlock_after=\tsuccessor=none\n' \
+    "$dead" "$2" >> "$home/state/.watch-cycle-exits.log"
+  append_status "$home" 'work under way'
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" \
+    PATH="$home/fakebin:$PATH" "$FAKE_CLAUDE" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
+      "$FM_HOME/bin/fm-supervision-handoff.sh" --keep "$1" > "$FM_HOME/keeper.out" 2>&1 &
+      printf "%s\n" "$!" > "$FM_HOME/keeper.pid"
+      wait "$!"
+      printf "%s\n" "$?" > "$FM_HOME/keeper.rc"
+      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
+    ' _ "$dead" > /dev/null 2>> "$home/claude.err" &
+  printf '%s\n' "$dead"
+}
+
+test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption() {
+  local home dead keeper
+  home=$(make_primary_home hook-keep-closed-first)
+  dead=$(start_keeper_on_ended_arm "$home" actionable-signal)
+  wait_until 300 watcher_live "$home" \
+    || fail "keep first: the keeper did not replace an arm that closed on a wake before it adopted it: $(cat "$home/state/.supervision-handoff.log" "$home/keeper.out" "$home/keeper.rc" 2>/dev/null)"
+  wait_until 300 bash -c 'next=$(cut -f1 "$1" 2>/dev/null); [ -n "$next" ] && [ "$next" != "$2" ] && kill -0 "$next" 2>/dev/null' \
+    _ "$home/state/.supervision-host-left" "$dead" \
+    || fail "keep first: the replacement is not recorded for the next park: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  keeper=$(cat "$home/keeper.pid")
+  [ "$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)" = "$keeper" ] && kill -0 "$keeper" 2>/dev/null \
+    || fail "keep first: the live keeper did not publish its owner record"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper replaces a left arm that closed on a wake before it adopted it"
+}
+
+test_keeper_never_claims_an_arm_that_ended_without_a_wake() {
+  local home
+  home=$(make_primary_home hook-keep-ended-first)
+  start_keeper_on_ended_arm "$home" stopped >/dev/null
+  wait_until 300 test -s "$home/keeper.rc" || fail "keep ended: the keeper kept running on an arm that ended without a wake"
+  [ "$(cat "$home/keeper.rc")" -ne 0 ] || fail "keep ended: the keeper reported keeping an arm that ended without a wake"
+  assert_absent "$home/state/.supervision-handoff-owner" "keep ended: the keeper published an owner record for an arm it did not keep"
+  ! watcher_live "$home" || fail "keep ended: the keeper replaced an arm that ended without a wake"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper never claims a left arm that ended without a wake"
+}
+
+
 # The keeper stands down once the session no longer owns the home, leaving the
 # cycle it kept as is for whoever owns supervision next.
 test_keeper_stands_down_when_the_session_ends() {
@@ -862,6 +918,8 @@ fm_test_run \
   test_keeper_stops_replacing_after_repeated_fast_closes \
   test_keeper_stands_down_when_the_session_ends \
   test_keeper_leaves_a_deliberately_stopped_cycle_stopped \
+  test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption \
+  test_keeper_never_claims_an_arm_that_ended_without_a_wake \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
   test_a_park_stopped_mid_take_over_leaves_the_take_over_to_the_next_park \

@@ -19,6 +19,11 @@
 # within FM_SUPERVISION_KEEP_FAST_SECONDS (10); the durable queue keeps the work.
 # An arm that ends without a recorded wake (a deliberate --stop, a kill) is
 # left as it was and keeping ends, logged as keep-left.
+# Keep mode validates the left arm before it publishes its owner record: a live
+# arm is adopted, and one that already closed on a wake is replaced at once, so
+# the host's proof that the hand-back is kept is never ahead of the keeping. An
+# arm whose record is published is never stopped by this owner's cleanup, and a
+# replacement starts only while the record still names the arm it replaces.
 #
 # Acknowledged mode (<token>, enabled by config/supervision-handoff-ack): the
 # host queues check: supervision-handoff:<token> and starts this detached child
@@ -65,6 +70,8 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 . "$SCRIPT_DIR/fm-session-lock-lib.sh"
 # shellcheck source=bin/fm-supervision-lib.sh
 . "$SCRIPT_DIR/fm-supervision-lib.sh"
+# shellcheck source=bin/fm-supervision-engine-lib.sh
+. "$SCRIPT_DIR/fm-supervision-engine-lib.sh"
 fm_backend_source tmux || exit 1
 # Delivery transport: only the pane identity the pane runtime injected is
 # trusted, mirroring bin/fm-supervisor-target-lib.sh's discovery order. An
@@ -112,14 +119,32 @@ ARM_RECORDED=0
 READY_PRINTED=0
 LAUNCHED_AT=
 FAST=0
+PRED_IDENTITY=
 IDENTITY=$(fm_pid_identity "$$") || exit 1
-tmp=$(mktemp "$OWNER.XXXXXX") || exit 1
-printf '%s\t%s\n' "$$" "$IDENTITY" > "$tmp" && mv -f "$tmp" "$OWNER" || exit 1
+
+# The owner record is how the next park finds and stops this owner, and how the
+# host proves the hand-back is kept. Keep mode publishes it only once the arm it
+# keeps is validated (bin/fm-supervision-host.sh keep_left_successor).
+publish_owner() {
+  local tmp
+  tmp=$(mktemp "$OWNER.XXXXXX") || return 1
+  printf '%s\t%s\n' "$$" "$IDENTITY" > "$tmp" && mv -f "$tmp" "$OWNER" && return 0
+  rm -f "$tmp"
+  return 1
+}
+[ "$MODE" = keep ] || publish_owner || exit 1
+
+# Whether .supervision-host-left names exactly this arm and identity.
+left_names() {  # <arm-pid> <identity>
+  [ -n "$2" ] && [ "$(cat "$LEFT" 2>/dev/null)" = "$1"$'\t'"$2" ]
+}
 
 # shellcheck disable=SC2329 # EXIT trap.
 cleanup() {
   if [ -n "$ARM" ]; then
-    if [ "$ARM_RECORDED" -eq 1 ]; then
+    # An arm whose record is already published belongs to the next owner, even
+    # when this owner stops before noting that it published it.
+    if [ "$ARM_RECORDED" -eq 1 ] || left_names "$ARM" "$ARM_IDENTITY"; then
       disown "$ARM" 2>/dev/null || true
     else
       kill -TERM "$ARM" 2>/dev/null || true
@@ -227,18 +252,34 @@ closed_on_a_wake() {  # <arm-pid>
   return 1
 }
 
+# Whether the current arm still runs as the process the record names, read in
+# the same identity form the host records (_fm_engine_identity).
+arm_alive() {
+  fm_pid_alive "$ARM" && [ "$(_fm_engine_identity "$ARM")" = "$ARM_IDENTITY" ]
+}
+
 if [ "$MODE" = keep ]; then
-  # Adopt the arm the host left, only while the record still names it.
-  IFS="$(printf '\t')" read -r ARM ARM_IDENTITY < "$LEFT" 2>/dev/null || exit 1
-  [ "$ARM" = "$PREDECESSOR" ] && [ -n "$ARM_IDENTITY" ] && fm_pid_alive "$ARM" \
-    && [ "$(fm_pid_identity "$ARM" 2>/dev/null)" = "$ARM_IDENTITY" ] || { ARM=; exit 1; }
+  # Validate the arm the host left, only while the record still names it, and
+  # only then publish this owner. An arm that already closed on a wake is
+  # replaced like any later close; one that ended without a wake is left.
+  IFS="$(printf '\t')" read -r ARM ARM_IDENTITY < "$LEFT" 2>/dev/null || { ARM=; exit 1; }
+  [ "$ARM" = "$PREDECESSOR" ] && [ -n "$ARM_IDENTITY" ] || { ARM=; exit 1; }
+  if ! arm_alive && ! closed_on_a_wake "$ARM"; then
+    printf '%s\tkeep-left\t%s\n' "$(date +%s)" "$ARM" >> "$LOG"
+    ARM=
+    exit 1
+  fi
   ARM_RECORDED=1
   READY_PRINTED=1
+  publish_owner || exit 1
 fi
 
 NEXT_RETRY=$((SECONDS + RETRY))
 while owner_wanted; do
   if [ -z "$ARM" ]; then
+    # Replace only the arm the record still names; another owner took it over.
+    [ -z "$PRED_IDENTITY" ] || left_names "$PREDECESSOR" "$PRED_IDENTITY" || exit 0
+    ARM_IDENTITY=
     OUT=$(mktemp "$STATE/.supervision-handoff-arm.XXXXXX") || exit 1
     # The arm must survive both this owner and the original hook's process group.
     set -m
@@ -257,7 +298,7 @@ while owner_wanted; do
       fi
       sleep 0.2
     done
-    ARM_IDENTITY=$(fm_pid_identity "$ARM") || exit 1
+    ARM_IDENTITY=$(_fm_engine_identity "$ARM") || exit 1
     tmp=$(mktemp "$LEFT.XXXXXX") || exit 1
     printf '%s\t%s\n' "$ARM" "$ARM_IDENTITY" > "$tmp" && mv -f "$tmp" "$LEFT" || exit 1
     [ -f "$LEFT" ] && [ ! -L "$LEFT" ] \
@@ -268,7 +309,7 @@ while owner_wanted; do
       READY_PRINTED=1
     fi
   fi
-  while fm_pid_alive "$ARM"; do
+  while arm_alive; do
     owner_wanted || exit 0
     # Another owner took this arm over; it is no longer this owner's to keep.
     [ "$(cat "$LEFT" 2>/dev/null)" = "$ARM"$'\t'"$ARM_IDENTITY" ] || exit 0
@@ -279,6 +320,9 @@ while owner_wanted; do
     sleep 1
   done
   wait "$ARM" 2>/dev/null || true
+  # An acknowledgement that landed as the arm ended switches this decision to
+  # keep mode, and a reason to stand down applies before any replacement.
+  owner_wanted || exit 0
   # In keep mode only a cycle that closed on a wake is replaced. One stopped on
   # purpose (a secondmate sleep, an owner ending its cycle) or ended without a
   # recorded wake stays as it was, so this owner never undoes a deliberate stop.
@@ -296,6 +340,7 @@ while owner_wanted; do
     FAST=0
   fi
   PREDECESSOR=$ARM
+  PRED_IDENTITY=$ARM_IDENTITY
   ARM=
   [ -z "$OUT" ] || rm -f "$OUT"
   OUT=

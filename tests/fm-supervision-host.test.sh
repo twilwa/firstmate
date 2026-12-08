@@ -369,18 +369,69 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
 # Every close the host hands to main, whatever the reason, leaves the home
 # watched: a rewake that never reaches main must not leave nobody watching.
 # The cycle is the one recorded for the next park to take over.
+# A live keeper owns that cycle, and the next close of it on a wake is replaced.
 assert_hand_back_keeps_the_home_watched() {  # <home> <label>
-  local arm
+  local arm owner
   watcher_live "$1" || fail "$2: the hand-back left the home unwatched: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
   arm=$(cut -f1 "$1/state/.supervision-host-left" 2>/dev/null)
   if [ -z "$arm" ] || ! kill -0 "$arm" 2>/dev/null; then
     fail "$2: the cycle left for main is not recorded for the next park: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
   fi
+  owner=$(cut -f1 "$1/state/.supervision-handoff-owner" 2>/dev/null)
+  if [ -z "$owner" ] || ! kill -0 "$owner" 2>/dev/null \
+    || ! ps -o args= -p "$owner" 2>/dev/null | grep -q "fm-supervision-handoff.sh --keep $arm\$"; then
+    fail "$2: no live keeper owns the cycle left for main: $(tail -n 5 "$1/state/.supervision-host.log" 2>/dev/null)"
+  fi
+  append_status "$1" 'a wake after the hand-back'
+  wait_until 300 grep -qs "	replace	keep	$arm\$" "$1/state/.supervision-handoff.log" \
+    || fail "$2: the keeper did not replace the cycle after it closed on a wake: $(cat "$1/state/.supervision-handoff.log" 2>/dev/null)"
+  wait_until 300 bash -c 'next=$(cut -f1 "$1" 2>/dev/null); [ -n "$next" ] && [ "$next" != "$2" ] && kill -0 "$next" 2>/dev/null' \
+    _ "$1/state/.supervision-host-left" "$arm" \
+    || fail "$2: the replacement cycle is not recorded for the next park: $(cat "$1/state/.supervision-handoff.log" 2>/dev/null)"
+  wait_until 300 watcher_live "$1" || fail "$2: the replacement cycle never ran"
 }
 
 test_attended_pass_through_for_any_reason_keeps_the_home_watched() {
+  local home real_node
+  home=$(make_home attended-ineligible-kept attended)
+  # Branch eligibility cannot be computed, so the attended close passes to main.
+  real_node=$(type -P node)
+  cat > "$home/fakebin/node" <<SH
+#!/usr/bin/env bash
+case "\$1" in *fm-branch-dispatch.mjs) exit 1 ;; esac
+exec "$real_node" "\$@"
+SH
+  chmod +x "$home/fakebin/node"
+  FM_HOME="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" PATH="$home/fakebin:$PATH" \
+    "$FAKE_CLAUDE" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
+      mkdir -p "$FM_HOME/proc/$$"
+      # A full stat line, so the keeper can pin the session identity.
+      printf "%s (claude) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4242 0\n" "$$" > "$FM_HOME/proc/$$/stat"
+      printf "claude\0" > "$FM_HOME/proc/$$/cmdline"
+      export FM_PROC_ROOT_OVERRIDE="$FM_HOME/proc"
+      "$0" park > "$FM_HOME/host.out" 2>&1
+      printf "%s\n" "$?" > "$FM_HOME/host.rc"
+      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
+    ' "$HOST" 2>> "$home/claude.err" &
+  wait_until 150 watcher_live "$home" || fail "ineligible kept: the host never started a watcher cycle: $(cat "$home/host.out")"
+  append_status "$home" 'step one'
+  wait_until_deadline 60 host_exited "$home" || fail "ineligible kept: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
+  assert_re '	pass-through	attended	branch eligibility could not be computed	signal:' "$home/state/.supervision-host.log" \
+    "fixture: the close was not an eligibility pass-through"
+  assert_hand_back_keeps_the_home_watched "$home" "ineligible kept"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host: an attended close handed to main for a reason other than main-only still leaves the home watched"
+}
+
+# A hand-back whose keeper cannot be verified is reported as failed, not kept:
+# here the keeper cannot pin the main session (the fake process record is too
+# short to read an identity from), so the main session is unidentified as well.
+test_unverified_keeper_reports_the_hand_back_failed() {
   local home
-  home=$(make_home attended-unidentified-kept attended)
+  home=$(make_home attended-keeper-unverified attended)
   FM_HOME="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" PATH="$home/fakebin:$PATH" \
     "$FAKE_CLAUDE" -c '
       printf "%s\n" "$$" > "$FM_HOME/state/.lock"
@@ -393,25 +444,29 @@ test_attended_pass_through_for_any_reason_keeps_the_home_watched() {
       printf "%s\n" "$?" > "$FM_HOME/host.rc"
       while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
     ' "$HOST" 2>> "$home/claude.err" &
-  wait_until 150 watcher_live "$home" || fail "unidentified kept: the host never started a watcher cycle: $(cat "$home/host.out")"
+  wait_until 150 watcher_live "$home" || fail "keeper unverified: the host never started a watcher cycle: $(cat "$home/host.out")"
   append_status "$home" 'step one'
-  wait_until_deadline 60 host_exited "$home" || fail "unidentified kept: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
-  assert_re '	pass-through	attended	the main session could not be identified	signal:' "$home/state/.supervision-host.log" \
-    "fixture: the close was not an unidentified-session pass-through"
-  assert_hand_back_keeps_the_home_watched "$home" "unidentified kept"
+  wait_until_deadline 60 host_exited "$home" || fail "keeper unverified: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
+  assert_re '	keep-unverified	arm=' "$home/state/.supervision-host.log" "fixture: the keeper was verified"
+  assert_re '^signal: .*demo.status' "$home/host.out" "keeper unverified: the close must still reach main"
+  assert_re '^supervision-host: the hand-back could not keep this home watched' "$home/host.out" \
+    "keeper unverified: the hand-back must say it could not keep the home watched"
+  expect_code 1 "$(cat "$home/host.rc")" "keeper unverified: the hand-back must report failure"
   stop_home_processes "$home"
-  pass "host: an attended close handed to main for a reason other than main-only still leaves the home watched"
+  pass "host: a hand-back whose keeper cannot be verified is reported as failed, not kept"
 }
 
 test_hand_back_before_an_engine_turn_keeps_the_home_watched() {
   local home
   home=$(make_home away-no-engine-kept away 'pi')
+  : > "$home/session.keep"
   start_host "$home"
   wait_until 150 watcher_live "$home" || fail "no engine kept: the host never started a watcher cycle"
   append_status "$home" 'anything'
   wait_until_deadline 60 host_exited "$home" || fail "no engine kept: the wake did not reach main"
   assert_re "^supervision-host: no supervision engine runs here" "$home/host.out" "fixture: the close was not a no-engine hand-back"
   assert_hand_back_keeps_the_home_watched "$home" "no engine kept"
+  : > "$home/session.stop"
   stop_home_processes "$home"
   pass "host: a wake handed to main before any engine turn leaves the home watched"
 }
@@ -422,6 +477,7 @@ test_hand_back_before_an_engine_turn_keeps_the_home_watched() {
 test_hand_back_after_a_handled_turn_keeps_the_next_close_watched() {
   local home
   home=$(make_home away-handled-then-off-kept away)
+  : > "$home/session.keep"
   start_host "$home"
   wait_until 150 watcher_live "$home" || fail "handled then off: the host never started a watcher cycle"
   append_status "$home" 'step one'
@@ -434,6 +490,7 @@ test_hand_back_after_a_handled_turn_keeps_the_next_close_watched() {
     "fixture: the second close was not a host-off hand-back"
   [ "$(engine_calls "$home")" -eq 1 ] || fail "handled then off: the engine ran for the second close"
   assert_hand_back_keeps_the_home_watched "$home" "handled then off kept"
+  : > "$home/session.stop"
   stop_home_processes "$home"
   pass "host: a close handed to main before its turn, after an earlier handled turn, leaves the home watched"
 }
@@ -1078,6 +1135,7 @@ fm_test_run \
   test_main_only_pass_through_leaves_the_successor_watcher_running \
   test_attended_close_with_unidentified_main_session_passes_to_main \
   test_attended_pass_through_for_any_reason_keeps_the_home_watched \
+  test_unverified_keeper_reports_the_hand_back_failed \
   test_hand_back_before_an_engine_turn_keeps_the_home_watched \
   test_hand_back_after_a_handled_turn_keeps_the_next_close_watched \
   test_close_accepted_away_that_turns_attended_passes_to_main \

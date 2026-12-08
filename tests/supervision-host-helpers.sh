@@ -298,6 +298,10 @@ start_host() {  # <home> [park options...]
       done
       "$0" park "$@" > "$FM_HOME/host.out" 2>&1
       printf "%s\n" "$?" > "$FM_HOME/host.rc"
+      # A case that marks session.keep keeps the main session alive after the
+      # hand-back, as a real one is, until it marks session.stop.
+      while [ -e "$FM_HOME/session.keep" ] && [ ! -e "$FM_HOME/session.stop" ] \
+        && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
     ' "$HOST" "$@" 2>> "$home/claude.err" &
 }
 
