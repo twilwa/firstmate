@@ -276,10 +276,11 @@ while owner_wanted; do
     sleep 1
   done
   wait "$ARM" 2>/dev/null || true
-  # Only a cycle that closed on a wake is replaced. One stopped on purpose (a
-  # secondmate sleep, an owner ending its cycle) or ended without a recorded
-  # wake stays as it was, so this owner never undoes a deliberate stop.
-  if ! closed_on_a_wake "$ARM"; then
+  # In keep mode only a cycle that closed on a wake is replaced. One stopped on
+  # purpose (a secondmate sleep, an owner ending its cycle) or ended without a
+  # recorded wake stays as it was, so this owner never undoes a deliberate stop.
+  # An unacknowledged hand-back still replaces the arm the host stopped.
+  if [ "$MODE" = keep ] && ! closed_on_a_wake "$ARM"; then
     printf '%s\tkeep-left\t%s\n' "$(date +%s)" "$ARM" >> "$LOG"
     ARM=
     exit 0
