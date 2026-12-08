@@ -1032,7 +1032,7 @@ tests/fm-sessionstart-hook-live-e2e.test.sh 56
 tests/fm-sessionstart-instruction-refresh-live-e2e.test.sh 83
 tests/fm-sessionstart-nudge.test.sh 77722
 tests/fm-shared-captain-inheritance.test.sh 9624
-tests/fm-silence-check.test.sh 13157
+tests/fm-silence-check.test.sh 29575
 tests/fm-spawn-batch.test.sh 4694
 tests/fm-spawn-compact-adviser-disable-remote.test.sh 76591
 tests/fm-spawn-compact-adviser-disable.test.sh 29114

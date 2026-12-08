@@ -37,7 +37,7 @@ The upstream additions retain their provisional local serial measurements until 
 - `tests/fm-lavish-url.test.sh` 30000 ms, above three Linux samples of 25148-26650 ms on 2026-11-08.
 - `tests/fm-live-lab-isolation.test.sh` 6459 ms, the slowest of six Linux samples in a private `unshare -Urm` /tmp on 2026-10-29.
 - `tests/fm-remote-herdr-identity.test.sh` 6158 ms, from a successful macOS arm64 sample on 2026-11-08.
-- `tests/fm-silence-check.test.sh` 13157 ms, from a successful Linux sandbox sample on 2026-12-08; adding it moved the largest serial shard above the packing target, so the lane gained a fourteenth shard.
+- `tests/fm-silence-check.test.sh` 29575 ms, from a successful Linux sandbox sample on 2026-12-08; adding it moved the largest serial shard above the packing target, so the lane gained a fourteenth shard.
 
 Hints are not a formality: without one a script packs on the 45000 ms default, which can sit it beside a shard already holding more than eighteen minutes of measured work, so that shard would really have run well past the 20-minute target the guard reserves while the coverage guard still passed.
 The wedge-cap suites retain the fork's newer timing-artifact maxima rather than replacing them with the older upstream CI measurements.

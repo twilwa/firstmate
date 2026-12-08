@@ -335,8 +335,9 @@ test_main_only_pass_through_leaves_the_successor_watcher_running() {
 
 
 # The session-lock holder's process identity cannot be read (its proc entry
-# is truncated), so no main-session key exists: the close reaches main exactly
-# as the arm printed it, before any mirror feed or engine turn.
+# is truncated), so no main-session key exists: the close reaches main as the
+# arm printed it, before any mirror feed or engine turn. The keeper cannot pin
+# that session either, so the hand-back is reported as failed, not kept.
 
 test_attended_close_with_unidentified_main_session_passes_to_main() {
   local home
@@ -355,14 +356,16 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
   wait_until 150 watcher_live "$home" || fail "unidentified: the host never started a watcher cycle: $(cat "$home/host.out")"
   append_status "$home" 'step one'
   wait_until_deadline 60 host_exited "$home" || fail "unidentified: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
-  expect_code 0 "$(cat "$home/host.rc")" "a close for an unidentified main session must exit 0"
+  expect_code 1 "$(cat "$home/host.rc")" "a hand-back whose keeper cannot be verified must report failure"
   assert_re '^signal: .*demo.status' "$home/host.out" "the close must carry the watcher's reason line"
-  assert_no_re '^supervision-host' "$home/host.out" "the close must reach main exactly as the arm printed it"
+  assert_re '^supervision-host: the hand-back could not keep this home watched' "$home/host.out" \
+    "the hand-back must say it could not keep the home watched"
+  assert_re '	keep-unverified	arm=' "$home/state/.supervision-host.log" "the ledger must record the unverified keeper"
   [ "$(engine_calls "$home")" -eq 0 ] || fail "unidentified: the engine ran without a main-session key"
   assert_grep 'demo.status' "$home/state/.wake-queue" "the wake must stay queued for main"
   assert_re '	pass-through	attended	the main session could not be identified	signal:' "$home/state/.supervision-host.log" \
     "the ledger must record why the close went to main"
-  pass "host: an attended close whose main session cannot be identified reaches main and runs no engine turn"
+  pass "host: an attended close whose main session cannot be identified reaches main, runs no engine turn, and reports the unkept hand-back"
 }
 
 
@@ -424,36 +427,6 @@ SH
   : > "$home/session.stop"
   stop_home_processes "$home"
   pass "host: an attended close handed to main for a reason other than main-only still leaves the home watched"
-}
-
-# A hand-back whose keeper cannot be verified is reported as failed, not kept:
-# here the keeper cannot pin the main session (the fake process record is too
-# short to read an identity from), so the main session is unidentified as well.
-test_unverified_keeper_reports_the_hand_back_failed() {
-  local home
-  home=$(make_home attended-keeper-unverified attended)
-  FM_HOME="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" PATH="$home/fakebin:$PATH" \
-    "$FAKE_CLAUDE" -c '
-      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
-      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
-      mkdir -p "$FM_HOME/proc/$$"
-      printf "%s (claude) S\n" "$$" > "$FM_HOME/proc/$$/stat"
-      printf "claude\0" > "$FM_HOME/proc/$$/cmdline"
-      export FM_PROC_ROOT_OVERRIDE="$FM_HOME/proc"
-      "$0" park > "$FM_HOME/host.out" 2>&1
-      printf "%s\n" "$?" > "$FM_HOME/host.rc"
-      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
-    ' "$HOST" 2>> "$home/claude.err" &
-  wait_until 150 watcher_live "$home" || fail "keeper unverified: the host never started a watcher cycle: $(cat "$home/host.out")"
-  append_status "$home" 'step one'
-  wait_until_deadline 60 host_exited "$home" || fail "keeper unverified: the close did not reach main: $(cat "$home/state/.supervision-host.log")"
-  assert_re '	keep-unverified	arm=' "$home/state/.supervision-host.log" "fixture: the keeper was verified"
-  assert_re '^signal: .*demo.status' "$home/host.out" "keeper unverified: the close must still reach main"
-  assert_re '^supervision-host: the hand-back could not keep this home watched' "$home/host.out" \
-    "keeper unverified: the hand-back must say it could not keep the home watched"
-  expect_code 1 "$(cat "$home/host.rc")" "keeper unverified: the hand-back must report failure"
-  stop_home_processes "$home"
-  pass "host: a hand-back whose keeper cannot be verified is reported as failed, not kept"
 }
 
 test_hand_back_before_an_engine_turn_keeps_the_home_watched() {
@@ -1135,7 +1108,6 @@ fm_test_run \
   test_main_only_pass_through_leaves_the_successor_watcher_running \
   test_attended_close_with_unidentified_main_session_passes_to_main \
   test_attended_pass_through_for_any_reason_keeps_the_home_watched \
-  test_unverified_keeper_reports_the_hand_back_failed \
   test_hand_back_before_an_engine_turn_keeps_the_home_watched \
   test_hand_back_after_a_handled_turn_keeps_the_next_close_watched \
   test_close_accepted_away_that_turns_attended_passes_to_main \
