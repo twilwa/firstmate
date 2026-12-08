@@ -7,17 +7,20 @@
 # opt-in and the timer example). For each listed home that opted in with
 # config/silence-alert, it reads that home's supervision need and watcher beat
 # through bin/fm-supervision-lib.sh and the age of its oldest unacknowledged
-# wake (the first row of state/.wake-queue). A home is silent while it needs
+# wake (the oldest row of state/.wake-queue, wherever it sits). A home is silent while it needs
 # supervision and either its watcher beat or its oldest unacknowledged wake is
 # at least FM_SILENCE_WINDOW_SECONDS (900) old. A home that does not need
 # supervision is never silent. A home with no watcher beat at all is dated from
 # the first run that found none (state/.silence-alert-seen).
 #
 # One silence episode files one captain hold in the affected home through
-# bin/fm-captain-hold.sh (task silence-<episode start epoch>), in plain words.
-# The episode record state/.silence-alert and that first-seen date are this
-# script's only state; while the record exists no second hold is filed, even if
-# the owner closed the first one. When
+# bin/fm-captain-hold.sh, in plain words, under a task id no earlier episode
+# used (silence-<epoch of filing>, suffixed when that id exists). The episode
+# record state/.silence-alert is written before the hold is filed and marked
+# filed after, so a run stopped between the two retries the same task instead
+# of filing a second one. That record, the first-seen date, and the check lock
+# are this script's only state; while the record exists no second hold is
+# filed, even if the owner closed the first one. When
 # the home is healthy again (or no longer needs supervision), the episode ends:
 # a still-open hold is closed through the hold owner's evidence-backed
 # reconcile close under the bound source id silence-check, never through an
@@ -27,7 +30,9 @@
 # alert (default: the home directory's name). Every other non-empty,
 # non-comment line is an active-alert channel directive in the grammar of
 # bin/fm-alert-notify-lib.sh (for example command:<cmd>); when any is present,
-# the same plain-words alert is pushed through them at most once per episode.
+# the same plain-words alert is pushed through them at most once per episode:
+# the push is recorded before it is sent, so a run stopped mid-send never sends
+# it again, and a send that fails is not retried.
 # An empty file files the hold only.
 #
 # --dry-run prints what each home would file, push, or close, and whether the
@@ -36,9 +41,13 @@
 # changes nothing: no hold, no push, no record, no lock. It exits 1 when the hold
 # owner cannot run, because real runs would then fail to file.
 #
-# A home whose check is already running in another process is skipped, so
-# overlapping timer runs are idempotent. Exit status: 0, or 1 when any home's
-# hold, push record, or close could not be completed (the next run retries).
+# Each home's check holds state/.silence-alert.lock, the wake library's
+# owner-verified lock (bin/fm-wake-lib.sh fm_lock_try_acquire), which reclaims
+# a lock only once its recorded owner is gone. A home whose check is already
+# running in another process is skipped, so overlapping timer runs are
+# idempotent. Exit status: 0, or 1 when any home's lock (other than that
+# overlap), hold, push record, or close could not be completed (the next run
+# retries).
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=bin/fm-supervision-lib.sh
@@ -47,6 +56,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/fm-alert-notify-lib.sh"
 # shellcheck source=bin/fm-tasks-axi-lib.sh
 . "$SCRIPT_DIR/fm-tasks-axi-lib.sh"
+# The wake library supplies the owner-verified lock. Its default state directory
+# is never used here, so point it at one that exists and sourcing creates none.
+STATE=${TMPDIR:-/tmp}
+# shellcheck source=bin/fm-wake-lib.sh
+. "$SCRIPT_DIR/fm-wake-lib.sh"
+SILENCE_LOCK=
 
 WINDOW=${FM_SILENCE_WINDOW_SECONDS:-900}
 case "$WINDOW" in ''|0|*[!0-9]*) WINDOW=900 ;; esac
@@ -102,17 +117,38 @@ record_get() {  # <record> <key>
   sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
 }
 
-record_write() {  # <record> <since> <task> <pushed>
+record_write() {  # <record> <since> <task> <pushed> <filed>
   local tmp
   tmp=$(mktemp "$1.XXXXXX") || return 1
-  printf 'since=%s\ntask=%s\npushed=%s\n' "$2" "$3" "$4" > "$tmp" && mv -f "$tmp" "$1" && return 0
+  printf 'since=%s\ntask=%s\npushed=%s\nfiled=%s\n' "$2" "$3" "$4" "$5" > "$tmp" && mv -f "$tmp" "$1" && return 0
   rm -f "$tmp"
   return 1
 }
 
+# A task id no earlier episode in this home used: an absent task reads 3.
+episode_task() {  # <home> <epoch>
+  local task="silence-$2" n=1 rc
+  while [ "$n" -le 20 ]; do
+    captain "$1" open "$task" --distinguish-absent >/dev/null
+    rc=$?
+    case "$rc" in
+      3) printf '%s\n' "$task"; return 0 ;;
+      0|1) n=$((n + 1)); task="silence-$2-$n" ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+# The oldest unacknowledged wake's epoch, from any queue row.
+oldest_wake() {  # <queue>
+  [ -s "$1" ] || return 0
+  awk -F '\t' '$1 ~ /^[0-9]+$/ && (m == "" || $1 + 0 < m + 0) { m = $1 } END { if (m != "") print m }' "$1" 2>/dev/null
+}
+
 check_home() {  # <home>
   local home=$1 state config label directives now beat_m oldest beat_stale=0 queue_stale=0
-  local since what text title task pushed record evidence evfile lock lock_m seen anchored=0 open_rc
+  local since what text title task pushed filed record evidence evfile lock seen anchored=0 open_rc
   state="$home/state"
   config="$home/config/silence-alert"
   label=${home%/}
@@ -129,15 +165,15 @@ check_home() {  # <home>
   lock="$state/.silence-alert.lock"
   now=$(date +%s)
   if [ "$DRY" -eq 0 ]; then
-    if ! mkdir "$lock" 2>/dev/null; then
-      # A run killed mid-check leaves its lock; reclaim it once clearly stale.
-      lock_m=$(fm_sup_stat_mtime "$lock")
-      case "$lock_m" in ''|*[!0-9]*) return 0 ;; esac
-      [ $((now - lock_m)) -ge 600 ] && rmdir "$lock" 2>/dev/null && mkdir "$lock" 2>/dev/null || return 0
+    if ! fm_lock_try_acquire "$lock"; then
+      # Another live run is checking this home: that run owns this check.
+      [ -z "${FM_LOCK_HELD_PID:-}" ] || return 0
+      printf '%s: could not take the check lock; retrying next run\n' "$label" >&2
+      return 1
     fi
     # Each home runs in its own subshell, so this releases exactly its lock.
-    # shellcheck disable=SC2064 # The lock path is fixed for this home.
-    trap "rmdir '$lock' 2>/dev/null || true" EXIT
+    SILENCE_LOCK=$lock
+    trap 'fm_lock_release "$SILENCE_LOCK"' EXIT
   fi
 
   fm_supervision_status "$state" "$WINDOW"
@@ -158,8 +194,7 @@ check_home() {  # <home>
       esac
       [ $((now - beat_m)) -lt "$WINDOW" ] || beat_stale=1
     fi
-    oldest=
-    [ ! -s "$state/.wake-queue" ] || IFS="$(printf '\t')" read -r oldest _ < "$state/.wake-queue" || true
+    oldest=$(oldest_wake "$state/.wake-queue")
     case "$oldest" in
       ''|*[!0-9]*) ;;
       *) [ $((now - oldest)) -lt "$WINDOW" ] || queue_stale=1 ;;
@@ -224,27 +259,42 @@ check_home() {  # <home>
   if [ -f "$record" ]; then
     task=$(record_get "$record" task)
     pushed=$(record_get "$record" pushed)
+    filed=$(record_get "$record" filed)
+    # A record written before filing was tracked was written after its hold.
+    [ -n "$filed" ] || filed=1
     if [ "$DRY" -eq 1 ]; then
-      printf '%s: silent; already filed %s\n' "$label" "$task"
+      if [ "$filed" = 1 ]; then
+        printf '%s: silent; already filed %s\n' "$label" "$task"
+      else
+        printf '%s: would retry filing the held call %s: %s - %s\n' "$label" "$task" "$title" "$text"
+      fi
       return 0
     fi
   else
-    task="silence-$since"
     pushed=0
+    filed=0
     if [ "$DRY" -eq 1 ]; then
-      printf '%s: would file a held call %s: %s - %s\n' "$label" "$task" "$title" "$text"
+      printf '%s: would file a held call: %s - %s\n' "$label" "$title" "$text"
       [ -z "$directives" ] || printf '%s: would push: %s\n' "$label" "$text"
       return 0
     fi
+    if ! task=$(episode_task "$home" "$now"); then
+      printf '%s: could not choose a task for the held call; retrying next run\n' "$label" >&2
+      return 1
+    fi
+    record_write "$record" "$since" "$task" 0 0 || return 1
+  fi
+  if [ "$filed" != 1 ]; then
     if ! captain "$home" hold "$task" --title "$title" --reason "$text" >/dev/null; then
       printf '%s: could not file the held call; retrying next run\n' "$label" >&2
       return 1
     fi
-    record_write "$record" "$since" "$task" 0 || return 1
+    record_write "$record" "$(record_get "$record" since)" "$task" "$pushed" 1 || return 1
   fi
   if [ "$pushed" != 1 ] && [ -n "$directives" ]; then
+    # Recorded first, so a run stopped mid-send never sends it a second time.
+    record_write "$record" "$(record_get "$record" since)" "$task" 1 1 || return 1
     printf '%s\n' "$directives" | fm_alert_notify "$text"
-    record_write "$record" "$(record_get "$record" since)" "$task" 1 || return 1
   fi
   return 0
 }

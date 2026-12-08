@@ -238,6 +238,8 @@ The captain row is still durable, and the next drain presents it until it is ack
 
 On Claude, every hand-back to main that happens before an engine turn took the close leaves a successor cycle running and one detached owner, `bin/fm-supervision-handoff.sh --keep`, that replaces that cycle whenever it closes on a wake before the next park.
 Without it, a successor that closed on a new wake while main's turn ran left the home unwatched until main's next turn end, and a lost hand-back left it unwatched for good.
+The owner first validates the recorded cycle and only then records itself: a live cycle is adopted, and one that already closed on a wake is replaced at once.
+The host counts the hand-back as kept only once that owner record names a live owner; otherwise the close still reaches main, with a line saying the home could not be kept watched, and the hand-back reports failure.
 Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
 Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
 A cycle stopped on purpose, such as by a secondmate sleep, stays stopped: the owner ends instead of replacing it.

@@ -52,7 +52,7 @@ chmod +x "$BROKEN_AXI/tasks-axi"
 
 # Ids of tasks held for the captain (open, any lifecycle) in <home>.
 silence_tasks() {  # <home>
-  grep -o 'silence-[0-9]*' "$1/data/backlog.md" 2>/dev/null | sort -u
+  grep -oE 'silence-[0-9]+(-[0-9]+)?' "$1/data/backlog.md" 2>/dev/null | sort -u
 }
 
 task_full() { FM_HOME="$1" "$ROOT/bin/fm-tasks-axi.sh" show "$2" --full 2>/dev/null; }
@@ -219,6 +219,105 @@ test_dry_run_reports_a_hold_owner_that_cannot_file() {
   pass "silence check: the dry run reports a hold owner that cannot file here"
 }
 
+# The home path is data: an apostrophe and shell syntax in it never run, and the
+# check lock is still released.
+test_a_home_path_with_shell_characters_is_never_run() {
+  local home
+  home=$(make_silence_home "odd'\$(touch pwned)'home" 1200)
+  ( cd "$TMP_ROOT" && run_check "$home" ) || fail "the check failed on a home whose path holds shell characters"
+  [ ! -e "$TMP_ROOT/pwned" ] || fail "the home path ran as shell code"
+  [ ! -e "$home/state/.silence-alert.lock" ] || fail "the check left its lock behind"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "the home was not checked"
+  pass "silence check: a home path with an apostrophe and shell syntax is never run as code"
+}
+
+# Every queue row counts: a fresh or malformed first row does not hide an old one.
+test_an_old_wake_behind_a_newer_row_files_a_hold() {
+  local home now
+  home=$(make_silence_home queue-later-stale 5)
+  now=$(date +%s)
+  {
+    printf 'not-a-time\t1\tsignal\tdemo.status\tsignal: demo.status\n'
+    printf '%s\t2\tsignal\tdemo.status\tsignal: demo.status\n' "$((now - 60))"
+    printf '%s\t3\tsignal\tdemo.status\tsignal: demo.status\n' "$((now - 1200))"
+  } > "$home/state/.wake-queue"
+  run_check "$home" || fail "the check failed"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "an old notification behind a newer row filed no hold"
+  pass "silence check: the oldest unacknowledged wake counts wherever it sits in the queue"
+}
+
+# An episode that ended because the home needed no supervision, followed by a
+# returning need under the same old beat, is a new episode with its own task.
+test_a_returning_need_files_a_new_task() {
+  local home first second
+  home=$(make_silence_home need-returns 1200)
+  run_check "$home" || fail "the first episode run failed"
+  first=$(silence_tasks "$home")
+  mv "$home/state/demo.meta" "$home/state/demo.meta.away"
+  run_check "$home" || fail "the run that ended the episode failed"
+  hold_open "$home" "$first" && fail "fixture: the first episode's hold is still open"
+  mv "$home/state/demo.meta.away" "$home/state/demo.meta"
+  run_check "$home" || fail "a returning need could not file its hold"
+  second=$(silence_tasks "$home" | grep -vx "$first" || true)
+  [ "$(printf '%s\n' "$second" | grep -c .)" -eq 1 ] || fail "a returning need must file one new task: $(silence_tasks "$home")"
+  hold_open "$home" "$second" || fail "the new episode's hold is not held"
+  pass "silence check: a returning need under the same old beat files a new task"
+}
+
+# A run stopped after writing the episode record but before filing retries the
+# same task instead of filing a second one.
+test_an_interrupted_filing_retries_the_same_task() {
+  local home
+  home=$(make_silence_home filing-interrupted 1200)
+  printf 'since=%s\ntask=silence-7\npushed=0\nfiled=0\n' "$(( $(date +%s) - 1200 ))" > "$home/state/.silence-alert"
+  run_check "$home" || fail "the retry run failed"
+  [ "$(silence_tasks "$home")" = silence-7 ] || fail "the retry filed another task: $(silence_tasks "$home")"
+  hold_open "$home" silence-7 || fail "the retried hold is not held"
+  assert_grep 'filed=1' "$home/state/.silence-alert" "the retry must mark the hold filed"
+  pass "silence check: an interrupted filing retries the same task"
+}
+
+# The push is recorded before it is sent, so a run stopped mid-send never sends
+# it again.
+test_the_push_is_recorded_before_it_is_sent() {
+  local home stub log
+  log="$TMP_ROOT/push-order.log"
+  stub="$TMP_ROOT/push-order-stub"
+  home="$TMP_ROOT/push-order"
+  printf '#!/usr/bin/env bash\nif grep -qx pushed=1 %q; then echo recorded; else echo unrecorded; fi >> %q\n' \
+    "$home/state/.silence-alert" "$log" > "$stub"
+  chmod +x "$stub"
+  make_silence_home push-order 1200 "command:$stub" >/dev/null
+  run_check "$home" || fail "the push run failed"
+  [ "$(cat "$log" 2>/dev/null)" = recorded ] || fail "the push was sent before it was recorded: $(cat "$log" 2>/dev/null)"
+  pass "silence check: the push is recorded before it is sent"
+}
+
+# Another live run holds the home's check: this run skips it. A lock its owner
+# left behind is reclaimed, and a lock that cannot be taken at all is an error.
+test_the_check_lock_skips_a_live_run_and_reclaims_a_dead_one() {
+  local home holder bad i=0
+  home=$(make_silence_home locked 1200)
+  STATE="$home/state" bash -c '. "$1/bin/fm-wake-lib.sh"; fm_lock_try_acquire "$2" && : > "$2.held"; sleep 60' \
+    _ "$ROOT" "$home/state/.silence-alert.lock" &
+  holder=$!
+  while [ ! -e "$home/state/.silence-alert.lock.held" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -e "$home/state/.silence-alert.lock.held" ] || fail "fixture: the holder never took the lock"
+  run_check "$home" || fail "a run that found the check already running reported failure"
+  [ -z "$(silence_tasks "$home")" ] || fail "a run checked a home another live run holds"
+  kill -KILL "$holder" 2>/dev/null
+  wait "$holder" 2>/dev/null || true
+  sleep 3
+  run_check "$home" || fail "the run after the holder died failed"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "a lock left by a dead run was not reclaimed"
+  bad=$(make_silence_home lock-blocked 1200)
+  printf 'not a lock\n' > "$bad/state/.silence-alert.lock"
+  if run_check "$bad" 2>/dev/null; then
+    fail "a lock that could not be taken reported success"
+  fi
+  pass "silence check: the check lock skips a live run, reclaims a dead one, and reports a lock it cannot take"
+}
+
 test_a_home_without_the_opt_in_is_untouched() {
   local home
   home=$(make_silence_home disabled 1200)
@@ -240,4 +339,10 @@ fm_test_run \
   test_push_reaches_the_command_channel_once_per_episode \
   test_dry_run_reports_and_changes_nothing \
   test_dry_run_reports_a_hold_owner_that_cannot_file \
-  test_a_home_without_the_opt_in_is_untouched
+  test_a_home_without_the_opt_in_is_untouched \
+  test_a_home_path_with_shell_characters_is_never_run \
+  test_an_old_wake_behind_a_newer_row_files_a_hold \
+  test_a_returning_need_files_a_new_task \
+  test_an_interrupted_filing_retries_the_same_task \
+  test_the_push_is_recorded_before_it_is_sent \
+  test_the_check_lock_skips_a_live_run_and_reclaims_a_dead_one
