@@ -200,13 +200,22 @@ test_dry_run_reports_and_changes_nothing() {
 }
 
 test_dry_run_reports_a_hold_owner_that_cannot_file() {
-  local home out
+  local home fresh out
   home=$(make_silence_home dry-broken 1200)
   if out=$(PATH="$BROKEN_AXI:$PATH" run_check --dry-run "$home" 2>/dev/null); then
     fail "a dry run whose hold owner cannot run reported success"
   fi
   assert_contains "$out" "cannot file a held call" "the dry run must say real runs would fail to file"
   [ -z "$(silence_tasks "$home")" ] || fail "the dry run filed a hold"
+  # A home with no backlog yet reads every call as absent without tasks-axi,
+  # but filing its first hold still needs a compatible one.
+  fresh=$(make_silence_home dry-broken-no-backlog 1200)
+  rm -f "$fresh/data/backlog.md"
+  if out=$(PATH="$BROKEN_AXI:$PATH" run_check --dry-run "$fresh" 2>/dev/null); then
+    fail "a dry run in a home without a backlog passed an unusable tasks-axi"
+  fi
+  assert_contains "$out" "no compatible tasks-axi" "the dry run must name the unusable tasks-axi"
+  [ ! -e "$fresh/data/backlog.md" ] || fail "the dry run created a backlog"
   pass "silence check: the dry run reports a hold owner that cannot file here"
 }
 

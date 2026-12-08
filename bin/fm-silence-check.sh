@@ -31,7 +31,8 @@
 # An empty file files the hold only.
 #
 # --dry-run prints what each home would file, push, or close, and whether the
-# hold owner can run here (jq and tasks-axi on PATH, the backlog readable), and
+# hold owner can run here (jq and a compatible tasks-axi on PATH, the backlog
+# readable), and
 # changes nothing: no hold, no push, no record, no lock. It exits 1 when the hold
 # owner cannot run, because real runs would then fail to file.
 #
@@ -44,6 +45,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/fm-supervision-lib.sh"
 # shellcheck source=bin/fm-alert-notify-lib.sh
 . "$SCRIPT_DIR/fm-alert-notify-lib.sh"
+# shellcheck source=bin/fm-tasks-axi-lib.sh
+. "$SCRIPT_DIR/fm-tasks-axi-lib.sh"
 
 WINDOW=${FM_SILENCE_WINDOW_SECONDS:-900}
 case "$WINDOW" in ''|0|*[!0-9]*) WINDOW=900 ;; esac
@@ -76,19 +79,22 @@ home_label() {  # <home>
 
 # Whether the hold owner can file here, without filing: an absent task reads 3.
 probe_home() {  # <home>
-  local label tool rc
+  local label rc
   [ -f "$1/config/silence-alert" ] || return 0
   label=$(home_label "$1")
-  for tool in jq tasks-axi; do
-    command -v "$tool" >/dev/null 2>&1 && continue
-    printf '%s: cannot file a held call: %s is not on PATH\n' "$label" "$tool"
+  if ! command -v jq >/dev/null 2>&1; then
+    printf '%s: cannot file a held call: jq is not on PATH\n' "$label"
     return 1
-  done
+  fi
+  if ! fm_tasks_axi_compatible; then
+    printf '%s: cannot file a held call: no compatible tasks-axi is on PATH\n' "$label"
+    return 1
+  fi
   captain "$1" open silence-probe --distinguish-absent >/dev/null
   rc=$?
   case "$rc" in
     0|1|3) printf '%s: the hold owner can file here\n' "$label" ;;
-    *) printf '%s: cannot file a held call: the hold owner could not read the backlog\n' "$label"; return 1 ;;
+    *) printf '%s: cannot file a held call: the hold owner could not run here\n' "$label"; return 1 ;;
   esac
 }
 
