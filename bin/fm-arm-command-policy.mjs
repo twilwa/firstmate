@@ -493,10 +493,14 @@ const WRAPPER_LONG_OPTIONS = {
   timeout: { noArgument: new Set(["foreground", "preserve-status", "verbose", "help", "version"]), takesArgument: new Set(["kill-after", "signal"]) },
 };
 
-function consumeWrapperOptions(name, words, index) {
+function consumeWrapperOptions(name, words, index, rule) {
   const optionOwner = name === "gtimeout" ? "timeout" : name;
   const short = WRAPPER_OPTIONS[optionOwner];
   const long = WRAPPER_LONG_OPTIONS[optionOwner];
+  const takesShort = rule ? new Set(rule.shortWithOperand) : short.takesArgument;
+  const takesLong = rule ? new Set(rule.longWithOperand) : long.takesArgument;
+  const splitShort = name === "env" ? rule?.shortCommandOperand ?? "S" : undefined;
+  const splitLong = name === "env" ? rule?.longCommandOperand ?? "split-string" : undefined;
   const embeddedPayloads = [];
   let next = index;
   while (words[next]) {
@@ -510,14 +514,14 @@ function consumeWrapperOptions(name, words, index) {
         next += 1;
         continue;
       }
-      if (!long.takesArgument.has(option)) return { index: next, unresolved: true, embeddedPayloads };
+      if (!takesLong.has(option)) return { index: next, unresolved: true, embeddedPayloads };
       if (equals !== -1) {
-        if (name === "env" && option === "split-string") embeddedPayloads.push(value.slice(equals + 1));
+        if (option === splitLong) embeddedPayloads.push(value.slice(equals + 1));
         next += 1;
         continue;
       }
       if (!words[next + 1]) return { index: next, unresolved: true, embeddedPayloads };
-      if (name === "env" && option === "split-string") embeddedPayloads.push(words[next + 1].value);
+      if (option === splitLong) embeddedPayloads.push(words[next + 1].value);
       next += 2;
       continue;
     }
@@ -525,13 +529,13 @@ function consumeWrapperOptions(name, words, index) {
     for (let offset = 1; offset < value.length; offset += 1) {
       const option = value[offset];
       if (short.noArgument.has(option)) continue;
-      if (!short.takesArgument.has(option)) return { index: next, unresolved: true, embeddedPayloads };
+      if (!takesShort.has(option)) return { index: next, unresolved: true, embeddedPayloads };
       if (offset + 1 === value.length) {
         if (!words[next + 1]) return { index: next, unresolved: true, embeddedPayloads };
-        if (name === "env" && option === "S") embeddedPayloads.push(words[next + 1].value);
+        if (option === splitShort) embeddedPayloads.push(words[next + 1].value);
         next += 2;
       } else {
-        if (name === "env" && option === "S") embeddedPayloads.push(value.slice(offset + 1));
+        if (option === splitShort) embeddedPayloads.push(value.slice(offset + 1));
         next += 1;
       }
       consumedArgument = true;
@@ -542,7 +546,7 @@ function consumeWrapperOptions(name, words, index) {
   return { index: next, unresolved: false, embeddedPayloads };
 }
 
-export function commandPosition(tokens) {
+export function commandPosition(tokens, { env: envRule } = {}) {
   const words = wordsInNode(tokens);
   let index = 0;
   while (index < words.length && isAssignment(words[index].value)) index += 1;
@@ -564,7 +568,7 @@ export function commandPosition(tokens) {
     }
     if (name === "env") {
       wrappers.push(name);
-      const options = consumeWrapperOptions(name, words, index + 1);
+      const options = consumeWrapperOptions(name, words, index + 1, envRule);
       unresolvedWrapperOption ||= options.unresolved;
       wrapperPayloads.push(...options.embeddedPayloads);
       index = options.index;

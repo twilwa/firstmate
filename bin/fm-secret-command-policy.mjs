@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { commandPosition, Lexer, normalizeLineContinuations, splitProgram } from './fm-arm-command-policy.mjs';
 
-const shells = new Set(['bash', 'sh', 'dash', 'zsh', 'ksh']);
+const tracePolicy = JSON.parse(readFileSync(new URL('./fm-secret-trace-policy.json', import.meta.url), 'utf8'));
+const { shells, traceOptions, traceShortFlags, shellShortWithOperand, shellLongWithOperand, launchers } = tracePolicy;
+const enablingFlags = new RegExp(`[${traceShortFlags}]`);
 const reserved = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!']);
 const externalWrappers = new Set(['env', 'sudo', 'nohup', 'timeout', 'gtimeout']);
-const traceOptions = ['xtrace', 'verbose'];
 const procEnviron = /(?:^|[\s=])\/proc(?:\/[^\s/]*)*\/environ(?:$|\s)/;
 
 function name(word) {
@@ -19,14 +20,19 @@ function isWrapper(word) {
   return basename(word?.value ?? '') === 'fm-secret-run';
 }
 
-const prefixOptions = { nice: /^-n$/, stdbuf: /^-[ioe]$/, xargs: /^-[adEILnPs]$/, time: /^-[fo]$/ };
-
 function prefixArgument(verb) {
-  return Object.hasOwn(prefixOptions, verb) ? prefixOptions[verb] : /^python[0-9.]*$/.test(verb) ? /^-[WX]$/ : null;
+  return Object.hasOwn(launchers, verb) ? launchers[verb]
+    : /^python[0-9.]*$/.test(verb) ? { shortWithOperand: 'WX', longWithOperand: [] } : null;
+}
+
+function optionOperand(value, rule) {
+  if (value.startsWith('--')) return rule.longWithOperand.includes(value.slice(2));
+  const index = [...value.slice(1)].findIndex((flag) => rule.shortWithOperand.includes(flag));
+  return index >= 0 && index + 2 === value.length;
 }
 
 function locate(tokens) {
-  const position = commandPosition(tokens);
+  const position = commandPosition(tokens, launchers);
   const verb = name(position.command);
   const argument = prefixArgument(verb);
   if (!argument) return position;
@@ -34,7 +40,7 @@ function locate(tokens) {
   let next = index + 1;
   while (words[next]?.literal && /^-./.test(words[next].value) && words[next].value !== '--') {
     if (verb.startsWith('python') && /^-[A-Za-z]*[cm]$/.test(words[next].value)) return position;
-    next += argument.test(words[next].value) ? 2 : 1;
+    next += optionOperand(words[next].value, argument) ? 2 : 1;
   }
   if (words[next]?.value === '--') next += 1;
   if (!words[next]) return position;
@@ -115,7 +121,7 @@ function inspect(position, node, state, depth) {
   }
   const options = leadingOptions(args);
   if (verb === 'printenv' || verb === 'env') state.deny = true;
-  if (verb === 'set' && (args.length === 0 || shortFlag(options, /[xv]/) || hasTraceOption(options))) state.deny = true;
+  if (verb === 'set' && (args.length === 0 || shortFlag(options, enablingFlags) || hasTraceOption(options))) state.deny = true;
   if (['declare', 'export', 'typeset'].includes(verb)
       && (shortFlag(options, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
   if (verb === 'ps' && (shortFlag(args, /E/) || args[0]?.literal && /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0].value)
@@ -128,7 +134,7 @@ function inspect(position, node, state, depth) {
   if (verb === 'eval' && args.every(({ literal }) => literal)) scan(args.map(({ value }) => value).join(' '), state, depth + 1);
   else if (['eval', 'source', '.'].includes(verb) || ['infisical', 'shopt', 'setopt'].includes(verb)
       && args.some(({ literal }) => !literal)) state.unknown = true;
-  if (shells.has(verb)) inspectShell(args, node, state, depth);
+  if (shells.includes(verb)) inspectShell(args, node, state, depth);
 }
 
 function hasTraceOption(args) {
@@ -146,9 +152,10 @@ function inspectShell(args, node, state, depth) {
       break;
     }
     if (!/^[-+]/.test(value)) break;
-    if (shortFlag([args[i]], /[xv]/) || hasTraceOption(args.slice(i, i + 2))) state.deny = true;
+    if (shortFlag([args[i]], enablingFlags) || hasTraceOption(args.slice(i, i + 2))) state.deny = true;
     command ||= /^-[A-Za-z]*c[A-Za-z]*$/.test(value);
-    if (/^[-+][A-Za-z]*[oO]$/.test(value)) i += 1;
+    if ((/^[-+][A-Za-z]+$/.test(value) && shellShortWithOperand.includes(value.at(-1)))
+        || (value.startsWith('--') && shellLongWithOperand.includes(value.slice(2)))) i += 1;
   }
   if (command) {
     const body = args[i];

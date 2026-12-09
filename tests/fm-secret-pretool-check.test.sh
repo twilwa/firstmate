@@ -92,6 +92,18 @@ check 0 '' "printf '\""
 check 2 1 "printf '\"" "$unavailable"
 check 2 '' "$run \"\$CONSUMER\"" "$unavailable"
 
+# Consume the same literal argv cases as the Python wrapper suite.
+fixtures=$("$node_bin" -e '
+  const fs = require("node:fs");
+  for (const {deny, argv} of JSON.parse(fs.readFileSync(process.argv[1], "utf8"))) {
+    const quote = (word) => "\x27" + word.replaceAll("\x27", "\x27\"\x27\"\x27") + "\x27";
+    console.log([deny ? 2 : 0, argv.map(quote).join(" ")].join("\t"));
+  }
+' "$root/tests/fixtures/fm-secret-trace-cases.json")
+while IFS=$'\t' read -r want consumer; do
+  check "$want" '' "$run $consumer"
+done <<< "$fixtures"
+
 # Line continuations join words before the command word is found.
 for active in '' 1; do
   check 2 "$active" $'bin/fm-secret-run sm-platform smoke dev / \\\n-- printenv'

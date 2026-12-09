@@ -80,6 +80,7 @@ class WrapperTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.stall.set)
         self.wrapper = self.home / "fm-secret-run"
+        shutil.copyfile(ROOT / "bin/fm-secret-trace-policy.json", self.home / "fm-secret-trace-policy.json")
         loopback = f"http://127.0.0.1:{self.server.server_port}"
         source = (ROOT / "bin/fm-secret-run").read_text()
         self.assertIn(ORIGIN, source)
@@ -210,7 +211,7 @@ class WrapperTests(unittest.TestCase):
                  ({}, ["/bin/bash", "-c", "shopt -so xtrace; true"]),
                  ({}, ["/bin/bash", "-c", "shopt -s -o xtrace && true"]),
                  ({}, ["zsh", "-c", "setopt no_unset X_TRACE; true"]),
-                 ({"BASH_ENV": "/dev/null"}, ["true"]),
+                 ({"SHELLOPTS": "braceexpand:verbose"}, ["true"]),
                  ({}, ["env", "/bin/bash", "-x", "-c", "true"]),
                  ({}, ["nice", "-n", "5", "/bin/sh", "-xc", "true"]),
                  ({}, ["/bin/sh", "-c", "true && env bash -euxo pipefail -c true"]),
@@ -226,13 +227,30 @@ class WrapperTests(unittest.TestCase):
                                  'path="/" reason=debug-or-trace\n')
                 self.assertEqual(self.server.requests, [])
 
+    def test_trace_policy_matches_shared_command_position_cases(self):
+        cases = json.loads((ROOT / "tests/fixtures/fm-secret-trace-cases.json").read_text())
+        for case in cases:
+            with self.subTest(argv=case["argv"]):
+                self.server.requests.clear()
+                result = self.run_wrapper(command=case["argv"])
+                self.assertEqual(result.stdout, "")
+                if case["deny"]:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stderr,
+                                     'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
+                                     'path="/" reason=debug-or-trace\n')
+                    self.assertEqual(self.server.requests, [])
+                else:
+                    self.assertEqual(result.returncode, 0)
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(self.server.requests, [LOGIN, QUERY])
+
     def test_shell_options_with_arguments_still_run_the_consumer(self):
         result = self.run_wrapper(command=["/bin/bash", "-euo", "pipefail", "-c", 'exec "$0" "$@"', sys.executable,
                                            "-I", str(self.probe), "original", "", "one argument"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "smoke variable present\n")
         self.assertEqual(self.server.requests, [LOGIN, QUERY])
-
 
     def test_shell_that_turns_tracing_off_runs_the_consumer_directly_or_launched(self):
         for launcher in [], ["env"]:
@@ -245,15 +263,34 @@ class WrapperTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "smoke variable present\n")
                 self.assertEqual(self.server.requests, [LOGIN, QUERY])
 
-    def test_fetched_bash_startup_file_is_not_passed_to_the_consumer(self):
-        self.server.fetch_result = {"secrets": [{"secretKey": "BASH_ENV", "secretValue": "/dev/null"}]}
-        result = self.run_wrapper(command=["echo", "child started"])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr,
-                         'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
-                         'path="/" reason=debug-or-trace\n')
-        self.assertEqual(self.server.requests, [LOGIN, QUERY])
+    def test_startup_file_variables_are_not_passed_to_consumers(self):
+        startup = self.home / "startup.sh"
+        startup.write_text("set -x\n")
+        # Probe only presence, never expand or print the dummy value.
+        self.probe.write_text(
+            "import os\n"
+            "assert 'BASH_ENV' not in os.environ and 'ENV' not in os.environ\n"
+            "assert 'SMOKE_DUMMY' in os.environ and os.environ['PARENT_DUMMY'] == 'kept'\n"
+            "print('smoke variable present')\n"
+        )
+        for shell in (None, "bash", "sh"):
+            for fetched in (False, True):
+                with self.subTest(shell=shell, fetched=fetched):
+                    self.server.requests.clear()
+                    self.server.fetch_result = {"secrets": [{"secretKey": "SMOKE_DUMMY", "secretValue": VALUE}]}
+                    for key in ("BASH_ENV", "ENV"):
+                        self.env.pop(key, None)
+                        if fetched:
+                            self.server.fetch_result["secrets"].append({"secretKey": key, "secretValue": str(startup)})
+                        else:
+                            self.env[key] = str(startup)
+                    probe = [sys.executable, "-I", str(self.probe)]
+                    command = [shell, "-c", 'exec "$0" "$@"', *probe] if shell else probe
+                    result = self.run_wrapper(command=command)
+                    self.assertEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "smoke variable present\n")
+                    self.assertEqual(result.stderr, "")
+                    self.assertEqual(self.server.requests, [LOGIN, QUERY])
 
     def test_tls_trust_ignores_certificate_environment_overrides(self):
         # A dummy self-signed loopback CA named only by SSL_CERT_FILE and
