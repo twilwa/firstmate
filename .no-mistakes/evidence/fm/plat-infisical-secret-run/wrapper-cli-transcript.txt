@@ -1,0 +1,149 @@
+
+## A happy path: direct jev-cli -P openrouter
+$ fm-secret-run sm-platform smoke dev /  -- jev-cli -P openrouter   [env {'BASH_ENV': '/tmp/x', 'ENV': '/tmp/y'}]
+exit=0
+stdout: jev-cli argv ['-P', 'openrouter'] SMOKE_DUMMY present True value-matches True False False active 1 cred/token leak []
+stderr: 
+server requests: ['POST /api/v1/auth/universal-auth/login', 'GET /api/v3/secrets/raw?workspaceSlug=smoke&environment=dev&secretPath=%2F']
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- bash -xc true
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- sh -c make
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- /bin/dash -c true
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- env jev-cli
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- eval true
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- xargs jev-cli
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- timeout 5 jev-cli
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- nohup jev-cli
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- sudo jev-cli
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## B refusal before network
+$ fm-secret-run sm-platform smoke dev /  -- mysh -x -c true
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=direct-consumer-required
+server requests: []
+secret/length in stderr: []
+
+## C trace settings refused before network
+$ fm-secret-run sm-platform smoke dev /  -- jev-cli -P openrouter   [env {'SHELLOPTS': 'braceexpand:xtrace'}]
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+server requests: []
+secret/length in stderr: []
+
+## C trace settings refused before network
+$ fm-secret-run sm-platform smoke dev /  -- jev-cli -P openrouter   [env {'BASHOPTS': 'extdebug'}]
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+server requests: []
+secret/length in stderr: []
+
+## C trace settings refused before network
+$ fm-secret-run sm-platform smoke dev /  -- jev-cli -P openrouter   [env {'PS4': '+ '}]
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=debug-or-trace
+server requests: []
+secret/length in stderr: []
+
+## D1 login 401 with explicit fallback
+$ fm-secret-run sm-platform smoke dev / --fallback-file /tmp/fmsr-home.2uupe4mt/smoke.env -- jev-cli -P openrouter
+exit=0
+stdout: jev-cli argv ['-P', 'openrouter'] SMOKE_DUMMY present True value-matches True False False active 1 cred/token leak []
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=login-http-401;fallback-used
+server requests: ['POST /api/v1/auth/universal-auth/login']
+secret/length in stderr: []
+fallback file unchanged: True; files in home: ['.config', '.config/factory', '.config/factory/infisical', '.config/factory/infisical/sm-platform', '.config/factory/infisical/sm-platform/client-id', '.config/factory/infisical/sm-platform/client-secret', 'bin', 'bin/fm-secret-run', 'bin/fm-secret-trace-policy.json', 'bin/jev-cli', 'bin/mysh', 'smoke.env']
+
+## D2 login 401 without fallback
+$ fm-secret-run sm-platform smoke dev /  -- jev-cli -P openrouter
+exit=1
+stdout: 
+stderr: fm-secret-run: home="sm-platform" project="smoke" env="dev" path="/" reason=login-http-401
+server requests: ['POST /api/v1/auth/universal-auth/login']
+secret/length in stderr: []
+
+## E --help
+usage: fm-secret-run <home> <project-slug> <env> <path> [--fallback-file <file>] -- <command...>
+
+The consumer must be a direct program. Put shell glue in a script you own and
+run it directly. What a program or script does with the values is outside the
+wrapper's view.
+
+positional arguments:
+  home
+  project
+  env
+  path
+
+options:
+  -h, --help            show this help message and exit
+  --fallback-file FALLBACK_FILE
+
+
+RESULTS {"A": true, "B": true, "C": true, "D": true, "E": true}

@@ -1,0 +1,32 @@
+# Claude Bash PreToolUse hook: bin/fm-secret-pretool-check.sh (head 6ba1cf8d)
+[node    active=1] exit=2  env                                                          fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  printenv                                                     fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  set                                                          fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  declare -p                                                   fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  export -p                                                    fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  cat /proc/self/environ                                       fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  ps e                                                         fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  ps -E                                                        fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  set -x                                                       fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  bash -x script.sh                                            fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  infisical export                                             fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=2  infisical secrets                                            fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=1] exit=0  make                                                         
+[node    active=1] exit=0  ls -la                                                       
+[node    active=1] exit=0  git status                                                   
+[node    active=1] exit=0  npm run build                                                
+[node    active=0] exit=2  bin/fm-secret-run sm-platform smoke dev / -- env             fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=0] exit=2  bin/fm-secret-run sm-platform smoke dev / -- printenv        fm-secret-run guard: refusing a command that can disclose secrets
+[node    active=0] exit=0  bin/fm-secret-run sm-platform smoke dev / -- jev-cli -P openrouter 
+[node    active=0] exit=0  bin/fm-secret-run sm-platform smoke dev / -- make            
+[node    active=0] exit=0  bin/fm-secret-run sm-platform smoke dev / -- python3 app.py  
+[node    active=0] exit=0  env                                                          
+[node    active=0] exit=0  printenv                                                     
+[node    active=0] exit=0  set -x                                                       
+[node    active=0] exit=0  ls -la                                                       
+[node    active=0] exit=0  git commit -m "mention fm-secret-run in message"             
+[nonode  active=0] exit=0  ls -la                                                       
+[nonode  active=0] exit=0  git status                                                   
+[nonode  active=0] exit=0  env                                                          
+[nonode  active=1] exit=2  ls -la                                                       fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs
+[nonode  active=0] exit=2  bin/fm-secret-run sm-platform smoke dev / -- jev-cli -P openrouter fm-secret-run guard: classifier could not run; make node available to this hook and restore bin/fm-secret-command-policy.mjs
