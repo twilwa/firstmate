@@ -227,6 +227,27 @@ class WrapperTests(unittest.TestCase):
                                  'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
                                  'path="/" reason=direct-consumer-required\n')
 
+    def test_refuses_unlisted_link_to_an_alternatives_shell_before_login(self):
+        # Debian and Fedora resolve /usr/bin/ksh through alternatives to ksh93 or mksh.
+        # The stand-in is inert; no real shell is invoked.
+        target = self.home / "alternatives" / "ksh93"
+        target.parent.mkdir()
+        target.write_text(f"#!{sys.executable}\nprint('unexpected consumer')\n")
+        target.chmod(0o700)
+        link = self.home / "k"
+        link.symlink_to(target)
+        self.env["PATH"] = f"{self.home}{os.pathsep}{self.env['PATH']}"
+        for command in ("k", str(link)):
+            with self.subTest(command=command):
+                self.server.requests.clear()
+                result = self.run_wrapper(command=[command, "-x", "-c", "true"])
+                self.assertEqual(self.server.requests, [])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(result.stderr,
+                                 'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
+                                 'path="/" reason=direct-consumer-required\n')
+
     def test_direct_jev_cli_keeps_provider_option_and_shell_like_data_unchanged(self):
         jev = self.home / "jev-cli"
         argv = ["-P", "openrouter", "bash", "-x", "one argument", ""]
