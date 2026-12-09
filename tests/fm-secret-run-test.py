@@ -80,6 +80,7 @@ class WrapperTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.server.stall.set)
         self.wrapper = self.home / "fm-secret-run"
+        shutil.copyfile(ROOT / "bin/fm-secret-trace-policy.json", self.home / "fm-secret-trace-policy.json")
         loopback = f"http://127.0.0.1:{self.server.server_port}"
         source = (ROOT / "bin/fm-secret-run").read_text()
         self.assertIn(ORIGIN, source)
@@ -198,62 +199,129 @@ class WrapperTests(unittest.TestCase):
                          'path="/" reason=credentials-unavailable\n')
         self.assertEqual(self.server.requests, [])
 
-    def test_does_not_fetch_with_debugging_or_shell_trace_active(self):
-        cases = [({"DEBUG": "1"}, ["true"]), ({"SHELLOPTS": "braceexpand:xtrace"}, ["true"]),
-                 ({}, ["/bin/bash", "-euxc", "true"]), ({}, ["/bin/sh", "-c", "set -x; true"]),
-                 ({}, ["/bin/bash", "-o", "pipefail", "-c", "set -x; true"]),
-                 ({}, ["/bin/bash", "-euo", "pipefail", "-c", "set -x; true"]),
-                 ({}, ["/bin/bash", "-euo", "xtrace", "-c", "true"]),
-                 ({}, ["/bin/sh", "-c", "set -o pipefail -x; true"]),
-                 ({}, ["/bin/bash", "-c", "-x", "true"]),
-                 ({}, ["/bin/bash", "-co", "pipefail", "set -x; true"]),
-                 ({}, ["/bin/bash", "-c", "shopt -so xtrace; true"]),
-                 ({}, ["/bin/bash", "-c", "shopt -s -o xtrace && true"]),
-                 ({}, ["zsh", "-c", "setopt no_unset X_TRACE; true"]),
-                 ({"BASH_ENV": "/dev/null"}, ["true"]),
-                 ({}, ["env", "/bin/bash", "-x", "-c", "true"]),
-                 ({}, ["nice", "-n", "5", "/bin/sh", "-xc", "true"]),
-                 ({}, ["/bin/sh", "-c", "true && env bash -euxo pipefail -c true"]),
-                 ({}, ["/bin/sh", "-c", "sh -c 'set -x; true'"])]
-        for env, command in cases:
-            with self.subTest(env=env, command=command):
-                self.env = {"HOME": str(self.home), "PATH": os.defpath, **env}
-                result = self.run_wrapper(command=command)
+    def test_refuses_shells_launchers_and_eval_before_login(self):
+        # The names are symlinks to an inert executable; never invoke sudo or a shell.
+        dummy = self.home / "dummy"
+        dummy.write_text(f"#!{sys.executable}\nprint('unexpected consumer')\n")
+        dummy.chmod(0o700)
+        for name in ("sh", "bash", "dash", "zsh", "ksh", "fish", "env", "time", "nice",
+                     "stdbuf", "xargs", "timeout", "gtimeout", "nohup", "sudo", "eval"):
+            (self.home / name).symlink_to(dummy)
+        self.env["PATH"] = f"{self.home}{os.pathsep}{self.env['PATH']}"
+        renamed = self.home / "renamed"
+        # Test the resolved basename independently of argv[0], with an actual shell target.
+        renamed.symlink_to(Path(shutil.which("sh", path=os.defpath)).resolve())
+        commands = ["sh", "bash", "dash", "zsh", "ksh", "fish", "env", "time", "nice",
+                    "stdbuf", "xargs", "timeout", "gtimeout", "nohup", "sudo", "eval",
+                    str(self.home / "bash"), "renamed", str(renamed)]
+        fallback = self.home / "smoke.env"
+        fallback.write_text(f"SMOKE_DUMMY={VALUE}\n")
+        for command in commands:
+            with self.subTest(command=command):
+                self.server.requests.clear()
+                result = self.run_wrapper("--fallback-file", str(fallback), command=[command, "-c", "true"])
+                self.assertEqual(self.server.requests, [])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertEqual(result.stderr,
                                  'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
-                                 'path="/" reason=debug-or-trace\n')
-                self.assertEqual(self.server.requests, [])
+                                 'path="/" reason=direct-consumer-required\n')
 
-    def test_shell_options_with_arguments_still_run_the_consumer(self):
-        result = self.run_wrapper(command=["/bin/bash", "-euo", "pipefail", "-c", 'exec "$0" "$@"', sys.executable,
-                                           "-I", str(self.probe), "original", "", "one argument"])
+    def test_direct_jev_cli_keeps_provider_option_and_shell_like_data_unchanged(self):
+        jev = self.home / "jev-cli"
+        argv = ["-P", "openrouter", "bash", "-x", "one argument", ""]
+        jev.write_text(f"#!{sys.executable}\nimport os, sys\n"
+                       f"assert sys.argv[1:] == {argv!r}\n"
+                       f"assert os.environ['SMOKE_DUMMY'] == {VALUE!r}\n"
+                       "print('smoke variable present')\n")
+        jev.chmod(0o700)
+        self.env["PATH"] = f"{self.home}{os.pathsep}{self.env['PATH']}"
+        result = self.run_wrapper(command=["jev-cli", *argv])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "smoke variable present\n")
+        self.assertEqual(result.stderr, "")
         self.assertEqual(self.server.requests, [LOGIN, QUERY])
 
-
-    def test_shell_that_turns_tracing_off_runs_the_consumer_directly_or_launched(self):
-        for launcher in [], ["env"]:
-            with self.subTest(launcher=launcher):
-                self.server.requests.clear()
-                result = self.run_wrapper(command=[*launcher, "/bin/bash", "-c",
-                                                   'shopt -u -o xtrace; set +o xtrace; exec "$0" "$@"',
-                                                   sys.executable, "-I", str(self.probe), "original", "", "one argument"])
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, "smoke variable present\n")
-                self.assertEqual(self.server.requests, [LOGIN, QUERY])
-
-    def test_fetched_bash_startup_file_is_not_passed_to_the_consumer(self):
-        self.server.fetch_result = {"secrets": [{"secretKey": "BASH_ENV", "secretValue": "/dev/null"}]}
-        result = self.run_wrapper(command=["echo", "child started"])
-        self.assertNotEqual(result.returncode, 0)
+    def test_fetched_path_does_not_change_the_checked_executable(self):
+        selected = self.home / "selected"
+        selected.symlink_to(shutil.which("true", path=os.defpath))
+        other = self.home / "other"
+        other.mkdir()
+        (other / "selected").symlink_to(shutil.which("false", path=os.defpath))
+        self.env["PATH"] = f"{self.env['PATH']}{os.pathsep}{self.home}"
+        self.server.fetch_result = {"secrets": [{"secretKey": "PATH", "secretValue": str(other)}]}
+        result = self.run_wrapper(command=["selected"])
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr,
-                         'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
-                         'path="/" reason=debug-or-trace\n')
+        self.assertEqual(result.stderr, "")
         self.assertEqual(self.server.requests, [LOGIN, QUERY])
+
+    def test_refuses_debugging_or_shell_trace_in_inherited_fetched_and_fallback_values(self):
+        cases = [("DEBUG", "1"), ("SHELLOPTS", "braceexpand:xtrace"),
+                 ("SHELLOPTS", "errexit:verbose"), ("BASHOPTS", "checkwinsize:extdebug"),
+                 ("PS4", "+ dummy trace: ")]
+        clean = self.env.copy()
+        fallback = self.home / "smoke.env"
+        for source in ("inherited", "fetched", "fallback"):
+            for key, value in cases:
+                with self.subTest(source=source, variable=key):
+                    self.env = clean.copy()
+                    self.server.requests.clear()
+                    self.server.login_status = 401 if source == "fallback" else 200
+                    self.server.fetch_result = {"secrets": []}
+                    options = []
+                    if source == "inherited":
+                        self.env[key] = value
+                    elif source == "fetched":
+                        self.server.fetch_result["secrets"].append({"secretKey": key, "secretValue": value})
+                    else:
+                        fallback.write_text(f"{key}='{value}'\n")
+                        options = ["--fallback-file", str(fallback)]
+                    result = self.run_wrapper(*options, command=["true"])
+                    self.assertEqual(self.server.requests,
+                                     {"inherited": [], "fetched": [LOGIN, QUERY], "fallback": [LOGIN]}[source])
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    reason = "login-http-401;fallback-debug-or-trace" if source == "fallback" else "debug-or-trace"
+                    self.assertEqual(result.stderr,
+                                     'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
+                                     f'path="/" reason={reason}\n')
+
+    def test_clears_both_startup_file_variables_regardless_of_source(self):
+        fallback = self.home / "smoke.env"
+        command = [sys.executable, "-I", "-c",
+                   "import os; assert not (os.environ.keys() & {'BASH_ENV', 'ENV'}); print('startup variables absent')"]
+        clean = self.env.copy()
+        variables = {"BASH_ENV": "/dummy/bash-startup", "ENV": "/dummy/sh-startup"}
+        for source in ("inherited", "fetched", "fallback"):
+            with self.subTest(source=source):
+                self.env = clean.copy()
+                self.server.requests.clear()
+                self.server.login_status = 401 if source == "fallback" else 200
+                self.server.fetch_result = {"secrets": []}
+                options = []
+                if source == "inherited":
+                    self.env.update(variables)
+                elif source == "fetched":
+                    self.server.fetch_result["secrets"] = [{"secretKey": key, "secretValue": value}
+                                                           for key, value in variables.items()]
+                else:
+                    fallback.write_text("".join(f"{key}={value}\n" for key, value in variables.items()))
+                    options = ["--fallback-file", str(fallback)]
+                result = self.run_wrapper(*options, command=command)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "startup variables absent\n")
+                self.assertEqual(self.server.requests, [LOGIN] if source == "fallback" else [LOGIN, QUERY])
+
+    def test_help_states_that_only_direct_consumers_are_supported(self):
+        result = subprocess.run([str(self.wrapper), "--help"], env=self.env,
+                                text=True, capture_output=True, timeout=8)
+        self.assertEqual(result.returncode, 0)
+        help_text = " ".join(result.stdout.split())
+        self.assertIn("direct program", help_text)
+        self.assertIn("script you own", help_text)
+        self.assertIn("outside the wrapper's view", help_text)
+        self.assertEqual(self.server.requests, [])
 
     def test_tls_trust_ignores_certificate_environment_overrides(self):
         # A dummy self-signed loopback CA named only by SSL_CERT_FILE and
