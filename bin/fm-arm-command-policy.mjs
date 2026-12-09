@@ -52,7 +52,7 @@ function rawMentionsBroadKill(command) {
   return /fm-watch/.test(normalized) && /\b(?:pkill|kill)\b/.test(normalized);
 }
 
-function normalizeLineContinuations(source) {
+export function normalizeLineContinuations(source) {
   return source.replace(/\\\r?\n/g, "");
 }
 
