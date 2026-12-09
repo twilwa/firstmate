@@ -120,7 +120,8 @@ function inspect(position, node, state, depth) {
       && (shortFlag(options, /p/) || args.every(({ value }) => /^[-+]/.test(value)))) state.deny = true;
   if (verb === 'ps' && (shortFlag(args, /E/) || args[0]?.literal && /^[a-zA-Z]*e[a-zA-Z]*$/.test(args[0].value)
       || args.some(({ value, literal }) => literal && value === 'e'))) state.deny = true;
-  if (verb === 'shopt' && args.some(({ value }) => /^-[A-Za-z]*o/.test(value))
+  // Only shopt -s -o enables an option; -u and a bare -o query do not.
+  if (verb === 'shopt' && shortFlag(args, /o/) && shortFlag(args, /s/)
       && args.some(({ value }) => traceOptions.includes(value))) state.deny = true;
   if (verb === 'setopt' && args.some(({ value }) => traceOptions.includes(value.toLowerCase().replaceAll('_', '')))) state.deny = true;
   if (verb === 'infisical' && args.some(({ value }) => value === 'export' || value === 'secrets')) state.deny = true;

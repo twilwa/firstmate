@@ -81,6 +81,11 @@ for command in 'export PATH+=":$HOME/x"' 'declare m[j]="$v"' 'declare -a arr=("$
   check 0 1 "$command"
   check 0 '' "$run bash -c '$command'"
 done
+# Turning tracing off is not a listing or trace form.
+for command in 'shopt -u -o xtrace' 'shopt -uo xtrace' 'shopt -o xtrace' 'set +o xtrace' 'set +x'; do
+  check 0 1 "$command"
+  check 0 '' "$run bash -c '$command; make'"
+done
 # shellcheck disable=SC2016 # literal command fixture for the guard.
 check 2 1 'arr=($(printenv))'
 check 0 '' "printf '\""

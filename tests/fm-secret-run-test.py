@@ -4,6 +4,8 @@ import http.server
 import json
 import os
 from pathlib import Path
+import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -207,7 +209,12 @@ class WrapperTests(unittest.TestCase):
                  ({}, ["/bin/bash", "-co", "pipefail", "set -x; true"]),
                  ({}, ["/bin/bash", "-c", "shopt -so xtrace; true"]),
                  ({}, ["/bin/bash", "-c", "shopt -s -o xtrace && true"]),
-                 ({}, ["zsh", "-c", "setopt no_unset X_TRACE; true"])]
+                 ({}, ["zsh", "-c", "setopt no_unset X_TRACE; true"]),
+                 ({"BASH_ENV": "/dev/null"}, ["true"]),
+                 ({}, ["env", "/bin/bash", "-x", "-c", "true"]),
+                 ({}, ["nice", "-n", "5", "/bin/sh", "-xc", "true"]),
+                 ({}, ["/bin/sh", "-c", "true && env bash -euxo pipefail -c true"]),
+                 ({}, ["/bin/sh", "-c", "sh -c 'set -x; true'"])]
         for env, command in cases:
             with self.subTest(env=env, command=command):
                 self.env = {"HOME": str(self.home), "PATH": os.defpath, **env}
@@ -225,6 +232,65 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "smoke variable present\n")
         self.assertEqual(self.server.requests, [LOGIN, QUERY])
+
+
+    def test_shell_that_turns_tracing_off_runs_the_consumer_directly_or_launched(self):
+        for launcher in [], ["env"]:
+            with self.subTest(launcher=launcher):
+                self.server.requests.clear()
+                result = self.run_wrapper(command=[*launcher, "/bin/bash", "-c",
+                                                   'shopt -u -o xtrace; set +o xtrace; exec "$0" "$@"',
+                                                   sys.executable, "-I", str(self.probe), "original", "", "one argument"])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, "smoke variable present\n")
+                self.assertEqual(self.server.requests, [LOGIN, QUERY])
+
+    def test_fetched_bash_startup_file_is_not_passed_to_the_consumer(self):
+        self.server.fetch_result = {"secrets": [{"secretKey": "BASH_ENV", "secretValue": "/dev/null"}]}
+        result = self.run_wrapper(command=["echo", "child started"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr,
+                         'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
+                         'path="/" reason=debug-or-trace\n')
+        self.assertEqual(self.server.requests, [LOGIN, QUERY])
+
+    def test_tls_trust_ignores_certificate_environment_overrides(self):
+        # A dummy self-signed loopback CA named only by SSL_CERT_FILE and
+        # SSL_CERT_DIR must not be trusted, so no credentials are sent.
+        openssl = shutil.which("openssl")
+        if openssl is None:
+            self.skipTest("openssl is not available to create the dummy certificate")
+        ca = self.home / "dummy-ca"
+        ca.mkdir()
+        (ca / "openssl.cnf").write_text(
+            "[req]\ndistinguished_name = dn\nx509_extensions = ext\nprompt = no\n"
+            "[dn]\nCN = 127.0.0.1\n"
+            "[ext]\nsubjectAltName = IP:127.0.0.1\nbasicConstraints = critical, CA:TRUE\n")
+        subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                        "-config", ca / "openssl.cnf", "-keyout", ca / "key.pem", "-out", ca / "cert.pem"],
+                       check=True, capture_output=True, timeout=30)
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(ca / "cert.pem", ca / "key.pem")
+        server = self.enterContext(http.server.HTTPServer(("127.0.0.1", 0), SmokeAPI))
+        server.socket = tls.wrap_socket(server.socket, server_side=True)
+        server.requests, server.login_status = [], 200
+        server.fetch_status, server.fetch_result = 200, self.server.fetch_result
+        server.stall, server.stall_fetch = self.server.stall, False
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        worker.start()
+        self.addCleanup(worker.join)
+        self.addCleanup(server.shutdown)
+        source = (ROOT / "bin/fm-secret-run").read_text()
+        self.wrapper.write_text(source.replace(ORIGIN, f"https://127.0.0.1:{server.server_port}"))
+        self.env.update(SSL_CERT_FILE=str(ca / "cert.pem"), SSL_CERT_DIR=str(ca))
+        result = self.run_wrapper()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr,
+                         'fm-secret-run: home="sm-platform" project="smoke" env="dev" '
+                         'path="/" reason=tls-error\n')
+        self.assertEqual(server.requests, [])
 
 
 def live_smoke():
