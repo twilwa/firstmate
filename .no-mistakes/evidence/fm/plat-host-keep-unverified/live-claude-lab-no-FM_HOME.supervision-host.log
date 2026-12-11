@@ -1,0 +1,25 @@
+1796952032	start	gen=host-1795198-1796952031	primary=claude
+1796952113	pass-through	attended	branch eligibility could not be computed	signal: /tmp/fm-lab.57HOd0/state/demo.status
+1796952116	keep	arm=1911864	owner=1914595
+1796952126	start	gen=host-1928181-1796952125	primary=claude
+1796952126	take-over	arm=1911864
+1796952129	pass-through	attended	branch eligibility could not be computed	check: rearm-resurface
+1796952133	keep	arm=1934586	owner=1936809
+1796952140	start	gen=host-1946169-1796952138	primary=claude
+1796952140	take-over	arm=1934586
+1796952143	pass-through	attended	branch eligibility could not be computed	check: rearm-resurface
+1796952146	keep	arm=1952729	owner=1955372
+1796952154	start	gen=host-1961343-1796952152	primary=claude
+1796952154	take-over	arm=1952729
+1796952157	pass-through	attended	branch eligibility could not be computed	check: rearm-resurface
+1796952160	keep	arm=1967543	owner=1969805
+1796952167	start	gen=host-1976722-1796952165	primary=claude
+1796952167	take-over	arm=1967543
+1796952170	pass-through	attended	branch eligibility could not be computed	check: rearm-resurface
+1796952172	keep	arm=1981704	owner=1982794
+1796952179	start	gen=host-1990530-1796952178	primary=claude
+1796952179	take-over	arm=1981704
+1796952183	pass-through	attended	branch eligibility could not be computed	check: rearm-resurface
+1796952187	keep	arm=1999713	owner=2003696
+1796952205	start	gen=host-2023682-1796952203	primary=claude
+1796952205	take-over	arm=1999713

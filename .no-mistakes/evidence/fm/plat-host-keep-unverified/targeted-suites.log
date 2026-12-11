@@ -1,0 +1,69 @@
+FM_TEST_BEGIN 2026-12-11T01:15:01Z tests/fm-supervision-host-hook.test.sh family=afk expected_gate_skip=none
+1..37
+#!/usr/bin/env bash
+# The absolute target and guard prevent this shim from re-entering itself.
+ok - host+hook: a live successor does not replace delivery of an uncommitted main wake (writable notice)
+#!/usr/bin/env bash
+# The absolute target and guard prevent this shim from re-entering itself.
+ok - host+hook: a live successor does not replace delivery of an uncommitted main wake (unwritable notice)
+ok - host+hook: a main-only close after a handled turn restores inherited handling and rewakes main
+ok - host+hook: a refused inherited handling restore delivers a failure instead of silent success
+ok - host+hook: a driver returning to an idle worker is stale-handled while attended
+ok - host+hook: a driver returning to an idle worker is stale-handled while away
+ok - host+hook: boundary survives a lost continuation, retries, and transfers one watcher after acknowledgement
+ok - host+hook: pass-through survives a lost continuation, retries, and transfers one watcher after acknowledgement
+ok - host+hook: an acknowledged hand-back at the turn keeps its pass-through row
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-doorbell/state/.supervision-handoff.log: No such file or directory
+ok - host+hook: hand-back retry submits only to the idle owning pane without replacing human input
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+grep: /tmp/fm-supervision-host.MORPwQ/handoff-herdr-doorbell/state/.supervision-handoff.log: No such file or directory
+ok - host+hook: hand-back retry submits only to the idle owning herdr pane without replacing human input
+ok - host+hook: a successor closed before exit_to_main does not suppress the branch-outcome rewake
+ok - host+hook: a successor that closes during a held engine turn does not suppress the branch-outcome rewake
+ok - host+hook: a refused hand-back becomes a delivered failure notice
+ok - host+hook: a refused hand-back on an announced handling marker becomes a delivered failure notice
+ok - host+hook: an attended main-only pass-through rewakes main and keeps its successor watcher
+ok - host+hook: a session that names no FM_HOME still keeps the successor its hand-back leaves
+ok - host+hook: an inbox note queued while the host is parked on a handled wake's successor rewakes main
+ok - host+hook: an earlier supervisor drain cannot suppress a queued main-only budget handoff
+ok - host+hook: failed budget handoff restoration notifies main without starting a successor
+ok - host+hook: a captain outcome beside a quiet record rewakes the present captain with no away note
+ok - host+hook: a Claude home without config/supervision-host runs the host at the default engine, and an off file restores the plain arm
+ok - host+hook: a close that turns main-only at its turn rewakes main and keeps its successor watcher
+ok - host+hook: the successor a close that turns main-only at its turn leaves for main survives the hook's process group teardown
+ok - host+hook: failed at-turn downtime write notifies main despite a healthy successor
+ok - host+hook: a successor close during main's turn keeps the home watched and is delivered at the next turn end
+ok - host+hook: a turn end racing a successor replacement leaves one cycle and delivers the close once
+ok - host+hook: the keeper stops replacing a cycle that keeps closing at once and leaves the queue for the next park
+ok - host+hook: the keeper stands down when the session ends and leaves the kept cycle as is
+ok - host+hook: the keeper leaves a cycle stopped on purpose stopped
+ok - host+hook: the keeper replaces a left arm that closed on a wake before it adopted it
+ok - host+hook: the keeper never claims a left arm that ended without a wake
+ok - host+hook: a keeper whose left record names another arm claims nothing and logs both arms
+ok - host+hook: the successor a pass-through leaves for main survives the hook's process group teardown
+ok - host+hook: the next park takes over the cycle a main-only pass-through left, so one arm owns it
+ok - host+hook: a park stopped mid take-over leaves the take-over to the next park
+ok - host+hook: a successor that cannot be recorded is stopped, and main's next turn end arms a fresh cycle
+FM_TEST_COMPLETE
+FM_TEST_END 2026-12-11T01:29:58Z tests/fm-supervision-host-hook.test.sh exit=0 duration_ms=896826 gate_skip=false
+FM_TEST_BEGIN 2026-12-11T01:29:58Z tests/fm-supervision-host.test.sh family=afk expected_gate_skip=none
+1..34
+ok - supervision engine lookup ignores a shadowing shell function
+ok - host: a parked host waits on its arm without polling and reads its close within the bound
+ok - host: an attended wake the branch may take is handled on the engine, and its routine outcome never wakes main
+ok - host: a host stopped right after a handled wake exits and leaves the wake queue usable
+ok - host: an engine in another time zone than the host drains, reports, and acknowledges its granted rows
+ok - host: an attended captain outcome wakes main once and stays in its drain until main acknowledges it
+ok - host: a captain outcome recorded after the captain left waits for the return, then reaches main's drain
+ok - host: a quiet record without its daemon is a present captain, so outcomes and decisions reach main
+ok - host: an attended decision close stays main's exactly as the plain arm delivers it
+ok - host: an off written while the host is parked sends the next attended close to main, naming the opt-out
+ok - host: a main-only pass-through leaves the successor watcher running and the close undelivered for main
+ok - host: an attended close whose main session cannot be identified reaches main, runs no engine turn, and reports the unkept hand-back
+ok - host: repeated unkept hand-backs latch keeping off for the session, announced once, and a new session tries again
+ok - host: an attended close handed to main for a reason other than main-only still leaves the home watched
+ok - host: a wake handed to main before any engine turn leaves the home watched
+STOPPED: second suite interrupted by tester at time budget after its named target tests passed

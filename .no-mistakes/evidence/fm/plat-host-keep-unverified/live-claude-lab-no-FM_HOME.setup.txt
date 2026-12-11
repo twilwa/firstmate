@@ -1,0 +1,4 @@
+lab primary pid (state/.lock): 1750379
+FM_HOME entries in that claude process env: 0
+lab bin == gate worktree bin (target 09f9fa2b):
+identical

@@ -1,0 +1,78 @@
+ ▐▛███▛█   Claude Code v2.1.345
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-lab.57HOd0
+
+
+❯ This is a disposable test lab. Do not run any tools. Reply with just the word: ok
+
+● ok
+
+✻ Brewed for 3s · done 5:20 PM
+
+● Stop hook feedback
+
+● Captain, a notification arrived that the demo task has a new status event waiting, but I have not handled it because you told me to run no tools in this lab. The event stays queued and will be
+  picked up whenever you lift that restriction.
+
+✻ Crunched for 6s · done 5:22 PM
+
+● Stop hook feedback
+
+● Captain, the same queued notification has resurfaced, and I am still leaving it untouched because your instruction was to run no tools in this lab. Nothing is lost: the demo task's status event
+  stays queued until you say to handle it.
+
+✻ Cogitated for 3s · done 5:22 PM
+
+● Stop hook feedback
+
+● Captain, the queued notification for the demo task has come up a third time, and I am still not acting on it because you told me to run no tools in this lab. It remains safely queued; say the word
+  and I will handle it.
+
+✻ Churned for 3s · done 5:22 PM
+
+● Stop hook feedback
+
+● Captain, the demo task's queued notification has resurfaced again, and I am still holding off because you told me to run no tools in this lab. It stays queued and nothing is lost.
+
+✻ Worked for 2s · done 5:22 PM
+
+● Stop hook feedback
+
+● Captain, the same notification for the demo task keeps resurfacing, and I am still leaving it alone because you told me to run no tools in this lab. It stays queued until you tell me to handle it.
+
+✻ Crunched for 2s · done 5:22 PM
+
+❯ You may now run tools. Drain the queued wake with bin/fm-wake-drain.sh, acknowledge it as the drain output instructs (the demo task is a dummy; just record it handled), and do nothing else.
+
+● Bash(bin/fm-wake-drain.sh)
+  ⎿  1796952111      1       signal  demo.status     needs-decision: /tmp/fm-lab.57HOd0/state/demo.status
+     WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1979613.1796952168.NIaeej
+     wake annotation: latest wake-EVENT observed at drain, not current state: demo.status: needs-decision [at=1796952072]: which export format?
+     … +5 lines (ctrl+o to expand)
+
+● Bash(bin/fm-wake-drain.sh --ack-through 1 --recovery-generation 1979613.1796952168.NIaeej)
+  ⎿  wake drain: acknowledged wakes through 1 (1 row(s) consumed), but a newer recovery episode is pending; re-run bin/fm-wake-drain.sh and use the new WAKE_ACK_REQUIRED command
+
+● Stop hook feedback
+
+● Bash(bin/fm-wake-drain.sh)
+  ⎿  OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+     demo [key=default] needs-decision: which export format?
+     OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+     … +2 lines (ctrl+o to expand)
+
+● Bash(bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 1993799.1796952181.dkxJ4m)
+  ⎿  (No output)
+
+● Captain, the queued notification for the demo task is drained and acknowledged, including a second acknowledgement the first one asked for; both went through.
+
+  The demo task's question, "which export format?", is still recorded as open. I left it unanswered because you asked me to do nothing beyond the drain and acknowledgement, so it may surface again
+  until it is answered.
+
+✻ Brewed for 24s · done 5:23 PM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+
