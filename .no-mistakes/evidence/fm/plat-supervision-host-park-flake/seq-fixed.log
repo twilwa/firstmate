@@ -1,0 +1,9 @@
+1..6
+ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor makes a handling successor
+ok - host: an unchanged held outcome reaches the captain once across cadences, and a later decision on the task still does
+ok - host: a home naming an unverified engine hands every away wake to main with the reason
+ok - host: a host outside the session-lock owner stands down without arming
+ok - host: a Windows-tagged session-lock holder reaches the engine's lease whole
+ok - host: a host under a superseded auto-arm generation stands down without touching the owner
+FM_TEST_COMPLETE
+rc=0 secs=127

@@ -1,0 +1,2 @@
+fixed run=1 case=test_tagged_lock_holder_reaches_the_engine_whole cpus=4,5 rc=0 secs=21 ok - host: a Windows-tagged session-lock holder reaches the engine's lease whole
+fixed run=2 case=test_tagged_lock_holder_reaches_the_engine_whole cpus=4,5 rc=0 secs=19 ok - host: a Windows-tagged session-lock holder reaches the engine's lease whole

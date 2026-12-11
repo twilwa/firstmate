@@ -1,0 +1,6 @@
+fixed run=1 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=36 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor
+fixed run=2 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=35 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor
+fixed run=3 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=37 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor
+fixed run=4 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=36 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor
+fixed run=5 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=39 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor
+fixed run=6 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=0,1 rc=0 secs=37 ok - host: the first cycle's status streams once, --restart replaces a stale watcher, and an owner predecessor

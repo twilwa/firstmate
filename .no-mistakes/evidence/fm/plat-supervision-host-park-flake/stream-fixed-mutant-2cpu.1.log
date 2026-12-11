@@ -1,0 +1,2 @@
+1..1
+not ok - stream: the fixture watcher did not hold the lock through a whole cycle: watcher: started pid=3183675 (beacon fresh)

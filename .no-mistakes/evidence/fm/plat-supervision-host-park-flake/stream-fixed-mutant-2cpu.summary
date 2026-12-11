@@ -1,0 +1,3 @@
+fixed-mutant run=1 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=2,3 rc=1 secs=26 not ok - stream: the fixture watcher did not hold the lock through a whole cycle: watcher: started pid=3183675
+fixed-mutant run=2 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=2,3 rc=1 secs=19 not ok - stream: the fixture watcher did not hold the lock through a whole cycle: watcher: started pid=3211433
+fixed-mutant run=3 case=test_first_cycle_status_streams_and_owner_options_reach_it cpus=2,3 rc=1 secs=19 not ok - stream: the fixture watcher did not hold the lock through a whole cycle: watcher: started pid=3235679
