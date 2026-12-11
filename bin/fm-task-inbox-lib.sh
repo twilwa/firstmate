@@ -32,7 +32,8 @@
 #                              <refused> counts attempts the endpoint refused
 #                              because its status is blocked (ring 4); a
 #                              three-field row reads as 0 refusals
-#   <task>.inbox/.busy-state   frozen busy deferrals: "<msg>\t<count>[\t<progress>]"
+#   <task>.inbox/.busy-state   consecutive frozen busy deferrals:
+#                              "<msg>\t<count>\t<since-epoch>[\t<progress>]"
 #   <task>.inbox/.escalated    oldest-message name already surfaced as stale,
 #                              so later polls suppress another escalation
 #   <task>.inbox/.retry-ring   name of a fire-and-forget record still owed its
@@ -61,14 +62,18 @@
 # caller owns the busy and recovery-grade endpoint checks: due actions deferred
 # by the caller's delivery guard consume a separate durable consecutive-poll budget,
 # FM_TASK_INBOX_BUSY_MAX. A caller supplying structural progress resets the count
-# when that observation advances; absent observations count unconditionally and
-# keep the stored baseline for the next supplied observation.
+# and start time when that observation advances; absent observations count
+# unconditionally and keep the stored baseline for the next supplied observation.
 # fm-watch supplies its existing wedge_progress_snapshot, excluding pending
 # inbox arrivals, for pi/pi-signed only with a successful nonempty capture;
 # missing/failed captures and other harnesses
 # therefore keep the original counting. The first observation counts as before.
 # At that bound the same escalation path surfaces a stuck-busy reason without
-# submission. An allowed due check or acknowledgement resets this budget.
+# submission. With config/task-inbox-busy-bound present,
+# the watcher instead waits for BUSY_TURN_MAX_SECS since the first consecutive
+# busy-deferred due check; the reason includes elapsed seconds and deferral count.
+# An allowed due check or acknowledgement resets both the count and start time.
+# Legacy two-field busy records start their time bound on the next busy check.
 # fm-busy-lib.sh owns the backend-specific delivery guard.
 # Fire-and-forget retries remain outside escalation. A positively
 # dead or missing endpoint skips delivery and the ladder and escalates directly.
@@ -96,9 +101,10 @@
 # Inbox names containing bytes outside printable ASCII are unsupported. The
 # doorbell refuses them rather than sending terminal control bytes to a pane.
 #
-# fm_task_inbox_ring requires bin/fm-backend.sh's dispatch (sourced below); the
-# other helpers are dependency-light. Sourced by bin/fm-send.sh, bin/fm-watch.sh,
-# and tests. No side effects on source beyond its sourced libraries.
+# fm_task_inbox_ring requires bin/fm-backend.sh's dispatch (sourced below) and
+# bin/fm-busy-lib.sh's classifier (sourced on first use); the other helpers are
+# dependency-light. Sourced by bin/fm-send.sh, bin/fm-watch.sh, and tests. No
+# side effects on source beyond its sourced libraries.
 #
 # Tunables (env):
 #   FM_TASK_INBOX_GRACE_SECS   default 90; delivery-attempt grace and spacing
@@ -142,31 +148,41 @@ fm_task_inbox_busy_max() {
   printf '%s' "$m"
 }
 
-# Persist before returning the new count, so a fresh watcher continues the same
-# bounded wait. A removed or acknowledged record is a quiet no-op.
+# Persist before returning "<count> <since-epoch>", so a fresh watcher continues
+# the same bounded wait. A removed or acknowledged record is a quiet no-op.
+# A supplied [structural-progress] that differs from the stored observation
+# restarts the wait: the count returns 0 and the start time becomes now.
 fm_task_inbox_record_busy() {  # <state-dir> <task-id> <record-path> [structural-progress]
-  local dir base previous count progress=${4:-} previous_progress
+  local dir base previous count since now progress=${4:-} previous_progress
   dir=$(fm_task_inbox_dir "$1" "$2")
   base=${3##*/}
-  { IFS=$(printf '\t') read -r previous count previous_progress < "$dir/.busy-state"; } 2>/dev/null || true
+  { IFS=$(printf '\t') read -r previous count since previous_progress < "$dir/.busy-state"; } 2>/dev/null || true
   if [ "${previous:-}" != "$base" ]; then
     count=0
+    since=
     previous_progress=
   fi
-  case "${count:-}" in ''|*[!0-9]*) count=0 ;; esac
-  [ -f "$3" ] || { printf '0'; return 0; }
+  case "${count:-}" in ''|*[!0-9]*) count=0; since= ;; esac
+  [ -f "$3" ] || { printf '0 0'; return 0; }
+  now=$(date +%s)
+  case "${since:-}" in ''|*[!0-9]*) since=$now ;; esac
+  if [ "${#since}" -gt 10 ] || [ "$since" -eq 0 ] || [ "$since" -gt "$now" ]; then
+    since=$now
+  fi
+  since=$((10#$since))
   if [ -n "$progress" ] && [ -n "${previous_progress:-}" ] && [ "$progress" != "$previous_progress" ]; then
     count=0
+    since=$now
   else
     count=$((count + 1))
   fi
   progress=${progress:-${previous_progress:-}}
   [ -z "$progress" ] || progress=$'\t'"$progress"
-  if ! { printf '%s\t%s%s\n' "$base" "$count" "$progress" > "$dir/.busy-state"; } 2>/dev/null; then
-    [ -f "$3" ] || { printf '0'; return 0; }
+  if ! { printf '%s\t%s\t%s%s\n' "$base" "$count" "$since" "$progress" > "$dir/.busy-state"; } 2>/dev/null; then
+    [ -f "$3" ] || { printf '0 0'; return 0; }
     return 1
   fi
-  printf '%s' "$count"
+  printf '%s %s' "$count" "$since"
 }
 
 fm_task_inbox_clear_busy() {  # <state-dir> <task-id>
@@ -413,7 +429,9 @@ fm_task_inbox_doorbell_line() {  # <record-path>
 # A pending composer holding exactly our own doorbell line is a previous ring
 # whose Enter never landed, so on an agent not reported busy it is submitted
 # rather than skipped; skipping it would block every later ring. On both paths
-# a lost first Enter gets one confirmed retry.
+# a lost first Enter gets one confirmed retry. "Busy" there needs a native busy
+# verdict that the recorded task's shared classifier does not overrule
+# (fm_task_inbox_ring_busy).
 fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
   local backend=$1 target=$2 rec=$3 label=${4:-} line cstate verdict
   case "$(fm_backend_agent_state "$backend" "$target" 2>/dev/null || true)" in
@@ -426,7 +444,7 @@ fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
   case "$cstate" in
     pending)
       fm_task_inbox_composer_holds "$backend" "$target" "$line" "$label" \
-        && [ "$(fm_backend_busy_state "$backend" "$target" 2>/dev/null)" != busy ] \
+        && ! fm_task_inbox_ring_busy "$backend" "$target" "$rec" "$label" \
         || return 1
       fm_backend_send_key "$backend" "$target" Enter "$label" >/dev/null 2>&1 || return 2
       sleep 0.3
@@ -450,6 +468,32 @@ fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
     blocked) return 4 ;;
   esac
   return 0
+}
+
+# Whether the ring's target is busy: the backend's native verdict is busy and,
+# when the record's task has metadata, fm-busy-lib.sh's classifier agrees. A
+# native read that is not busy never defers, so a stale recorded busy (a manual
+# interrupt fires no Stop hook) cannot strand our doorbell. A native busy alone
+# does not defer either: a Herdr `working` left over a Claude pane whose hooks
+# report idle would keep skipping our doorbell while the watcher's guard calls
+# the pane idle and spends the ladder toward a false escalation. The classifier
+# gets the same 40-line tail the watcher passes, so its launch-prompt and
+# launch-auth checks apply here too. Without metadata the native verdict stands.
+fm_task_inbox_ring_busy() {  # <backend> <target> <record-path> [expected-label]
+  local dir=${3%/*} state task harness tail40
+  [ "$(fm_backend_busy_state "$1" "$2" 2>/dev/null)" = busy ] || return 1
+  dir=${dir%/handled}
+  task=${dir##*/}
+  task=${task%.inbox}
+  state=${dir%/*}
+  [ -n "$task" ] && [ -f "$state/$task.meta" ] || return 0
+  if ! declare -F fm_busy_is_busy >/dev/null; then
+    # shellcheck source=/dev/null
+    . "$_FM_TASK_INBOX_LIB_DIR/fm-busy-lib.sh" || return 0
+  fi
+  harness=$(fm_meta_get "$state/$task.meta" harness)
+  tail40=$(fm_backend_capture "$1" "$2" 40 "${4:-}" 2>/dev/null) || tail40=
+  fm_busy_is_busy "$1" "$2" "$harness" "$task" "$state" "$tail40" 2>/dev/null
 }
 
 # Whether the composer's content, ignoring line wrapping, is exactly <line>.
@@ -535,10 +579,13 @@ fm_task_inbox_quiet() {  # <state-dir> <task-id>
 # An empty inbox also resets the ladder bookkeeping so the next message starts
 # a fresh ladder.
 fm_task_inbox_due_action() {  # <state-dir> <task-id>
-  local dir oldest base now grace max ladder rec_base count last refused
+  local dir oldest base now grace max ladder rec_base count last refused mark
   dir=$(fm_task_inbox_dir "$1" "$2")
   if ! oldest=$(fm_task_inbox_oldest_unhandled "$1" "$2"); then
-    rm -f "$dir/.ring-state" "$dir/.escalated" "$dir/.busy-state" 2>/dev/null || true
+    # Normally all absent; test first so an idle poll forks no rm per task.
+    for mark in "$dir/.ring-state" "$dir/.escalated" "$dir/.busy-state"; do
+      if [ -e "$mark" ] || [ -L "$mark" ]; then rm -f "$mark" 2>/dev/null || true; fi
+    done
     # The one retry ring exists only while config/wait-no-turns is present.
     # Absent, a mark is left untouched and the inbox stays quiet, as before.
     if [ -e "${FM_CONFIG_OVERRIDE:-${FM_HOME:-}/config}/wait-no-turns" ]; then

@@ -83,7 +83,7 @@
 #                                   under tmux, "<session>:<pane-id>" from
 #                                   $HERDR_PANE_ID under herdr,
 #                                   "<session-uuid>:<block-uuid>" from
-#                                   $REX_SESSION/$REX_BLOCK under rex, or the
+#                                   $REX_BLOCK and its resolved session under rex, or the
 #                                   home's one live T3 thread - then firstmate:0
 #                                   fallback). Accepts a tmux target, a herdr
 #                                   "<session>:<pane-id>", a rex target, or a T3
@@ -220,8 +220,16 @@ FM_HOME="${FM_HOME:-${FM_ROOT_OVERRIDE:-$FM_ROOT}}"
 # harness-verification discipline. Selecting one refuses loudly at startup
 # instead of silently running tmux primitives against a pane that is not a tmux
 # pane. t3code injects through the adapter's t3_thread_send, with its
-# thread status table as the busy verdict.
-FM_SUPERVISOR_SUPPORTED_BACKENDS="tmux herdr rex t3code"
+# thread status table as the busy verdict. The supervisor capability
+# (fm_backend_capability) answers which backends those are; this list, in
+# FM_BACKEND_KNOWN order, is what the startup refusal prints.
+FM_SUPERVISOR_SUPPORTED_BACKENDS=
+for _fm_supervisor_backend in $FM_BACKEND_KNOWN; do
+  if fm_backend_capable "$_fm_supervisor_backend" supervisor; then
+    FM_SUPERVISOR_SUPPORTED_BACKENDS="${FM_SUPERVISOR_SUPPORTED_BACKENDS:+$FM_SUPERVISOR_SUPPORTED_BACKENDS }$_fm_supervisor_backend"
+  fi
+done
+unset _fm_supervisor_backend
 INJECT_SKIP_DEFAULT="heartbeat"
 STALE_ESCALATE_SECS_DEFAULT=240
 ESCALATE_BATCH_SECS_DEFAULT=90
@@ -1032,11 +1040,13 @@ escalate_flush() {  # <state>
 # flash stay exactly as before.
 #
 # Config: config/wedge-alarm (local, gitignored), one channel directive per
-# non-empty, non-comment line, in the library's grammar plus `rex`.
-# FM_WEDGE_ALARM_CHANNEL overrides the file with a single directive. An absent
-# config means auto, i.e. default-ON on macOS: the alarm's whole purpose is to
-# never be silent, so the reachable OS channel fires unless the captain
-# explicitly disables it.
+# non-empty, non-comment line, in the library's grammar plus `rex` and
+# `sound:off`. FM_WEDGE_ALARM_CHANNEL overrides the file with a single
+# directive. `sound:off` silences the macOS banner (default sound Basso
+# otherwise) and keeps it: alone it falls back to auto. An absent config means
+# auto, i.e. default-ON on macOS: the alarm's whole purpose is to remain
+# visible, so the reachable OS channel fires unless the captain explicitly
+# disables it.
 FM_ALERT_TITLE="firstmate: away-mode escalations WEDGED"
 FM_ALERT_LOG_PREFIX="wedge alarm"
 FM_ALERT_EXTRA_CHANNELS=rex
@@ -1050,25 +1060,67 @@ fm_alert_emit_extra() {  # <channel> <summary>
 }
 
 # Print the configured channel directives, one per line. FM_WEDGE_ALARM_CHANNEL
-# wins (a single directive); else each directive of config/wedge-alarm; else "auto".
+# wins (a single directive); else each directive of config/wedge-alarm; "auto"
+# follows when only sound:off (or nothing) was set.
 wedge_alarm_configured_channels() {
-  local found
+  local found='' line
   if [ -n "${FM_WEDGE_ALARM_CHANNEL:-}" ]; then
     printf '%s\n' "$FM_WEDGE_ALARM_CHANNEL"
+    [ "$FM_WEDGE_ALARM_CHANNEL" = sound:off ] && printf 'auto\n'
     return 0
   fi
-  found=$(fm_alert_channels "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/wedge-alarm")
-  if [ -n "$found" ]; then printf '%s\n' "$found"; else printf 'auto\n'; fi
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    [ "$line" = sound:off ] || found=1
+  done < <(fm_alert_channels "${FM_CONFIG_OVERRIDE:-$FM_HOME/config}/wedge-alarm")
+  [ -n "$found" ] || printf 'auto\n'
 }
 
 wedge_alarm_platform_default() { fm_alert_platform_default; }
 wedge_alarm_run_bounded() { fm_alert_run_bounded "$@"; }
 wedge_alarm_stop_active_notifier() { fm_alert_stop_active_notifier; }
 wedge_alarm_os_notifier_override() { fm_alert_override "$@"; }
-wedge_alarm_via_osascript() { fm_alert_via_osascript "$1"; }
 wedge_alarm_via_herdr() { fm_alert_via_herdr "$1"; }
 wedge_alarm_via_command() { fm_alert_via_command "$1" "$2"; }
-wedge_alarm_emit() { fm_alert_emit "$@"; }
+
+# Fire one resolved channel. osascript stays here, not in the library, because
+# only the wedge alarm honors sound:off; every other channel is the library's.
+wedge_alarm_emit() {  # <channel> <summary> [cmd]
+  case "$1" in
+    osascript) wedge_alarm_via_osascript "$2" ;;
+    *) fm_alert_emit "$@" ;;
+  esac
+}
+
+# Post a macOS Notification Center banner. `display notification` is OS-level,
+# independent of any terminal pane or multiplexer status-line. The summary is
+# passed as an argv item (never interpolated into the AppleScript source) so its
+# text can never break the script. sound:off (WEDGE_ALARM_SOUND=off) omits the
+# `sound name` clause entirely, because macOS still treats an empty
+# `sound name ""` as a sounding notification. The library's seam and bound
+# apply. Best-effort: logs and returns 1 on failure.
+wedge_alarm_via_osascript() {  # <summary>
+  local summary=$1 rc sound=${WEDGE_ALARM_SOUND:-Basso}
+  local script='display notification (item 1 of argv) with title "firstmate: away-mode escalations WEDGED"'
+  local -a args=("$summary")
+  if [ "$sound" != off ]; then
+    script="$script sound name (item 2 of argv)"
+    args+=("$sound")
+  fi
+  wedge_alarm_os_notifier_override osascript "$summary"
+  rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    1) return 1 ;;
+  esac
+  command -v osascript >/dev/null 2>&1 || {
+    log "wedge alarm: osascript not found; cannot post a macOS notification"; return 1; }
+  wedge_alarm_run_bounded osascript osascript -e 'on run argv' \
+    -e "$script" \
+    -e 'end run' "${args[@]}" >/dev/null 2>&1 && return 0
+  log "wedge alarm: osascript notification failed"
+  return 1
+}
 
 # Raise Firstmate's own Rex alert on the supervisor pane: a blocked program-status
 # record (id=fm-wedge) plus an OSC 777 desktop notification, which badges that tab
@@ -1111,8 +1163,27 @@ wedge_alarm_rex_clear() {
 # unresolvable `auto` (no OS channel on this platform) logs that the durable
 # marker is the only signal.
 wedge_alarm_notify() {  # <summary> <marker>
-  FM_ALERT_NO_CHANNEL_NOTE="; durable marker $2 is the only signal - set config/wedge-alarm (e.g. a command: directive)" \
-    fm_alert_notify "$1" < <(wedge_alarm_configured_channels)
+  local summary=$1 marker=$2 ch WEDGE_ALARM_SOUND=Basso
+  local -a channels=()
+  while IFS= read -r ch; do
+    [ -n "$ch" ] || continue
+    channels+=("$ch")
+  done < <(wedge_alarm_configured_channels)
+  for ch in ${channels[@]+"${channels[@]}"}; do
+    [ "$ch" = off ] && return 0
+    [ "$ch" = sound:off ] && WEDGE_ALARM_SOUND=off
+  done
+  for ch in ${channels[@]+"${channels[@]}"}; do
+    case "$ch" in auto|default) ch=$(wedge_alarm_platform_default) ;; esac
+    case "$ch" in
+      sound:off) ;;
+      '') log "wedge alarm: no OS-level alert channel on $(uname); durable marker $marker is the only signal - set config/wedge-alarm (e.g. a command: directive)" ;;
+      osascript|herdr|rex) wedge_alarm_emit "$ch" "$summary" || true ;;
+      command:*) wedge_alarm_emit command "$summary" "${ch#command:}" || true ;;
+      *) log "wedge alarm: unrecognized active-alert channel directive (redacted); marker still written" ;;
+    esac
+  done
+  return 0
 }
 
 # Raise a loud, rate-limited alarm when escalations cannot be delivered after
@@ -1978,7 +2049,7 @@ fm_super_main() {
   # AGENTS.md section 4 harness-verification discipline). This is the clear
   # refusal the task calls for, instead of a confusing "does not resolve to a
   # tmux pane" error.
-  if ! fm_backend_list_contains "$FM_SUPERVISOR_SUPPORTED_BACKENDS" "$BACKEND"; then
+  if ! fm_backend_capable "$BACKEND" supervisor; then
     echo "error: away-mode daemon does not support supervisor backend '$BACKEND' yet (supported: $FM_SUPERVISOR_SUPPORTED_BACKENDS); set FM_SUPERVISOR_BACKEND=tmux|herdr|rex|t3code and FM_SUPERVISOR_TARGET to run firstmate's own pane under a supported backend" >&2
     log "startup failed: unsupported supervisor backend '$BACKEND' (source=$backend_source)"
     fm_lock_release "$LOCK" 2>/dev/null || true
@@ -1990,7 +2061,7 @@ fm_super_main() {
   # Priority: FM_SUPERVISOR_TARGET override > $TMUX_PANE (tmux; inherited from
   # the pane that launched the daemon, normally firstmate's own) >
   # $HERDR_PANE_ID (herdr, composed into "<session>:<pane-id>") >
-  # $REX_SESSION/$REX_BLOCK (rex, composed into "<session-uuid>:<block-uuid>") >
+  # $REX_BLOCK (rex, with its server-resolved session, composed into "<session-uuid>:<block-uuid>") >
   # the live T3 thread in this home (t3code) > firstmate:0 fallback. Exporting
   # the result into FM_SUPERVISOR_TARGET makes inject_msg (which reads that env
   # var) use the discovered endpoint without an extra global.

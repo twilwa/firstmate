@@ -39,6 +39,15 @@ The upstream additions retain their provisional local serial measurements until 
 - `tests/fm-remote-herdr-identity.test.sh` 6158 ms, from a successful macOS arm64 sample on 2026-11-08.
 - `tests/fm-silence-check.test.sh` 29575 ms, from a successful Linux sandbox sample on 2026-12-08; adding it moved the largest serial shard above the packing target, so the lane gained a fourteenth shard.
 
+The 2026-12-10 upstream merge added scripts whose hints come from upstream's committed CI timing table, which this runner does not read, rather than from fork CI; replace them with fork timing-artifact maxima at the next refresh:
+
+- `tests/fm-codex-account-quota.test.sh` 302 ms, `tests/fm-pi-bash-timeout.test.sh` 304 ms, `tests/fm-pr-follow.test.sh` 6252 ms, `tests/fm-pr-follow-live-e2e.test.sh` 10469 ms, `tests/fm-primary-boot.test.sh` 1512 ms, `tests/fm-primary-hook-scope.test.sh` 4122 ms, `tests/fm-spawn-secondmate-pool.test.sh` 3560 ms, `tests/fm-watch-beacon-progress.test.sh` 41186 ms, and `tests/fm-watch-meta-index.test.sh` 2703 ms are upstream's 2026-12-03 Ubuntu CI medians, not slowest samples.
+- `tests/fm-ask-freshness.test.sh` 1000 ms is upstream's provisional value, above the slowest of five successful local macOS arm64 samples (613-635 ms) on 2026-11-13.
+- `tests/fm-abacusai-harness.test.sh` 35000 ms is upstream's local Linux arm64 run time, pending a CI measurement; upstream's own 15000 ms table value was lowered to fit its shard layout rather than measured, and macOS arm64 runs took up to 46979 ms.
+- `tests/fm-abacusai-signals-live-e2e.test.sh` 345 ms is the slowest of three skipped opt-in runs (328-345 ms) on a macOS arm64 host.
+- `tests/fm-mail-check.test.sh` rises from the fork's 8121 ms sample to 25420 ms, adding the 17299 ms upstream added for the budget timeouts its new `.env` budget cases wait out.
+- `tests/fm-progress-sweep.test.sh`, `tests/fm-contributions-reraise.test.sh`, and `tests/fm-spawn-shell-history-ignorespace.test.sh` have no measurement on either side and pack on the 45000 ms default.
+
 Hints are not a formality: without one a script packs on the 45000 ms default, which can sit it beside a shard already holding more than eighteen minutes of measured work, so that shard would really have run well past the 20-minute target the guard reserves while the coverage guard still passed.
 The wedge-cap suites retain the fork's newer timing-artifact maxima rather than replacing them with the older upstream CI measurements.
 `test_portable_serial_packing_budget_boundary` now pins every other fixture script to 1 ms, so packing exactly at the 1200000 ms budget is accepted and one millisecond above it is refused even when real serial members have no hint.

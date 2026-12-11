@@ -32,8 +32,9 @@
 # instead of asking firstmate to remember it.
 # no-mistakes-prod-only is a registry policy rather than a task mode and is refused.
 # A scout spawned on a named base records base_branch= in its meta; promotion
-# keeps that base as the ship's starting point and pull-request target, and
-# refuses a mode that cannot carry one (bin/fm-dod-lib.sh fm_base_branch_valid).
+# keeps that base as the ship's starting point and landing target (the pull
+# request's base, or the branch a local-only landing fast-forwards), and refuses
+# a forge that cannot carry one (bin/fm-dod-lib.sh fm_base_branch_valid).
 # In a home with config/spawn-base-primary-checkout, which can start a scout from
 # the primary checkout's default branch, a publishing mode without a named base
 # on a project with an origin remote is told to return to origin's default
@@ -53,11 +54,15 @@
 # --tests selects the promoted task's local test scope exactly as bin/fm-brief.sh
 # does, defaulting to focused; pass --tests full for upstream-bound work. The same
 # `## Test scope` section, rendered by bin/fm-dod-lib.sh, supersedes the scout's.
-# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--tests <none|focused|safe-suite|full>] [--branch-prefix <prefix>] [--upstream-consent <host>/<owner>/<repo>]
+# Usage: fm-promote.sh <task-id> --mode <no-mistakes|direct-PR|local-only> --yolo <on|off> [--tests <none|focused|safe-suite|full>] [--branch-prefix <prefix>] [--upstream-consent <host>/<owner>/<repo>] [--closes <issue>]
 # --upstream-consent records the captain's one-off approval for this task to
 # publish to firstmate's own upstream repository; promotion applies the same
 # self-repository publication gate as bin/fm-spawn.sh (bin/fm-role-lib.sh), so
 # a promoted scout cannot gain authority a fresh ship spawn would be refused.
+# --closes names the one issue the promoted ship fixes, explicitly and never
+# inferred; it renders into the Definition of done and the task record exactly as
+# bin/fm-brief.sh --closes does (bin/fm-dod-lib.sh's fm_closes_valid owns where
+# it is accepted).
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -96,6 +101,8 @@ FORGE=none
 PR_TEXT=auto
 UPSTREAM_CONSENT=
 UPSTREAM_CONSENT_SET=0
+CLOSES=
+CLOSES_SET=0
 POS=()
 want_value=
 for a in "$@"; do
@@ -109,6 +116,7 @@ for a in "$@"; do
       branch-prefix) BRANCH_PREFIX=$a ;;
       tests) TEST_SCOPE=$a ;;
       upstream-consent) UPSTREAM_CONSENT=$a; UPSTREAM_CONSENT_SET=1 ;;
+      closes) CLOSES=$a; CLOSES_SET=1 ;;
     esac
     want_value=
     continue
@@ -122,6 +130,8 @@ for a in "$@"; do
     --branch-prefix=*) BRANCH_PREFIX=${a#--branch-prefix=} ;;
     --tests) want_value=tests ;;
     --tests=*) TEST_SCOPE=${a#--tests=} ;;
+    --closes) want_value="closes" ;;
+    --closes=*) CLOSES=${a#--closes=}; CLOSES_SET=1 ;;
     --upstream-consent) want_value="upstream-consent" ;;
     --upstream-consent=*) UPSTREAM_CONSENT=${a#--upstream-consent=}; UPSTREAM_CONSENT_SET=1 ;;
     *) POS+=("$a") ;;
@@ -259,6 +269,10 @@ if [ -n "$PROMOTE_PROJECT" ]; then
 fi
 BASE_BRANCH=$(sed -n 's/^base_branch=//p' "$META" | head -n 1)
 fm_base_branch_valid "$BASE_BRANCH" "$MODE" "$FORGE" "fm-promote.sh $ID" || exit 1
+if [ "$CLOSES_SET" -eq 1 ]; then
+  [ -n "$CLOSES" ] || { echo "error: --closes requires a positive issue number" >&2; exit 1; }
+  fm_closes_valid "$CLOSES" "$MODE" "$FORGE" "fm-promote.sh $ID --closes" || exit 1
+fi
 # The same self-repository publication gate bin/fm-spawn.sh applies to a fresh
 # ship spawn runs here on the recorded project: a promoted scout reaches no
 # greater upstream authority than the spawn path would grant.
@@ -292,6 +306,7 @@ PROMOTE_PR_WORDS=
 [ "$PR_TEXT" = auto ] || PROMOTE_PR_WORDS=" pr=$PR_TEXT"
 PROMOTE_CONSENT_WORDS=
 [ -z "$UPSTREAM_CONSENT" ] || PROMOTE_CONSENT_WORDS=" upstream-consent=$UPSTREAM_CONSENT"
+[ -z "$CLOSES" ] || PROMOTE_CONSENT_WORDS="$PROMOTE_CONSENT_WORDS closes=$CLOSES"
 
 SCOUT_BRIEF="$DATA/$ID/brief.md"
 if fm_brief_task_placeholders_present "$SCOUT_BRIEF"; then
@@ -361,7 +376,7 @@ EOF
   fm_ship_tdd_rule
   fm_ship_remote_test_rule "$FM_HOME" "$CONFIG" "$FM_ROOT"
   printf '\n'
-  fm_dod_block "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH" "$UPSTREAM_CONSENT" "$PR_TEXT"
+  fm_dod_block "$MODE" "$ID" "$BRANCH" "$FORGE" "$BASE_BRANCH" "$UPSTREAM_CONSENT" "$PR_TEXT" "$CLOSES"
   [ -z "$PROMOTE_LINT_FEEDBACK_SECTION" ] || printf '\n%s\n' "$PROMOTE_LINT_FEEDBACK_SECTION"
 }
 mkdir -p "$DATA/$ID"
@@ -418,13 +433,14 @@ fi
 BRIEF_REPLACEMENT=
 
 TMP="$STATE/.$ID.meta.promote.${BASHPID:-$$}"
-grep -v -e '^kind=' -e '^mode=' -e '^yolo=' -e '^branch=' -e '^upstream_consent=' "$META" > "$TMP"
+grep -v -e '^kind=' -e '^mode=' -e '^yolo=' -e '^branch=' -e '^upstream_consent=' -e '^closes=' "$META" > "$TMP"
 {
   echo "kind=ship"
   echo "mode=$MODE"
   echo "yolo=$YOLO"
   echo "branch=$BRANCH"
   [ -z "$UPSTREAM_CONSENT" ] || echo "upstream_consent=$UPSTREAM_CONSENT"
+  [ -z "$CLOSES" ] || echo "closes=$CLOSES"
 } >> "$TMP"
 if ! fm_backlog_atomic_transition publish "$TMP" "$META" "task record" "$STATE"; then
   rm -f -- "$TMP"

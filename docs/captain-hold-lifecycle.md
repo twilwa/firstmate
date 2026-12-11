@@ -91,11 +91,15 @@ The `answer` subcommand records the captain's exact words and resolves the call 
 | `answer --defer-until YYYY-MM-DD` | Re-dates the call's existing captain hold through the same `tasks-axi hold --until` gate, so the answered call remains held behind its date; see [Deferring a call](#deferring-a-call-answer---defer-until). |
 
 It requires a non-empty captain decision file of at most 8192 bytes.
+With [answer words enabled](configuration.md#answer-words-confighold-answer-words), it also refuses a file containing only an option selection, such as `A`.
+`bin/fm-captain-hold.sh --help` owns the exact selection shapes it refuses.
 `answer --release` is attended-only: while the away-posture record exists it is refused before anything is written, and the keyed-answer intake refuses a `release` line the same way, because only the captain in an attended session releases a captain hold.
 A quiet record is a present captain and does not refuse.
 It then works in this order:
 
 1. It durably writes a resolution block carrying the decision digest, a `Resolution mode:`, and a `Captain hold answered:` copy of the answered call's hold-set stamp when it has one.
+   With answer words enabled, a non-reconciled block also ends with at most one single-line `Selected answer:` field for readers of answered calls.
+   `bin/fm-captain-hold.sh --help` owns how that value is chosen and when it is absent.
 2. It retains the leading hold-set stamp until the selected `tasks-axi done` or `tasks-axi unhold` transition succeeds.
 3. It then restores the successful record's resolution-first body ordering.
    The previous body remains preserved below the block and archived through tasks-axi `--archive-body`.
@@ -248,6 +252,7 @@ Each key is reported as follows:
 | Key | Result |
 | --- | --- |
 | Names no task, names a task that is not captain-held, or names a task already closed | Reported as `skipped:` and feeds nothing. |
+| With answer words enabled, carries only an option selection with an empty or blank label | Reported as `skipped:` naming the missing displayed meaning, and feeds nothing, because the option words are never inferred. |
 | A replay whose answer and requested close mode match the newest record | An idempotent `closed:`. |
 | A replay with a mode mismatch | Skipped. |
 | A deferral | Reported as `deferred: <id> until <date>` and counted in `deferred=` rather than `closed=`, because the task stays queued, held, and dated. |
@@ -570,7 +575,7 @@ They do not test the accepted merge-to-cleanup re-hold window or asynchronous qu
 
 ### Merges, releases, and unreadable holds
 
-- Direct PR and local-only merge entrypoint calls refuse a still-held task before reaching the forge or moving local main.
+- Direct PR and local-only merge entrypoint calls refuse a still-held task before reaching the forge or moving the local landing branch.
 - A released pull request passes the guarded PR entrypoint, cleanup records its artifact, and Recently Landed publishes it.
 - An ordinary release still survives zero-retention cleanup and archives when configured.
 - A ship row whose captain hold cannot be read refuses cleanup before any destructive step and surfaces the read failure.
@@ -601,6 +606,8 @@ They do not test the accepted merge-to-cleanup re-hold window or asynchronous qu
 - A deferral preserves the hold-set age basis of a live, already-expired, or legacy stampless hold and the gate text each was held under.
 - The parent channel receives only the deferral's `resolved ... deferred until` line.
 - The chat channel carries the same dated defer into the shared intake.
+- `test_answer_words_are_opt_in` verifies default intake and records, both without configuration and with pre-existing settings only.
+- With answer words enabled, `test_option_answers_keep_their_displayed_words` exercises the option-word guard: `answer` refuses a decision file that is only an option selection, the intake skips an option selection with an empty or blank label and closes it once the label arrives, a blank label on a free-text answer is not recorded as displayed words, the record keeps the raw selection with its displayed meaning, each answered fixture exposes one `Selected answer:` field cut at the first newline of a multi-line decision, and a reconciled close exposes none.
 - `test_release_is_attended_only` exercises the attended-only release: the away posture record and the away daemon flag each refuse `answer --release` and a `release` intake line without writing, while no record and a quiet record release, and a closing answer is not gated.
 - Hold-set stamping precedes visible hold state, preserves an active lifecycle's timestamp, and resets after release.
 - Interrupted answer closure retains the stamp until close and restores resolution-first ordering on retry.
