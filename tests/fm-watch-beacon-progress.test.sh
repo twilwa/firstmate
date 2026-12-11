@@ -146,33 +146,53 @@ test_wedged_step_still_reads_down() {
   pass "a watcher stuck inside one step still goes stale and reads down (max age ${OBSERVED_MAX_AGE}s)"
 }
 
-# Zero uses the default interval, so this short cycle keeps the cycle-top
-# beacon semantics other suites wait on.
+# Zero uses the default interval, so no rate-limited checkpoint fires between
+# the items of one step inside a short cycle. In this fork every step completion
+# still touches the beacon (the turn-end guard reads it), so the case observes
+# a loop with checkpoints and no step completion inside it: the secondmate
+# liveness probe, one probe per registered mate. A fake tmux records the
+# beacon's mtime at every probe; the beacon must hold across the probes of
+# different mates and move once the step's completion is traced.
 test_zero_checkpoint_uses_default() {
-  local dir state fakebin beat first now i
+  local dir state fakebin beat trace i in_loop mates held after
   dir=$(make_case zero-checkpoint)
   state="$dir/state"
   fakebin="$dir/fakebin"
-  # Three windows at 0.6s each make a 1.8s cycle: long enough that a checkpoint
-  # taken at every window would move the beacon's one-second mtime, and shorter
-  # than the 3s poll, so the next cycle top is not reached while this observes.
-  install_slow_tmux "$fakebin" "$dir/captures" 0.6
-  for i in 1 2 3; do printf 'window=sb:fm-w%s\nkind=ship\n' "$i" > "$state/w$i.meta"; done
-  PATH="$fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_CREW_STATE_BIN="$fakebin/fm-crew-state.sh" \
-    FM_POLL=3 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
-    FM_SECONDMATE_LIVENESS_SECS=99999999 FM_WATCHER_CHECKPOINT_SECS=0 "$WATCH" > "$dir/watch.out" 2>&1 &
-  CASE_PID=$!
   beat="$state/.last-watcher-beat"
-  first=
+  trace="$dir/trace"
+  cat > "$fakebin/tmux" <<SH
+#!/usr/bin/env bash
+m=\$(if [ "\$(uname)" = Darwin ]; then stat -f %Fm "$beat"; else stat -c %.9Y "$beat"; fi 2>/dev/null)
+step=\$(tail -n 1 "$trace" 2>/dev/null | cut -d' ' -f3)
+printf '%s\t%s\t%s\n' "\$step" "\$m" "\$*" >> "$dir/probes"
+exit 1
+SH
+  chmod +x "$fakebin/tmux"
+  for i in 1 2 3; do
+    printf 'window=m%s:fm-m%s\nkind=secondmate\nharness=claude\nbackend=tmux\n' "$i" "$i" > "$state/m$i.meta"
+  done
+  PATH="$fakebin:$PATH" FM_STATE_OVERRIDE="$state" FM_CREW_STATE_BIN="$fakebin/fm-crew-state.sh" \
+    FM_POLL=30 FM_SIGNAL_GRACE=1 FM_CHECK_INTERVAL=999999 FM_HEARTBEAT=999999 \
+    FM_SECONDMATE_LIVENESS_SECS=0 FM_WATCH_TRACE="$trace" \
+    FM_WATCHER_CHECKPOINT_SECS=0 "$WATCH" > "$dir/watch.out" 2>&1 &
+  CASE_PID=$!
   i=0
-  while [ "$i" -lt 100 ] && [ -z "$first" ]; do first=$(file_mtime "$beat"); sleep 0.1; i=$((i + 1)); done
-  [ -n "$first" ] || { stop_case; fail "the watcher never wrote a beacon"; }
-  sleep 2.5
-  now=$(file_mtime "$beat")
+  while [ "$i" -lt 600 ] && ! grep -q ' secondmate-liveness$' "$trace" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+  after=$(if [ "$(uname)" = Darwin ]; then stat -f %Fm "$beat"; else stat -c %.9Y "$beat"; fi 2>/dev/null)
   stop_case
-  [ "$now" = "$first" ] \
-    || fail "zero checkpoint touched the beacon inside the short cycle ($first -> $now)"
-  pass "zero checkpoint preserves cycle-top-only beacon writes"
+  grep -q ' secondmate-liveness$' "$trace" 2>/dev/null \
+    || fail "the watcher never completed its secondmate liveness step: $(cat "$dir/watch.out")"
+  in_loop=$(awk -F '\t' '$1 == "pending-replies"' "$dir/probes" 2>/dev/null)
+  mates=$(printf '%s\n' "$in_loop" | grep -o -- '-t =*m[0-9]' | tr -d '=' | sort -u | wc -l | tr -d ' ')
+  [ "$mates" -ge 2 ] \
+    || fail "the liveness step probed $mates mate(s) before completing, so the case proves nothing: $(cat "$dir/probes" 2>/dev/null)"
+  held=$(printf '%s\n' "$in_loop" | cut -f2 | sort -u)
+  [ -n "$held" ] || fail "the beacon did not exist while the liveness step ran"
+  [ "$(printf '%s\n' "$held" | wc -l | tr -d ' ')" -eq 1 ] \
+    || fail "zero checkpoint touched the beacon between the mates of one step: $(printf '%s\n' "$in_loop" | cut -f2,3 | tr '\n' ' ')"
+  [ -n "$after" ] && [ "$after" != "$held" ] \
+    || fail "the completed liveness step left the beacon untouched ($held -> $after)"
+  pass "zero checkpoint adds no touch between items; step completions still touch"
 }
 
 test_slow_cycle_keeps_beacon_fresh
