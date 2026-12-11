@@ -363,6 +363,31 @@ test_claude_stop_hook_delivers_a_main_only_pass_through() {
 }
 
 
+# The live failure (2026-12-10): the main home is the checkout itself, so its
+# Claude session names no FM_HOME. Every hand-back there launched the keeper
+# without the home, the keeper exited at once, and each close reached main
+# with the home reported unkept, 15 times out of 15, while homes launched
+# with FM_HOME kept theirs.
+test_pass_through_keeps_the_successor_when_the_session_names_no_home() {
+  local home owner
+  home=$(make_primary_home hook-keep-unnamed-home)
+  : > "$home/hook.home-unnamed"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "unnamed home: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "unnamed home: the close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_re '	pass-through	attended	main-only	signal:' "$home/state/.supervision-host.log" "fixture: the close was not a main-only pass-through"
+  assert_rewoke_main "$home" "unnamed home"
+  assert_no_grep 'could not keep this home watched' "$home/hook.err" "unnamed home: the hand-back reported the home unkept"
+  assert_re '	keep	arm=[0-9]+	owner=[0-9]+' "$home/state/.supervision-host.log" "unnamed home: the hand-back must keep its successor"
+  owner=$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)
+  [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null || fail "unnamed home: no live keeper owns the successor"
+  stop_home_processes "$home"
+  pass "host+hook: a session that names no FM_HOME still keeps the successor its hand-back leaves"
+}
+
+
 # The live failure (2026-10-17): after the engine handled a routine wake, the
 # host parked on the handling successor it started for that wake, and that
 # successor never resurfaced a durable row appended later. Five captain inbox
@@ -906,6 +931,7 @@ fm_test_run \
   test_claude_stop_hook_notifies_when_closed_successor_downtime_restore_fails \
   test_claude_stop_hook_notifies_when_closed_announced_successor_downtime_restore_fails \
   test_claude_stop_hook_delivers_a_main_only_pass_through \
+  test_pass_through_keeps_the_successor_when_the_session_names_no_home \
   test_claude_stop_hook_rewakes_main_for_an_inbox_note_after_a_handled_wake \
   test_claude_stop_hook_delivers_budget_close_after_supervisor_drain \
   test_claude_stop_hook_reports_failed_budget_handoff_restoration \

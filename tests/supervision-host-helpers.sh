@@ -505,7 +505,10 @@ make_primary_home() {  # <name>
 
 # One Claude main session under the fake harness. Each turn_end fires the real
 # Stop hook as the tracked asyncRewake registration does, and records its exit
-# status and stderr (the rewake banner Claude delivers on exit 2).
+# status and stderr (the rewake banner Claude delivers on exit 2). A home
+# marked hook.home-unnamed is a checkout that is its own home, as the main
+# home is: its session names no FM_HOME, so the hook runs with neither
+# FM_HOME nor FM_ROOT_OVERRIDE and resolves the home from its own location.
 start_hook_session() {  # <home>
   local home=$1
   FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" \
@@ -516,6 +519,8 @@ start_hook_session() {  # <home>
         [ -f "$seed" ] || continue
         "$FM_HOME/bin/fm-host-mirror.sh" hook claude < "$seed"
       done
+      hook_env=
+      [ ! -e "$FM_HOME/hook.home-unnamed" ] || hook_env="-u FM_HOME -u FM_ROOT_OVERRIDE"
       while [ ! -e "$FM_HOME/session.stop" ] && [ -d "$FM_HOME" ] \
         && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do
         if [ -e "$FM_HOME/stop.go" ]; then
@@ -525,14 +530,14 @@ start_hook_session() {  # <home>
             # whole group down once the hook has exited.
             printf "{\"session_id\":\"sess-host-hook\",\"stop_hook_active\":false}\n" > "$FM_HOME/hook.stdin"
             set -m
-            "$FM_HOME/bin/fm-claude-stop-autoarm.sh" < "$FM_HOME/hook.stdin" > "$FM_HOME/hook.out" 2> "$FM_HOME/hook.err" &
+            env $hook_env "$FM_HOME/bin/fm-claude-stop-autoarm.sh" < "$FM_HOME/hook.stdin" > "$FM_HOME/hook.out" 2> "$FM_HOME/hook.err" &
             printf "%s\n" "$!" > "$FM_HOME/hook.pgid"
             wait "$!"
             printf "%s\n" "$?" > "$FM_HOME/hook.rc"
             set +m
           else
             printf "{\"session_id\":\"sess-host-hook\",\"stop_hook_active\":false}\n" \
-              | "$FM_HOME/bin/fm-claude-stop-autoarm.sh" > "$FM_HOME/hook.out" 2> "$FM_HOME/hook.err"
+              | env $hook_env "$FM_HOME/bin/fm-claude-stop-autoarm.sh" > "$FM_HOME/hook.out" 2> "$FM_HOME/hook.err"
             printf "%s\n" "$?" > "$FM_HOME/hook.rc"
           fi
         fi
