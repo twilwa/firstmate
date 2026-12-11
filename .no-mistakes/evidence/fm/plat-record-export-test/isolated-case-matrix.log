@@ -1,0 +1,30 @@
+# isolated case: test_archive_revalidates_sources_immediately_before_publication
+## main a2a73777 (OLD poll-race test, correct exporter) on tmpfs /dev/shm
+[base-old-test/tmpfs run 1 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[base-old-test/tmpfs run 2 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[base-old-test/tmpfs run 3 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+## main a2a73777 (OLD test) on ext4 /tmp
+[base-old-test/ext4 run 1 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[base-old-test/ext4 run 2 rc=0] ok - teardown archive revalidates sources immediately before publication 
+## HEAD 264a398b (NEW hook test, correct exporter) on tmpfs
+[head-new-test/tmpfs run 1 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/tmpfs run 2 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/tmpfs run 3 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/tmpfs run 4 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/tmpfs run 5 rc=0] ok - teardown archive revalidates sources immediately before publication 
+## HEAD (NEW test) on ext4
+[head-new-test/ext4 run 1 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/ext4 run 2 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/ext4 run 3 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/ext4 run 4 rc=0] ok - teardown archive revalidates sources immediately before publication 
+[head-new-test/ext4 run 5 rc=0] ok - teardown archive revalidates sources immediately before publication 
+## MUTANT exporter (revalidate before stale removal) + NEW test on tmpfs
+[mutant/tmpfs run 1 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[mutant/tmpfs run 2 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[mutant/tmpfs run 3 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+## MUTANT + NEW test on ext4
+[mutant/ext4 run 1 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[mutant/ext4 run 2 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+[mutant/ext4 run 3 rc=1] not ok - archive committed after a source changed during stale-generation replacement 
+## GUARD: hook cannot load (exporter run with python3 -I, ignores PYTHONPATH) + NEW test on ext4
+rc=1 not ok - archive did not begin replacing its stale partial generation
