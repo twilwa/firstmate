@@ -240,6 +240,10 @@ On Claude, every hand-back to main that happens before an engine turn took the c
 Without it, a successor that closed on a new wake while main's turn ran left the home unwatched until main's next turn end, and a lost hand-back left it unwatched for good.
 The owner first validates the recorded cycle and only then records itself: a live cycle is adopted, and one that already closed on a wake is replaced at once.
 The host counts the hand-back as kept only once that owner record names a live owner; otherwise the close still reaches main, with a line saying the home could not be kept watched, and the hand-back reports failure.
+Every exit of the owner writes one row naming its reason to `state/.supervision-handoff.log`, and the host's `keep-unverified` row names that owner and its exit status, so a failed keep is diagnosed from the two ledgers.
+After `FM_SUPERVISION_HOST_KEEP_FAILURES` (three) failed keeps in a row, one main session latches keeping off: that hand-back adds one line saying so, and later hand-backs before an engine turn took the close leave no successor and republish downtime for main's next turn end.
+The latch exists because an unkept successor that closes during main's turn resurfaces at the next park as a main-only recovery check, so a keep that always fails would wake main at every park.
+A kept hand-back resets the count, and a new main session tries keeping again; the [host header](../bin/fm-supervision-host.sh) owns the latch record.
 Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.
 Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
 A cycle stopped on purpose, such as by a secondmate sleep, stays stopped: the owner ends instead of replacing it.
@@ -279,7 +283,7 @@ On the host-off Claude Stop path, the detached handling successor stays one-shot
 ## Failure direction
 
 With acknowledged hand-back disabled, every path that cannot finish a wake the engine took hands that wake to main, with one `supervision-host: <why>` line after the close.
-On Claude, a hand-back before any engine turn took the close (the home no longer runs the host, no engine, no node, or the away latch's pause) starts a successor from downtime and keeps it as [successor keeping](#successor-keeping) describes.
+On Claude, a hand-back before any engine turn took the close (the home no longer runs the host, no engine, no node, or the away latch's pause) starts a successor from downtime and keeps it as [successor keeping](#successor-keeping) describes, unless that section's keep latch is set, when it republishes downtime and starts none.
 After a turn took the close, or on another primary, or when that successor cannot be left, the host stops its successor cycle before handing the wake back, and whenever a successor generation was recorded (confirmed or not), it explicitly republishes downtime for that generation.
 A successor restarted after a turn took the close would announce that close again at the next park, so those hand-backs leave the home unwatched until main's next turn end, which the [silence alert](silence-alert.md) covers.
 That publication is required even when the successor already exited, because no watcher cleanup remains to make the close deliverable to the arm owner.

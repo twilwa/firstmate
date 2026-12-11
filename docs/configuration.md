@@ -4010,6 +4010,7 @@ FM_SUPERVISION_ENGINE_GRACE=30           # seconds between TERM and KILL when an
 FM_SUPERVISION_HANDOFF_RETRY_SECONDS=300 # with config/supervision-handoff-ack, seconds between the detached owner's delivery retries of an unacknowledged hand-back
 FM_SUPERVISION_KEEP_FAST_SECONDS=10      # a kept replacement watcher cycle that closes within this many seconds counts as a fast close
 FM_SUPERVISION_KEEP_FAST_LIMIT=5         # consecutive fast closes after which the hand-back owner stops replacing and leaves the queue for the next park
+FM_SUPERVISION_HOST_KEEP_FAILURES=3      # failed successor keeps in a row after which one Claude main session stops leaving successors for main (docs/supervision-host.md "Successor keeping")
 # silence check (bin/fm-silence-check.sh); read only in a home with config/silence-alert
 FM_SILENCE_WINDOW_SECONDS=900            # a home that needs supervision is silent once its watcher beat or oldest unacknowledged wake is this old
 # spoken interface and captain inbox; see "Spoken interface and captain inbox" above

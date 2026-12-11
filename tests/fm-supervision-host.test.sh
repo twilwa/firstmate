@@ -372,6 +372,90 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
 }
 
 
+# Main's loop (2026-12-10): every hand-back's keep failed, so each successor
+# it left closed unkept during main's turn and the next park handed main a
+# rearm-resurface check, about every 70 seconds. Here every keep fails because
+# the session holder cannot be identified. After
+# FM_SUPERVISION_HOST_KEEP_FAILURES failed keeps in a row the session stops
+# leaving successors for main: the hand-back that latches says so once, later
+# ones stop their cycle and leave downtime for main's next turn end, and a new
+# main session tries keeping again.
+start_unidentified_session() {  # <home>; each park.go runs one park
+  FM_SUPERVISION_HOST_KEEP_FAILURES=2 FM_HOME="$1" FM_CREW_STATE_BIN="$1/fakebin/fm-crew-state.sh" \
+    PATH="$1/fakebin:$PATH" "$FAKE_CLAUDE" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
+      mkdir -p "$FM_HOME/proc/$$"
+      printf "%s (claude) S\n" "$$" > "$FM_HOME/proc/$$/stat"
+      printf "claude\0" > "$FM_HOME/proc/$$/cmdline"
+      export FM_PROC_ROOT_OVERRIDE="$FM_HOME/proc"
+      while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do
+        if [ -e "$FM_HOME/park.go" ]; then
+          rm -f "$FM_HOME/park.go"
+          "$FM_HOME/bin/fm-supervision-host.sh" park > "$FM_HOME/host.out" 2>&1
+          printf "%s\n" "$?" > "$FM_HOME/host.rc"
+        fi
+        sleep 0.1
+      done
+    ' 2>> "$1/claude.err" &
+}
+
+park_and_close() {  # <home> <n>: one park whose close reaches main; keeps host.out as park<n>.out
+  rm -f "$1/host.rc"
+  : > "$1/park.go"
+  wait_until 250 host_owns_the_only_cycle "$1" || fail "keep latch: park $2 never owned the home's only cycle: $(cat "$1/state/.supervision-host.log")"
+  append_status "$1" "step $2"
+  wait_until_deadline 60 host_exited "$1" || fail "keep latch: park $2's close did not reach main: $(cat "$1/state/.supervision-host.log")"
+  cp "$1/host.out" "$1/park$2.out"
+}
+
+main_handles() {  # <home>: main's turn drains the close and acknowledges it
+  main_drain "$1" >/dev/null
+  # shellcheck disable=SC2086 # the printed acknowledgement arguments
+  [ -z "$MAIN_ACK" ] || FM_HOME="$1" "$FAKE_CLAUDE" -c '"$0" "$@" >/dev/null 2>&1' "$ROOT/bin/fm-wake-drain.sh" $MAIN_ACK \
+    || fail "keep latch: main's acknowledgement failed: $MAIN_ACK"
+}
+
+test_repeated_unkept_hand_backs_latch_keeping_off_for_the_session() {
+  local home session
+  home=$(make_primary_home keep-latch)
+  start_unidentified_session "$home"
+  park_and_close "$home" 1
+  expect_code 1 "$(cat "$home/host.rc")" "the first unkept hand-back must report failure"
+  assert_grep 'could not keep this home watched' "$home/park1.out" "the first unkept hand-back must say so"
+  assert_no_grep 'keeping' "$home/park1.out" "one failed keep must not latch keeping off"
+  main_handles "$home"
+  park_and_close "$home" 2
+  expect_code 1 "$(cat "$home/host.rc")" "the latching hand-back must report failure"
+  assert_re '^supervision-host: successor keeping failed 2 hand-backs in a row' "$home/park2.out" \
+    "the hand-back that latches keeping off must say so"
+  main_handles "$home"
+  park_and_close "$home" 3
+  expect_code 0 "$(cat "$home/host.rc")" "a latched hand-back delivers its close"
+  assert_re '^signal: .*demo.status' "$home/park3.out" "the latched hand-back must carry the close"
+  assert_no_re '^supervision-host' "$home/park3.out" "the latch must be announced once, not on every hand-back"
+  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 2 ] \
+    || fail "keep latch: a latched hand-back still started a keeper: $(cat "$home/state/.supervision-host.log")"
+  sleep 1
+  ! watcher_live "$home" || fail "keep latch: a latched hand-back left a cycle running for main"
+  [ "$(marker_kind "$home")" = downtime ] || fail "keep latch: the latched hand-back left no downtime for main's next turn end"
+  assert_grep 'demo.status' "$home/state/.wake-queue" "the close must stay queued for main"
+  main_handles "$home"
+  session=$(tail -n 1 "$home/claude-pids")
+  : > "$home/session.stop"
+  wait_until 100 sh -c '! kill -0 "$1" 2>/dev/null' _ "$session" || fail "fixture: the first session did not end"
+  rm -f "$home/session.stop"
+  start_unidentified_session "$home"
+  park_and_close "$home" 4
+  assert_grep 'could not keep this home watched' "$home/park4.out" "a new main session must try keeping again"
+  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 3 ] \
+    || fail "keep latch: the new session did not try keeping: $(cat "$home/state/.supervision-host.log")"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host: repeated unkept hand-backs latch keeping off for the session, announced once, and a new session tries again"
+}
+
+
 # Every close the host hands to main, whatever the reason, leaves the home
 # watched: a rewake that never reaches main must not leave nobody watching.
 # The cycle is the one recorded for the next park to take over.
@@ -1110,6 +1194,7 @@ fm_test_run \
   test_off_written_while_parked_passes_the_next_attended_close_to_main \
   test_main_only_pass_through_leaves_the_successor_watcher_running \
   test_attended_close_with_unidentified_main_session_passes_to_main \
+  test_repeated_unkept_hand_backs_latch_keeping_off_for_the_session \
   test_attended_pass_through_for_any_reason_keeps_the_home_watched \
   test_hand_back_before_an_engine_turn_keeps_the_home_watched \
   test_hand_back_after_a_handled_turn_keeps_the_next_close_watched \
