@@ -174,9 +174,11 @@
 # pass-through or the acknowledged hand-back owner left running for main, until
 # that arm is gone),
 # .supervision-host-health (the latch: errors, cooldown, and probe time, keyed
-# to the main session, engine, and model), and .supervision-host.log (a bounded
-# ledger of where every close went, with each engine turn's usage and
-# outcome).
+# to the main session, engine, and model), .supervision-host-keep (the keep
+# latch: <session key> TAB <failed keeps in a row>, see THE KEEP LATCH below),
+# and .supervision-host.log (a bounded ledger of where every close went, with
+# each engine turn's usage and outcome, and every keep, keep-unverified, and
+# keep-latched hand-back).
 #
 # Tunables (environment): FM_SUPERVISION_HOST_PARK_SECONDS (27000; a positive
 # integer below the 28800-second registration, any other value is the default),
@@ -254,6 +256,7 @@ TURN_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_TURN_TIMEOUT:-}" 1200)
 ROTATE_TURNS=$(numeric_or "${FM_SUPERVISION_HOST_ROTATE_TURNS:-}" 20)
 READY_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_READY_TIMEOUT:-}" 25)
 POLL=$(numeric_or "${FM_SUPERVISION_HOST_POLL:-}" 1)
+KEEP_FAILURES=3
 WARM_COMPACT_TICK=$(numeric_or "${FM_WARM_COMPACT_TICK:-}" 60)
 COOLDOWN=$FM_SUPERVISION_HOST_COOLDOWN
 COOLDOWN_MAX=3600
@@ -277,6 +280,7 @@ ENGINE_PID_FILE="$STATE/.supervision-host.engine-pid"
 HEALTH_FILE="$STATE/.supervision-host-health"
 MIRROR_FEED="$STATE/.supervision-host-mirror"
 LEFT_RECORD="$STATE/.supervision-host-left"
+KEEP_RECORD="$STATE/.supervision-host-keep"
 
 HOST_PID=$$
 HOST_STARTED_SECONDS=$SECONDS
@@ -800,7 +804,7 @@ acknowledged_handback() {  # [extra output lines]; returns only when disabled
   fi
   out=$(mktemp "$STATE/.supervision-handoff-start.XXXXXX") || exit 1
   set -m
-  FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
+  FM_HOME="$FM_HOME" FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
     nohup "$SCRIPT_DIR/fm-supervision-handoff.sh" "$GEN" "$predecessor" > "$out" 2>&1 </dev/null &
   pid=$!
   set +m
@@ -935,14 +939,16 @@ detach_successor() {
 # and replaced it), and this returns 0 only after that record names the live
 # owner, so the next park always finds and stops it. Otherwise the owner is
 # stopped, the recorded successor stays as it is, and this returns 1: the
-# caller reports the hand-back as failed, not kept.
+# caller reports the hand-back as failed, not kept. The keep-unverified row
+# names the keeper and its exit status (timeout while it still ran); the
+# keeper's own exit row in .supervision-handoff.log names the failed check.
 keep_left_successor() {
-  local arm='' identity='' pid i=0
+  local arm='' identity='' pid i=0 status=timeout
   [ "$PRIMARY" = claude ] || return 0
-  IFS="$(printf '\t')" read -r arm identity < "$LEFT_RECORD" 2>/dev/null || return 1
-  [ -n "$arm" ] && [ -n "$identity" ] || return 1
+  IFS="$(printf '\t')" read -r arm identity < "$LEFT_RECORD" 2>/dev/null || { keep_failed; return 1; }
+  [ -n "$arm" ] && [ -n "$identity" ] || { keep_failed; return 1; }
   set -m
-  FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
+  FM_HOME="$FM_HOME" FM_SUPERVISION_HOST_READY_TIMEOUT="$READY_TIMEOUT" \
     nohup "$SCRIPT_DIR/fm-supervision-handoff.sh" --keep "$arm" >/dev/null 2>&1 </dev/null &
   pid=$!
   set +m
@@ -950,19 +956,65 @@ keep_left_successor() {
     if [ "$(cut -f1 "$STATE/.supervision-handoff-owner" 2>/dev/null)" = "$pid" ]; then
       disown "$pid" 2>/dev/null || true
       log_line "keep	arm=$arm	owner=$pid"
+      rm -f "$KEEP_RECORD"
       return 0
     fi
     sleep 0.1
     i=$((i + 1))
   done
-  kill -TERM "$pid" 2>/dev/null || true
-  disown "$pid" 2>/dev/null || true
-  log_line "keep-unverified	arm=$arm"
+  if fm_pid_alive "$pid"; then
+    kill -TERM "$pid" 2>/dev/null || true
+    disown "$pid" 2>/dev/null || true
+  else
+    wait "$pid" 2>/dev/null
+    status=$?
+  fi
+  log_line "keep-unverified	arm=$arm	keeper=$pid	exit=$status"
+  keep_failed
   return 1
 }
 
 # The line a hand-back adds when it could not keep the home watched.
 KEEP_FAILED_LINE='supervision-host: the hand-back could not keep this home watched; the next turn end re-arms monitoring'
+
+# THE KEEP LATCH. .supervision-host-keep counts the failed keeps in a row of
+# one main session (its main-session key, or its lock pid while no key can be
+# read). A failed keep leaves an unkept successor that can close during main's
+# turn and resurface at the next park as a main-only recovery check, so a keep
+# that always fails woke main again and again. At KEEP_FAILURES (three, which
+# tolerates a transient failure or two, since any kept hand-back resets the
+# count, while capping the wakes a keeper that can never start adds) the
+# session latches keeping off: that hand-back's failure lines say so once, and
+# every later leave_successor_for_main leaves no successor, republishing
+# downtime for main's next turn end instead, as a hand-back after an engine
+# turn took the close does. A close that turns main-only at its turn start still keeps the
+# successor that turn started. A kept hand-back clears the count, and a new
+# main session starts clean.
+keep_key() {
+  fm_supervision_host_main_key "$STATE" 2>/dev/null \
+    || printf 'pid:%s\n' "$(sed -n '1p' "$STATE/.lock" 2>/dev/null | tr -cd '0-9')"
+}
+
+keep_failures() {  # prints this session's failed keeps in a row
+  local key='' count=''
+  IFS="$(printf '\t')" read -r key count < "$KEEP_RECORD" 2>/dev/null || true
+  if [ -n "$key" ] && [ "$key" = "$(keep_key)" ]; then numeric_or "$count" 0; else printf '0\n'; fi
+}
+
+keep_latched() {
+  [ "$PRIMARY" = claude ] && [ "$(keep_failures)" -ge "$KEEP_FAILURES" ]
+}
+
+keep_failed() {
+  local count tmp
+  count=$(( $(keep_failures) + 1 ))
+  tmp=$(mktemp "$KEEP_RECORD.tmp.XXXXXX" 2>/dev/null) || return 0
+  printf '%s\t%s\n' "$(keep_key)" "$count" > "$tmp" 2>/dev/null && mv -f "$tmp" "$KEEP_RECORD" 2>/dev/null
+  rm -f "$tmp" 2>/dev/null || true
+  [ "$count" -eq "$KEEP_FAILURES" ] || return 0
+  log_line "keep-latched	after $count failed keeps in a row"
+  KEEP_FAILED_LINE="$KEEP_FAILED_LINE"$'\n'"supervision-host: successor keeping failed $count hand-backs in a row, so for the rest of this main session each hand-back stops its watcher cycle and the next turn end re-arms it; .supervision-handoff.log names each failed check, and a new main session tries keeping again"
+}
 
 # Hand a close to main before any successor took it over for an engine turn
 # with a successor cycle left running and kept, the way the main-only
@@ -988,6 +1040,10 @@ leave_successor_for_main() {
   if ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
     log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
     return 1
+  fi
+  if keep_latched; then
+    log_line "keep-latched	no successor left for main"
+    return 0
   fi
   if ! ARM_OWN_GROUP=1 start_successor "$CLOSED_ARM_PID"; then
     log_line "pass-through	successor-unverified	$(printf '%s\n' "$REASON" | head -n 1)"
