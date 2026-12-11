@@ -1,0 +1,4 @@
+### bin/fm-spawn.sh pi_supports_tui_mode / pi_supports_approve, executed (extracted verbatim) against real Pi binaries
+pi 1.9.1: --tui-mode advertised -> fm-spawn adds '--tui-mode regular': yes; --approve: yes
+pi 1.8.0: --tui-mode advertised -> fm-spawn adds '--tui-mode regular': yes; --approve: yes
+pi 1.5.2: --tui-mode advertised -> fm-spawn adds '--tui-mode regular': yes; --approve: yes

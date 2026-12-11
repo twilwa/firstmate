@@ -1,0 +1,12 @@
+pi 1.9.1 keystroke echo, worst observed: floor 33.1 ms, extension idle 1533.1 ms, extension delivering 1546.6 ms
+SAMPLES=38
+WORST_MS=1533.1
+MEDIAN_MS=17.2
+ALL_MS=1533,36,34,21,20,18,18,18,18,18,18,18,18,18,18,18,17,17,17,17,17,17,17,17,17,17,16,16,16,16,16,16,15,15,15,15,14,14
+SAMPLES=40
+WORST_MS=1546.6
+MEDIAN_MS=16.2
+ALL_MS=1547,31,23,22,21,21,21,20,19,19,18,18,18,18,18,17,17,16,16,16,16,16,16,16,16,15,15,15,15,15,15,15,15,15,14,14,14,14,13,13
+not ok - Pi 1.9.1 froze for 1533.1 ms while idle with the supervision extension loaded (budget 153.1 ms from a 33.1 ms unloaded floor): the delivery path is blocking the TUI again
+# repo=/tmp/fm-nm-pi191.TZ9buA/mutant pi=1.9.1 test=tests/fm-pi-branch-responsiveness-live-e2e.test.sh elapsed=20s
+exit=1

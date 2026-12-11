@@ -1,0 +1,8 @@
+### npm registry dist-tags for @earendil-works/pi-coding-agent (what the unpinned CI install resolves)
+dist-tags = { 'legacy-node20': '0.74.2', latest: '1.9.1' }
+version = '1.9.1'
+### ci.yml at HEAD vs before the 1.8.0 pin (33a3dc6f157b4551006d6d67a18982bd70c3873d^):
+(no diff = byte-identical)
+### Pi install lines at HEAD:
+211:          npm install -g @earendil-works/pi-coding-agent
+283:          npm install -g @earendil-works/pi-coding-agent

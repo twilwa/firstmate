@@ -1,0 +1,48 @@
+### pi 1.9.1 launched with: pi --no-session --no-skills --no-prompt-templates --offline (empty lab HOME)
+### pane after typing 'zqxprobe42':
+           ⠂   ⠂          ⠄                                        ⠈                            ⠂⠐
+                                                                              ⠂                                       ⠠
+                ⠂                                     ⠈                                                           ⠈
+      ⢀                      ⡀                 ⠁                  ⠈                                            ⠂      ⠐
+                                                                                                            ⡀
+
+    ⠄
+                                                    ⠂
+                                                    ⠐     ⠄                                                ⢀
+                                                  ⢀ ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          ⠈ ⠐
+                                        ⡀           ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
+                                                    ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
+                           ⠠                 ⣀⣀⣀⣀⣀⣀⣀⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿      ⠐   ⢸⣿⣿⣿⣿⣿⣿⣿      ⠈
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿          ⣿⣿⣿⣿⣿⣿⣿⡿                                            ⠂
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿         ⣼⣿⣿⣿⣿⣿⣿⣿⠇
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿       ⣠⣾⣿⣿⣿⣿⣿⣿⣿⡏                        ⠁
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿    ⣀⣤⣾⣿⣿⣿⣿⣿⣿⣿⣿⠟                 ⡀         ⠂
+                              ⡀              ⣿⣿⣿⣿⣿⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄
+                               ⠄             ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄
+  ⠠                                          ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⢿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄                        ⡀
+                        ⠈ ⠠           ⠐      ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠿⠟⠋⠉⠠  ⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⠗
+⠐                     ⠄                      ⣿⣿⣿⣿⣿⣿⣿⣿             ⠙⢿⣿⣿⣿⣿⠟⠁
+                ⠈                            ⣿⣿⣿⣿⣿⣿⣿⡿               ⠙⢿⠟⠁
+                                                                                                                     ⠠
+        ⠈                                                                          ⠁                            ⢀
+                                                ⠄             ⠐                             ⠁
+                   ⠠                  ⠄ ⠐                                                                 ⠈
+            ⡀             ⠠    ⠈                ⠄                                                   ⡀
+                                                                               ⠠     ⠁
+                 ⠂           ⠠
+                                                 Radius extends your Pi                        ⡀              ⠁       ⠈
+                                                               ⠈                                                   ⠂
+                       ⠈           Curated frontier and open models, language, image               ⠠
+                                    and decision models, from hand-picked providers
+                                                                                                        ⢀
+                                                    enter to sign up
+  ⠁                                                                 ⠄
+                                                     ⠁                             ⠂
+                                  ⠄     ⠈            ⠂       ⠂
+### probe echoed: 0 line(s)
+### lab $HOME/.pi/agent/settings.json:
+{
+  "lastChangelogVersion": "1.9.1",
+  "radiusIntroShown": true
+}

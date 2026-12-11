@@ -1,0 +1,4 @@
+pi 1.8.0 keystroke echo, worst observed: floor 46.5 ms, extension idle 55.6 ms, extension delivering 51.3 ms
+ok - supervision outcome delivery keeps the real Pi 1.8.0 TUI echoing keystrokes at its unloaded floor
+# repo={run-worktree} pi=1.8.0 test=tests/fm-pi-branch-responsiveness-live-e2e.test.sh elapsed=17s
+exit=0

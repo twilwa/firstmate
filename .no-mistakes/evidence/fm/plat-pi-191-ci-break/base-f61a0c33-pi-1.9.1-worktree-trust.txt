@@ -1,0 +1,45 @@
+# live pi version: 1.9.1
+ok - pi: fresh task with .pi/extensions prompts without approval
+not ok - pi 1.9.1: approved did not show PI_WORKER_TRUST_COMPOSER within 60s:
+           ⠂   ⠂          ⠄                                        ⠈                            ⠂⠐
+                                                                              ⠂                                       ⠠
+                ⠂                                     ⠈                                                           ⠈
+      ⢀                      ⡀                 ⠁                  ⠈                                            ⠂      ⠐
+                                                                                                            ⡀
+
+    ⠄
+                                                    ⠂
+                                                    ⠐     ⠄                                                ⢀
+                                                  ⢀ ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿          ⠈ ⠐
+                                        ⡀           ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
+                                                    ⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
+                           ⠠                 ⣀⣀⣀⣀⣀⣀⣀⣸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿      ⠐   ⢸⣿⣿⣿⣿⣿⣿⣿      ⠈
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿          ⣿⣿⣿⣿⣿⣿⣿⡿                                            ⠂
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿         ⣼⣿⣿⣿⣿⣿⣿⣿⠇
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿       ⣠⣾⣿⣿⣿⣿⣿⣿⣿⡏                        ⠁
+                                             ⣿⣿⣿⣿⣿⣿⣿⣿    ⣀⣤⣾⣿⣿⣿⣿⣿⣿⣿⣿⠟                 ⡀         ⠂
+                              ⡀              ⣿⣿⣿⣿⣿⣿⣿⣿⣶⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄
+                               ⠄             ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄
+  ⠠                                          ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⢿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣄                        ⡀
+                        ⠈ ⠠           ⠐      ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠿⠟⠋⠉⠠  ⠙⢿⣿⣿⣿⣿⣿⣿⣿⣿⠗
+⠐                     ⠄                      ⣿⣿⣿⣿⣿⣿⣿⣿             ⠙⢿⣿⣿⣿⣿⠟⠁
+                ⠈                            ⣿⣿⣿⣿⣿⣿⣿⡿               ⠙⢿⠟⠁
+                                                                                                                     ⠠
+        ⠈                                                                          ⠁                            ⢀
+                                                ⠄             ⠐                             ⠁
+                   ⠠                  ⠄ ⠐                                                                 ⠈
+            ⡀             ⠠    ⠈                ⠄                                                   ⡀
+                                                                               ⠠     ⠁
+                 ⠂           ⠠
+                                                 Radius extends your Pi                        ⡀              ⠁       ⠈
+                                                               ⠈                                                   ⠂
+                       ⠈                                                                           ⠠
+                             Memberships from $15, with $1 of free usage for every $5 spent
+                                                                                                        ⢀
+                                                    enter to sign up
+  ⠁                                                                 ⠄
+                                                    escape to return               ⠂
+                                  ⠄     ⠈            ⠂       ⠂
+# repo=/tmp/fm-nm-pi191.TZ9buA/base pi=1.9.1 test=tests/fm-pi-worktree-trust-live-e2e.test.sh elapsed=68s
+exit=1

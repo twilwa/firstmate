@@ -1,0 +1,55 @@
+ERROR marker a0 never echoed
+
+ ▀▀█  v1.9.1
+ █▀ █ escape interrupt · ctrl+c/ctrl+d clear/exit · / commands · ! bash · ctrl+o more
+ Press ctrl+o to show full startup help and loaded resources.
+
+ Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.
+
+
+ Warning: fd not found. Offline mode enabled, skipping download.
+
+ Warning: No models available. Use /login to log into a provider via OAuth or API key. See:
+   /tmp/fm-plat-pi-191/pi-1.9.1/node_modules/@earendil-works/pi-coding-agent/docs/providers.md
+   /tmp/fm-plat-pi-191/pi-1.9.1/node_modules/@earendil-works/pi-coding-agent/docs/models.md
+
+ Warning: tmux extended-keys is off. Modified Enter keys may not work. Add `set -g extended-keys on` to ~/.tmux.conf and restart tmux.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+ Select authentication method for Radius:
+
+ → Sign in with an account
+   Sign in with an API key
+
+ ↑↓ navigate  enter select  escape/ctrl+c cancel
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-nm-pi191.TZ9buA/home-1.9.1-QGOe/tmp/fm-pi-branch-responsiveness.gW0tH3/lab/project
+0.0%/0 (auto)                                                                                                                                                                                    unknown
+not ok - the keystroke probe failed in the floor arm against Pi 1.9.1
+not ok - the responsiveness probe produced no measurement against Pi 1.9.1
+# repo=/tmp/fm-nm-pi191.TZ9buA/base pi=1.9.1 test=tests/fm-pi-branch-responsiveness-live-e2e.test.sh elapsed=22s
+exit=1

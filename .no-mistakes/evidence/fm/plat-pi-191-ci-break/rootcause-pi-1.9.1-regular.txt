@@ -1,0 +1,47 @@
+### pi 1.9.1 launched with: pi --no-session --no-skills --no-prompt-templates --offline --tui-mode regular (empty lab HOME)
+### pane after typing 'zqxprobe42':
+
+ ▀▀█  v1.9.1
+ █▀ █ escape interrupt · ctrl+c/ctrl+d clear/exit · / commands · ! bash · ctrl+o more
+ Press ctrl+o to show full startup help and loaded resources.
+
+ Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.
+
+
+ Warning: fd not found. Offline mode enabled, skipping download.
+
+ Warning: No models available. Use /login to log into a provider via OAuth or API key. See:
+   /tmp/fm-plat-pi-191/pi-1.9.1/node_modules/@earendil-works/pi-coding-agent/docs/providers.md
+   /tmp/fm-plat-pi-191/pi-1.9.1/node_modules/@earendil-works/pi-coding-agent/docs/models.md
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+zqxprobe42
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-nm-pi191.TZ9buA/demo-regular-cbJs/cwd
+0.0%/0 (auto)                                                                                                    unknown
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### probe echoed: 1 line(s)
+### lab $HOME/.pi/agent/settings.json:
+{
+  "lastChangelogVersion": "1.9.1"
+}
