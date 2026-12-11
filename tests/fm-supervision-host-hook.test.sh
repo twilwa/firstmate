@@ -819,8 +819,10 @@ test_pass_through_successor_survives_the_hook_process_group_teardown() {
 
 # A long main turn after a main-only pass-through: a registered check prints
 # on every sweep at a 2-second check interval. Without
-# config/supervision-midturn-sweep the one-shot successor closes on the first
-# sweep and no cycle runs until the next turn end. With it, each closed cycle
+# config/supervision-midturn-sweep this fork's hand-back keeper still replaces
+# a successor that closed on a wake (fm-supervision-handoff.sh --keep), so the
+# check keeps landing in the wake queue and nothing reaches main mid-turn; the
+# keeper's own fast-close limit may stand it down. With it, each closed cycle
 # is replaced, so the check keeps its cadence, every result lands in the wake
 # queue, one arm runs at a time, nothing reaches main mid-turn, and the next
 # turn end takes over exactly one cycle. The pass-through is either the one
@@ -858,13 +860,20 @@ assert_midturn_sweep() {  # <on|off|host-off> <pass-through|at-turn>
   wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$successor" \
     || fail "$label: the successor did not close on the printing check"
   if [ "$mode" = off ]; then
-    sleep 8
-    watcher_live "$home" && fail "$label: the absent flag changed the default one-shot successor"
-    rows=$(grep -c 'probe' "$home/state/.wake-queue" 2>/dev/null || true)
-    [ "${rows:-0}" -eq 1 ] || fail "$label: expected one queued check result before the turn end, got ${rows:-0}"
-    [ ! -e "$home/state/.supervision-handoff-owner" ] || fail "$label: the absent flag started a detached owner"
+    i=0
+    while [ "$i" -lt 300 ]; do
+      arms=$(home_arms "$home" | grep -c . || true)
+      [ "${arms:-0}" -le 1 ] || fail "$label: $arms arms ran at once:"$'\n'"$(home_arms "$home")"
+      rows=$(grep -c 'probe' "$home/state/.wake-queue" 2>/dev/null || true)
+      [ "${rows:-0}" -ge 2 ] && break
+      sleep 0.1
+      i=$((i + 1))
+    done
+    [ "${rows:-0}" -ge 2 ] || fail "$label: the keeper did not replace the successor that closed on the check (${rows:-0} queued results):"$'\n'"$(cat "$home/state/.watch-cycle-exits.log" 2>/dev/null)"
+    ! hook_exited "$home" || fail "$label: a kept cycle's result reached main mid-turn: $(cat "$home/hook.err")"
+    [ ! -e "$home/state/.supervision-handoff-pending" ] || fail "$label: the keeper queued a hand-back receipt"
     stop_home_processes "$home"
-    pass "host+hook: without the mid-turn sweep flag a long turn after a $path keeps the one-shot successor"
+    pass "host+hook: without the mid-turn sweep flag a long turn after a $path keeps the hand-back successor replaced"
     return
   fi
   i=0
@@ -905,7 +914,8 @@ assert_midturn_sweep() {  # <on|off|host-off> <pass-through|at-turn>
 # Main acknowledges the hand-back after the owner's arm closed and before the
 # owner noticed: the owner is held stopped across that gap, so the window is
 # deterministic. The owner must still start and verify one replacement, then
-# leave it running.
+# leave it running; on this fork it stays on as the hand-back keeper until the
+# next park instead of exiting at the acknowledgement.
 test_acknowledgement_between_arms_leaves_a_verified_replacement() {
   local home owner arm watcher state
   home=$(make_primary_home ack-between-arms)
@@ -937,8 +947,10 @@ test_acknowledgement_between_arms_leaves_a_verified_replacement() {
     || { kill -CONT "$owner"; fail "ack between arms: main could not acknowledge"; }
   [ ! -e "$home/state/.supervision-handoff-pending" ] || { kill -CONT "$owner"; fail "ack between arms: acknowledgement did not confirm ownership"; }
   kill -CONT "$owner"
-  wait_until 150 bash -c '! kill -0 "$1" 2>/dev/null' _ "$owner" || fail "ack between arms: the owner did not stop after the acknowledgement"
-  watcher_live "$home" || fail "ack between arms: the owner stopped without a live watcher"
+  wait_until 150 watcher_live "$home" || fail "ack between arms: no live watcher after the acknowledgement"
+  wait_until 150 bash -c 'a=$(cut -f1 "$1/state/.supervision-host-left" 2>/dev/null); [ -n "$a" ] && [ "$a" != "$2" ] && kill -0 "$a" 2>/dev/null' _ "$home" "$arm" \
+    || fail "ack between arms: the owner recorded no replacement arm"
+  kill -0 "$owner" 2>/dev/null || fail "ack between arms: the owner did not stay on as the keeper after the acknowledgement"
   state=$(cut -f1 "$home/state/.supervision-host-left")
   if [ "$state" = "$arm" ] || ! kill -0 "$state" 2>/dev/null; then
     fail "ack between arms: no recorded replacement arm is running"
@@ -948,11 +960,11 @@ test_acknowledgement_between_arms_leaves_a_verified_replacement() {
   pass "host+hook: an acknowledgement between arms still leaves one verified replacement running"
 }
 
-test_midturn_sweep_flag_off_keeps_the_one_shot_successor() { assert_midturn_sweep off pass-through; }
+test_midturn_sweep_flag_off_keeps_the_successor_replaced() { assert_midturn_sweep off pass-through; }
 
 test_midturn_sweep_flag_keeps_checks_running_during_a_long_turn() { assert_midturn_sweep on pass-through; }
 
-test_midturn_sweep_flag_off_keeps_the_one_shot_successor_at_the_turn() { assert_midturn_sweep off at-turn; }
+test_midturn_sweep_flag_off_keeps_the_successor_replaced_at_the_turn() { assert_midturn_sweep off at-turn; }
 
 test_midturn_sweep_flag_keeps_checks_running_after_a_close_turns_main_only() { assert_midturn_sweep on at-turn; }
 
@@ -1102,9 +1114,9 @@ fm_test_run \
   test_keeper_never_claims_an_arm_that_ended_without_a_wake \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_acknowledgement_between_arms_leaves_a_verified_replacement \
-  test_midturn_sweep_flag_off_keeps_the_one_shot_successor \
+  test_midturn_sweep_flag_off_keeps_the_successor_replaced \
   test_midturn_sweep_flag_keeps_checks_running_during_a_long_turn \
-  test_midturn_sweep_flag_off_keeps_the_one_shot_successor_at_the_turn \
+  test_midturn_sweep_flag_off_keeps_the_successor_replaced_at_the_turn \
   test_midturn_sweep_flag_keeps_checks_running_after_a_close_turns_main_only \
   test_midturn_sweep_owner_stops_when_the_host_is_turned_off \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
