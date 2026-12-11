@@ -40,7 +40,8 @@ install_command_hook_fixture() { # <root> <registration>
   for script in fm-sessionstart-run.sh fm-arm-pretool-check.sh fm-cd-pretool-check.sh \
     fm-subagent-pretool-check.sh fm-turnend-guard.sh fm-claude-stop-autoarm.sh \
     fm-sessionstart-cursor.sh fm-turnend-guard-cursor.sh fm-sessionstart-nudge.sh \
-    fm-turnend-guard-grok.sh fm-host-mirror.sh fm-stow-guard.sh fm-codex-stop-park.sh; do
+    fm-turnend-guard-grok.sh fm-host-mirror.sh fm-stow-guard.sh fm-codex-stop-park.sh \
+    fm-secret-pretool-check.sh; do
     cat > "$root/bin/$script" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$(basename "$0")" >> "${FM_HOOK_CALLS:?}"
@@ -85,7 +86,10 @@ assert_command_registration_scope() { # <label> <registration>
 
   rm -f "$calls"
   run_registered_commands "$root" "$registration" "$calls" task-probe
-  [ ! -e "$calls" ] || fail "$label registration invoked a primary hook under FM_TASK_ID"
+  # The secret-run guard is this fork's deliberate always-on hook: a worker can
+  # print a secret as easily as a primary, so it stays active under FM_TASK_ID.
+  [ ! -e "$calls" ] || ! grep -vqx 'fm-secret-pretool-check.sh' "$calls" \
+    || fail "$label registration invoked a primary hook under FM_TASK_ID"
   pass "$label command hooks are active in primary sessions and inert in task workers"
 }
 

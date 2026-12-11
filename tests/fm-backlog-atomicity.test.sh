@@ -1424,6 +1424,8 @@ SH
 #!/usr/bin/env bash
 set -eu
 dir=$(cd "$(dirname "$0")/.." && pwd)
+# This fork's spawn always names its per-clone pool root first.
+[ "$1" != --root ] || shift 2
 case "$1 $2" in
   'get --lease') printf '%s\n' "$4" > "$dir/holder"; echo "$dir/wt" ;;
   'return --force')

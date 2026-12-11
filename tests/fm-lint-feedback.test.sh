@@ -214,7 +214,7 @@ test_brief_project_identity_and_missing_repository() {
   local output brief relative index=0 rc
   output=$("$ROOT/bin/fm-brief.sh" lint-missing-repo --mode direct-PR --tests focused 2>&1); rc=$?
   expect_code 1 "$rc" 'missing repository must refuse the scaffold'
-  assert_contains "$output" 'repository name' 'missing repository must have an actionable argument error'
+  assert_contains "$output" 'ship briefs require a repository' 'missing repository must have an actionable argument error'
   assert_not_contains "$output" 'unbound variable' 'missing repository must not expand an unset positional element'
   [ ! -f "$HOME_FIXTURE/data/lint-missing-repo/brief.md" ] || fail 'missing repository left a partial brief'
   for relative in . ../widget "$PROJECT/."; do

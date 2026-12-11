@@ -88,7 +88,13 @@ for harness in pi pi-signed claude; do
     printf '%s\n' "$session" > "$home/state/.lock-session"
     command="exec env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CONFIG_DIR CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1 CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false claude --session-id '$session' --setting-sources project --strict-mcp-config --mcp-config '{\"mcpServers\":{}}' --plugin-dir '$home/calm' --debug-file '$home/debug.log'"
   else
-    command="exec env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID PI_CODING_AGENT_DIR='$home/agent' $harness --offline --no-extensions --no-mcp --no-skills --no-prompt-templates --no-context-files --no-themes --session-dir '$home/sessions' -e '$TMP_ROOT/fixture.ts' -e '$ROOT/.pi/extensions/fm-branch-supervision.ts'"
+    # As bin/fm-spawn.sh does, use Pi's regular TUI mode when the help advertises
+    # it: Pi 1.9.1's fullscreen mode opens with a one-time intro that drops keys.
+    pi_tui_mode=
+    if "$harness" --help 2>&1 | grep -Eq -- '(^|[[:space:]])--tui-mode([[:space:]=]|$)'; then
+      pi_tui_mode=' --tui-mode regular'
+    fi
+    command="exec env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CLAUDE_PID PI_CODING_AGENT_DIR='$home/agent' $harness --offline --no-extensions --no-mcp --no-skills --no-prompt-templates --no-context-files --no-themes --session-dir '$home/sessions' -e '$TMP_ROOT/fixture.ts' -e '$ROOT/.pi/extensions/fm-branch-supervision.ts'$pi_tui_mode"
   fi
   tmux -L "$SOCKET" new-session -d -s subject -x 220 -y 55 -c "$home/project" \
     "export FM_HOME='$home' FM_ROOT_OVERRIDE='$ROOT' FM_STATE_OVERRIDE='$home/state' FM_DATA_OVERRIDE='$home/data' FM_CONFIG_OVERRIDE='$home/config' FM_FOLLOW_FIXTURE='$home/forge.json' PATH='$PATH'; $command"
