@@ -340,7 +340,7 @@ test_main_only_pass_through_leaves_the_successor_watcher_running() {
 # that session either, so the hand-back is reported as failed, not kept.
 
 test_attended_close_with_unidentified_main_session_passes_to_main() {
-  local home
+  local home keeper
   home=$(make_home attended-unidentified attended)
   FM_HOME="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" PATH="$home/fakebin:$PATH" \
     "$FAKE_CLAUDE" -c '
@@ -360,7 +360,10 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
   assert_re '^signal: .*demo.status' "$home/host.out" "the close must carry the watcher's reason line"
   assert_re '^supervision-host: the hand-back could not keep this home watched' "$home/host.out" \
     "the hand-back must say it could not keep the home watched"
-  assert_re '	keep-unverified	arm=' "$home/state/.supervision-host.log" "the ledger must record the unverified keeper"
+  assert_re '	keep-unverified	arm=[0-9]+	keeper=[0-9]+	exit=1$' "$home/state/.supervision-host.log" \
+    "the ledger must record the unverified keeper and how it exited"
+  keeper=$(sed -n 's/.*	keep-unverified	arm=[0-9]*	keeper=\([0-9]*\)	.*/\1/p' "$home/state/.supervision-host.log" | tail -n 1)
+  assert_keeper_exit_row "$home" "$keeper" 1 'session-identity-unreadable session=[0-9]+' "unidentified"
   [ "$(engine_calls "$home")" -eq 0 ] || fail "unidentified: the engine ran without a main-session key"
   assert_grep 'demo.status' "$home/state/.wake-queue" "the wake must stay queued for main"
   assert_re '	pass-through	attended	the main session could not be identified	signal:' "$home/state/.supervision-host.log" \

@@ -897,6 +897,16 @@ leave_a_cycle_for_main_and_restart() {  # <home>
 no_home_arms() { [ -z "$(home_arms "$1")" ]; }
 
 
+# The hand-back keeper's ledger holds exactly one exit row for that keeper,
+# with its exit status and a reason matching the extended regex given.
+assert_keeper_exit_row() {  # <home> <keeper-pid> <status> <reason-regex> <label>
+  local log="$1/state/.supervision-handoff.log"
+  wait_until 100 grep -q "	exit	[a-z]*	owner=$2	" "$log" || fail "$5: keeper $2 left no exit row"$'\n'"$(cat "$log" 2>/dev/null)"
+  [ "$(grep -c "	exit	[a-z]*	owner=$2	" "$log")" -eq 1 ] || fail "$5: keeper $2 must leave exactly one exit row"$'\n'"$(cat "$log")"
+  assert_re "	exit	[a-z]+	owner=$2	rc=$3	$4" "$log" "$5: keeper $2's exit row must give status $3 and reason $4"
+}
+
+
 mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 
 

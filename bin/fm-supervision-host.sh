@@ -935,9 +935,11 @@ detach_successor() {
 # and replaced it), and this returns 0 only after that record names the live
 # owner, so the next park always finds and stops it. Otherwise the owner is
 # stopped, the recorded successor stays as it is, and this returns 1: the
-# caller reports the hand-back as failed, not kept.
+# caller reports the hand-back as failed, not kept. The keep-unverified row
+# names the keeper and its exit status (timeout while it still ran); the
+# keeper's own exit row in .supervision-handoff.log names the failed check.
 keep_left_successor() {
-  local arm='' identity='' pid i=0
+  local arm='' identity='' pid i=0 status=timeout
   [ "$PRIMARY" = claude ] || return 0
   IFS="$(printf '\t')" read -r arm identity < "$LEFT_RECORD" 2>/dev/null || return 1
   [ -n "$arm" ] && [ -n "$identity" ] || return 1
@@ -955,9 +957,14 @@ keep_left_successor() {
     sleep 0.1
     i=$((i + 1))
   done
-  kill -TERM "$pid" 2>/dev/null || true
-  disown "$pid" 2>/dev/null || true
-  log_line "keep-unverified	arm=$arm"
+  if fm_pid_alive "$pid"; then
+    kill -TERM "$pid" 2>/dev/null || true
+    disown "$pid" 2>/dev/null || true
+  else
+    wait "$pid" 2>/dev/null
+    status=$?
+  fi
+  log_line "keep-unverified	arm=$arm	keeper=$pid	exit=$status"
   return 1
 }
 

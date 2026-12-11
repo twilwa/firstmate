@@ -382,7 +382,9 @@ test_pass_through_keeps_the_successor_when_the_session_names_no_home() {
   assert_no_grep 'could not keep this home watched' "$home/hook.err" "unnamed home: the hand-back reported the home unkept"
   assert_re '	keep	arm=[0-9]+	owner=[0-9]+' "$home/state/.supervision-host.log" "unnamed home: the hand-back must keep its successor"
   owner=$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)
-  [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null || fail "unnamed home: no live keeper owns the successor"
+  if [ -z "$owner" ] || ! kill -0 "$owner" 2>/dev/null; then
+    fail "unnamed home: no live keeper owns the successor"
+  fi
   stop_home_processes "$home"
   pass "host+hook: a session that names no FM_HOME still keeps the successor its hand-back leaves"
 }
@@ -702,7 +704,7 @@ test_keeper_leaves_a_deliberately_stopped_cycle_stopped() {
 # A keeper started on a left arm that already ended: one that closed on a wake
 # is replaced before the keeper publishes itself, one that ended without a
 # wake is left and the keeper never claims it.
-start_keeper_on_ended_arm() {  # <home> <ledger reason>
+start_keeper_on_ended_arm() {  # <home> <ledger reason> [keeper arm argument]
   local home=$1 dead
   sleep 0 &
   dead=$!
@@ -720,7 +722,7 @@ start_keeper_on_ended_arm() {  # <home> <ledger reason>
       wait "$!"
       printf "%s\n" "$?" > "$FM_HOME/keeper.rc"
       while [ ! -e "$FM_HOME/session.stop" ] && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do sleep 0.2; done
-    ' _ "$dead" > /dev/null 2>> "$home/claude.err" &
+    ' _ "${3:-$dead}" > /dev/null 2>> "$home/claude.err" &
   printf '%s\n' "$dead"
 }
 
@@ -743,12 +745,13 @@ test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption() {
 }
 
 test_keeper_never_claims_an_arm_that_ended_without_a_wake() {
-  local home
+  local home dead
   home=$(make_primary_home hook-keep-ended-first)
-  start_keeper_on_ended_arm "$home" stopped >/dev/null
+  dead=$(start_keeper_on_ended_arm "$home" stopped)
   wait_until 300 test -s "$home/keeper.rc" || fail "keep ended: the keeper kept running on an arm that ended without a wake"
   [ "$(cat "$home/keeper.rc")" -ne 0 ] || fail "keep ended: the keeper reported keeping an arm that ended without a wake"
   assert_absent "$home/state/.supervision-handoff-owner" "keep ended: the keeper published an owner record for an arm it did not keep"
+  assert_keeper_exit_row "$home" "$(cat "$home/keeper.pid")" 1 "keep-left arm=$dead" "keep ended"
   ! watcher_live "$home" || fail "keep ended: the keeper replaced an arm that ended without a wake"
   : > "$home/session.stop"
   stop_home_processes "$home"
@@ -756,10 +759,27 @@ test_keeper_never_claims_an_arm_that_ended_without_a_wake() {
 }
 
 
+# A keeper started on one arm whose left record already names another (a
+# later owner rewrote it first) claims neither, and its exit row names both.
+test_keeper_logs_a_left_record_that_names_another_arm() {
+  local home dead
+  home=$(make_primary_home hook-keep-left-mismatch)
+  dead=$(start_keeper_on_ended_arm "$home" actionable-signal 4194303)
+  wait_until 300 test -s "$home/keeper.rc" || fail "keep mismatch: the keeper kept running on a record naming another arm"
+  [ "$(cat "$home/keeper.rc")" -ne 0 ] || fail "keep mismatch: the keeper reported keeping an arm its record does not name"
+  assert_absent "$home/state/.supervision-handoff-owner" "keep mismatch: the keeper published an owner record"
+  assert_keeper_exit_row "$home" "$(cat "$home/keeper.pid")" 1 "left-mismatch left=$dead expected=4194303" "keep mismatch"
+  ! watcher_live "$home" || fail "keep mismatch: the keeper replaced an arm its record does not name"
+  : > "$home/session.stop"
+  stop_home_processes "$home"
+  pass "host+hook: a keeper whose left record names another arm claims nothing and logs both arms"
+}
+
+
 # The keeper stands down once the session no longer owns the home, leaving the
 # cycle it kept as is for whoever owns supervision next.
 test_keeper_stands_down_when_the_session_ends() {
-  local home watcher
+  local home watcher keeper
   home=$(make_primary_home hook-keep-session-ends)
   start_hook_session "$home"
   turn_end "$home"
@@ -769,10 +789,12 @@ test_keeper_stands_down_when_the_session_ends() {
   assert_rewoke_main "$home" "keep session"
   [ -s "$home/state/.supervision-handoff-owner" ] || fail "fixture: the hand-back left no keeper"
   watcher=$(cat "$home/state/.watch.lock/pid")
+  keeper=$(cut -f1 "$home/state/.supervision-handoff-owner")
   : > "$home/session.stop"
   wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
     || fail "keep session: the keeper outlived the session that owned the home"
   kill -0 "$watcher" 2>/dev/null || fail "keep session: the keeper tore down the cycle it kept"
+  assert_keeper_exit_row "$home" "$keeper" 0 "session-ended session=[0-9]+" "keep session"
   stop_home_processes "$home"
   pass "host+hook: the keeper stands down when the session ends and leaves the kept cycle as is"
 }
@@ -947,6 +969,7 @@ fm_test_run \
   test_keeper_leaves_a_deliberately_stopped_cycle_stopped \
   test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption \
   test_keeper_never_claims_an_arm_that_ended_without_a_wake \
+  test_keeper_logs_a_left_record_that_names_another_arm \
   test_pass_through_successor_survives_the_hook_process_group_teardown \
   test_next_park_takes_over_the_cycle_a_pass_through_left_for_main \
   test_a_park_stopped_mid_take_over_leaves_the_take_over_to_the_next_park \
