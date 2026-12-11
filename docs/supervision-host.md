@@ -241,7 +241,7 @@ Without it, a successor that closed on a new wake while main's turn ran left the
 The owner first validates the recorded cycle and only then records itself: a live cycle is adopted, and one that already closed on a wake is replaced at once.
 The host counts the hand-back as kept only once that owner record names a live owner; otherwise the close still reaches main, with a line saying the home could not be kept watched, and the hand-back reports failure.
 Every exit of the owner writes one row naming its reason to `state/.supervision-handoff.log`, and the host's `keep-unverified` row names that owner and its exit status, so a failed keep is diagnosed from the two ledgers.
-After `FM_SUPERVISION_HOST_KEEP_FAILURES` (three) failed keeps in a row, one main session latches keeping off: that hand-back adds one line saying so, and later hand-backs before an engine turn took the close leave no successor and republish downtime for main's next turn end.
+After three failed keeps in a row, one main session latches keeping off: that hand-back adds one line saying so, and later hand-backs before an engine turn took the close leave no successor and republish downtime for main's next turn end.
 The latch exists because an unkept successor that closes during main's turn resurfaces at the next park as a main-only recovery check, so a keep that always fails would wake main at every park.
 A kept hand-back resets the count, and a new main session tries keeping again; the [host header](../bin/fm-supervision-host.sh) owns the latch record.
 Each replacement is a handling successor, so it never announces again a recovery episode main has already been told about.

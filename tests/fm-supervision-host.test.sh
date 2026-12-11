@@ -375,13 +375,12 @@ test_attended_close_with_unidentified_main_session_passes_to_main() {
 # Main's loop (2026-12-10): every hand-back's keep failed, so each successor
 # it left closed unkept during main's turn and the next park handed main a
 # rearm-resurface check, about every 70 seconds. Here every keep fails because
-# the session holder cannot be identified. After
-# FM_SUPERVISION_HOST_KEEP_FAILURES failed keeps in a row the session stops
-# leaving successors for main: the hand-back that latches says so once, later
+# the session holder cannot be identified. After three failed keeps in a row
+# the session stops leaving successors for main: the hand-back that latches says so once, later
 # ones stop their cycle and leave downtime for main's next turn end, and a new
 # main session tries keeping again.
 start_unidentified_session() {  # <home>; each park.go runs one park
-  FM_SUPERVISION_HOST_KEEP_FAILURES=2 FM_HOME="$1" FM_CREW_STATE_BIN="$1/fakebin/fm-crew-state.sh" \
+  FM_HOME="$1" FM_CREW_STATE_BIN="$1/fakebin/fm-crew-state.sh" \
     PATH="$1/fakebin:$PATH" "$FAKE_CLAUDE" -c '
       printf "%s\n" "$$" > "$FM_HOME/state/.lock"
       printf "%s\n" "$$" >> "$FM_HOME/claude-pids"
@@ -426,15 +425,19 @@ test_repeated_unkept_hand_backs_latch_keeping_off_for_the_session() {
   assert_no_grep 'keeping' "$home/park1.out" "one failed keep must not latch keeping off"
   main_handles "$home"
   park_and_close "$home" 2
-  expect_code 1 "$(cat "$home/host.rc")" "the latching hand-back must report failure"
-  assert_re '^supervision-host: successor keeping failed 2 hand-backs in a row' "$home/park2.out" \
-    "the hand-back that latches keeping off must say so"
+  expect_code 1 "$(cat "$home/host.rc")" "the second unkept hand-back must report failure"
+  assert_no_grep 'keeping' "$home/park2.out" "two failed keeps must not latch keeping off"
   main_handles "$home"
   park_and_close "$home" 3
+  expect_code 1 "$(cat "$home/host.rc")" "the latching hand-back must report failure"
+  assert_re '^supervision-host: successor keeping failed 3 hand-backs in a row' "$home/park3.out" \
+    "the hand-back that latches keeping off must say so"
+  main_handles "$home"
+  park_and_close "$home" 4
   expect_code 0 "$(cat "$home/host.rc")" "a latched hand-back delivers its close"
-  assert_re '^signal: .*demo.status' "$home/park3.out" "the latched hand-back must carry the close"
-  assert_no_re '^supervision-host' "$home/park3.out" "the latch must be announced once, not on every hand-back"
-  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 2 ] \
+  assert_re '^signal: .*demo.status' "$home/park4.out" "the latched hand-back must carry the close"
+  assert_no_re '^supervision-host' "$home/park4.out" "the latch must be announced once, not on every hand-back"
+  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 3 ] \
     || fail "keep latch: a latched hand-back still started a keeper: $(cat "$home/state/.supervision-host.log")"
   sleep 1
   ! watcher_live "$home" || fail "keep latch: a latched hand-back left a cycle running for main"
@@ -446,9 +449,9 @@ test_repeated_unkept_hand_backs_latch_keeping_off_for_the_session() {
   wait_until 100 sh -c '! kill -0 "$1" 2>/dev/null' _ "$session" || fail "fixture: the first session did not end"
   rm -f "$home/session.stop"
   start_unidentified_session "$home"
-  park_and_close "$home" 4
-  assert_grep 'could not keep this home watched' "$home/park4.out" "a new main session must try keeping again"
-  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 3 ] \
+  park_and_close "$home" 5
+  assert_grep 'could not keep this home watched' "$home/park5.out" "a new main session must try keeping again"
+  [ "$(grep -c '	keep-unverified	' "$home/state/.supervision-host.log")" -eq 4 ] \
     || fail "keep latch: the new session did not try keeping: $(cat "$home/state/.supervision-host.log")"
   : > "$home/session.stop"
   stop_home_processes "$home"

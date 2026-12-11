@@ -187,11 +187,7 @@
 # the boundary), FM_SUPERVISION_HOST_TURN_TIMEOUT (1200), FM_SUPERVISION_HOST_ROTATE_TURNS (20:
 # a new engine conversation after this many turns; every main session start
 # also opens a new one), FM_SUPERVISION_HOST_READY_TIMEOUT (25: how long a
-# successor cycle may take to verify), FM_SUPERVISION_HOST_POLL (1),
-# FM_SUPERVISION_HOST_KEEP_FAILURES (3: failed keeps in a row that latch
-# successor keeping off for the main session; three tolerates a transient
-# failure or two, since any kept hand-back resets the count, while capping
-# the wakes a keeper that can never start adds).
+# successor cycle may take to verify), FM_SUPERVISION_HOST_POLL (1).
 # Park duration uses Bash's process-relative SECONDS counter (including Bash
 # 3.2), while durable timestamps still use epoch time. This is not a portable
 # monotonic-clock guarantee. Between the POLL-cadence maintenance and
@@ -260,7 +256,7 @@ TURN_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_TURN_TIMEOUT:-}" 1200)
 ROTATE_TURNS=$(numeric_or "${FM_SUPERVISION_HOST_ROTATE_TURNS:-}" 20)
 READY_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_READY_TIMEOUT:-}" 25)
 POLL=$(numeric_or "${FM_SUPERVISION_HOST_POLL:-}" 1)
-KEEP_FAILURES=$(numeric_or "${FM_SUPERVISION_HOST_KEEP_FAILURES:-}" 3)
+KEEP_FAILURES=3
 WARM_COMPACT_TICK=$(numeric_or "${FM_WARM_COMPACT_TICK:-}" 60)
 COOLDOWN=$FM_SUPERVISION_HOST_COOLDOWN
 COOLDOWN_MAX=3600
@@ -985,11 +981,13 @@ KEEP_FAILED_LINE='supervision-host: the hand-back could not keep this home watch
 # one main session (its main-session key, or its lock pid while no key can be
 # read). A failed keep leaves an unkept successor that can close during main's
 # turn and resurface at the next park as a main-only recovery check, so a keep
-# that always fails woke main again and again. At KEEP_FAILURES the session
-# latches keeping off: that hand-back's failure lines say so once, and every
-# later leave_successor_for_main leaves no successor, republishing downtime for
-# main's next turn end instead, as a hand-back after an engine turn took the
-# close does. A close that turns main-only at its turn start still keeps the
+# that always fails woke main again and again. At KEEP_FAILURES (three, which
+# tolerates a transient failure or two, since any kept hand-back resets the
+# count, while capping the wakes a keeper that can never start adds) the
+# session latches keeping off: that hand-back's failure lines say so once, and
+# every later leave_successor_for_main leaves no successor, republishing
+# downtime for main's next turn end instead, as a hand-back after an engine
+# turn took the close does. A close that turns main-only at its turn start still keeps the
 # successor that turn started. A kept hand-back clears the count, and a new
 # main session starts clean.
 keep_key() {
