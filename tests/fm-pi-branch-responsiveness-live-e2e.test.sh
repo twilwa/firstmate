@@ -26,6 +26,9 @@
 # screen instead of a usable TUI, but nothing there is written and NO model
 # turn is ever started: /new is a local command, and it re-fires session_start,
 # which runs the same reconcile-and-deliver chain an arriving outcome runs.
+# Every arm adds --tui-mode regular when Pi's help advertises it, as
+# bin/fm-spawn.sh does: Pi 1.9.1's fullscreen mode opens with a one-time intro
+# that drops typed keys and records itself in the operator's settings.json.
 set -u
 
 # shellcheck source=tests/lib.sh
@@ -34,6 +37,10 @@ set -u
 fm_live_gate default-on FM_PI_BRANCH_RESPONSIVENESS_E2E pi tmux node
 
 PI_VERSION=$(pi --version 2>/dev/null || printf 'unknown')
+PI_TUI_MODE=
+if pi --help 2>&1 | grep -Eq -- '(^|[[:space:]])--tui-mode([[:space:]=]|$)'; then
+  PI_TUI_MODE=regular
+fi
 TMUX=$(command -v tmux)
 SOCKET="fm-pi-branch-responsiveness-$$"
 SESSION=pi-branch-responsiveness
@@ -174,6 +181,7 @@ run_arm() {
   rm -f "$HOME_DIR/state/.lock"
   local -a pi_args
   pi_args=(pi -ns -np -nc --no-themes --offline --approve --session-dir "$SESSION_DIR")
+  [ -z "$PI_TUI_MODE" ] || pi_args+=(--tui-mode "$PI_TUI_MODE")
   if [ "$load_extension" = yes ]; then
     pi_args+=(-e "$EXT")
   else
