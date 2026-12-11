@@ -22,6 +22,13 @@ set -u
 TMP_ROOT=$(fm_test_tmproot fm-watch-signal-gate)
 TMP_ROOT=$(cd "$TMP_ROOT" && pwd)
 REAL_STAT=$(type -P stat) || { echo 'skip: no stat'; exit 0; }
+# On Darwin the status signature calls /usr/bin/stat by absolute path, which no
+# PATH shim can see, so the read-count assertions run on Linux only.
+READS_COUNTED=1
+if [ "$(uname)" = Darwin ]; then
+  READS_COUNTED=0
+  echo '# skip: read-count assertions on Darwin (the counted stat call is made by absolute path there, so the shim cannot see it)'
+fi
 REAL_SLEEP=$(type -P sleep) || { echo 'skip: no sleep'; exit 0; }
 WATCH_PID=
 trap 'if [ -n "$WATCH_PID" ]; then kill "$WATCH_PID" 2>/dev/null || true; wait "$WATCH_PID" 2>/dev/null || true; fi; fm_test_cleanup' EXIT
@@ -119,7 +126,9 @@ assert_gate_engaged() { # <label>
     p=$(poll_sleeps)
     if [ -n "$prev" ] && [ "$p" -eq $((prev_p + 1)) ]; then
       windows=$((windows + 1))
-      if [ "$cur" = "$prev" ]; then
+      if [ "$READS_COUNTED" = 0 ]; then
+        :
+      elif [ "$cur" = "$prev" ]; then
         skips=$((skips + 1))
         run=$((run + 1))
         [ "$run" -lt 2 ] || fail "$1: a settled file was skipped on two polls in a row"
@@ -133,9 +142,9 @@ assert_gate_engaged() { # <label>
     prev_p=$p
     n=$((p + 1))
   done
-  [ "$cur" -gt 0 ] || fail "$1: the watcher never read the status signature"
+  [ "$READS_COUNTED" = 0 ] || [ "$cur" -gt 0 ] || fail "$1: the watcher never read the status signature"
   [ "$windows" -ge 3 ] || fail "$1: too few one-poll windows to judge the gate"
-  [ "$skips" -gt 0 ] || fail "$1: settled files were re-read every poll"
+  [ "$READS_COUNTED" = 0 ] || [ "$skips" -gt 0 ] || fail "$1: settled files were re-read every poll"
 }
 
 # The watcher must exit with a signal wake naming <file> within a few polls.
