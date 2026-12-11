@@ -657,6 +657,7 @@ Workspace and tab ids support verification and cleanup but are not inferred from
 ### Named server and session routing
 
 The adapter starts and polls a named server before workspace, tab, pane, or agent calls.
+A process tree that exports `FM_BACKEND_HERDR_NO_START=1`, as `bin/fm-fleet-snapshot.sh` does, only observes: its reads never start or wait on a server ([configuration](configuration.md)).
 Every Herdr invocation sets the environment and passes an explicit trailing `--session <name>`; all but the detached server launch go through `fm_backend_herdr_cli`.
 An environment variable alone is not reliable when another Herdr server is running.
 

@@ -3214,7 +3214,16 @@ fm_backend_herdr_target_observable() {  # <target>
   [ "$(fm_backend_herdr_server_running_state "$FM_BACKEND_HERDR_SESSION")" = running ]
 }
 
+# fm_backend_herdr_target_ready: verify <target> and make its session server
+# usable, starting it (or waiting out an owner's restart) when it is down.
+# A process tree that exports FM_BACKEND_HERDR_NO_START=1 is a read-only
+# observer: every readiness check there is fm_backend_herdr_target_observable,
+# so it never starts, or waits on, a server.
 fm_backend_herdr_target_ready() {  # <target>
+  if [ "${FM_BACKEND_HERDR_NO_START:-}" = 1 ]; then
+    fm_backend_herdr_target_observable "$1"
+    return
+  fi
   fm_backend_herdr_parse_target "$1" || return 1
   fm_backend_herdr_server_ensure "$FM_BACKEND_HERDR_SESSION" || return 1
 }

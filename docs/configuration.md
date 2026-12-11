@@ -110,6 +110,7 @@ Each effective `FM_HOME` contains private operational directories.
 - Enabled extension working namespaces under `state/extensions/`.
 - Parent-side remote ledger copies under `state/secondmate-summary-cache/`.
 - The fleet snapshot's per-task row cache under `state/fleet-snapshot-task-cache/` ([`bin/fm-fleet-snapshot.sh` header](../bin/fm-fleet-snapshot.sh) owns its key, format, and lifecycle).
+- The fleet snapshot's shared result under `state/fleet-snapshot-shared/`, served for at most 15 seconds to every caller with identical `FM_*` settings and an identical `PATH`, `HOME`, and terminal-backend socket environment. Any change to the snapshot's code, the backlog, `data/secondmates.md`, contributions, or the task and decision state records the header lists invalidates it; every other input (live endpoints, reports, worktrees, remote and child homes) is bounded by those 15 seconds alone (the same header owns its key, format, and staleness bound).
 - One-shot Bearings reconcile requests under `state/reconcile-notify/`.
 - Private secondmate config-reread generations with their retry and quarantine state.
 - Per-task steering-inbox records under `state/<id>.inbox/` (`bin/fm-task-inbox-lib.sh`).
@@ -3828,6 +3829,7 @@ FM_TASK_INBOX=          # internal: absolute path of the task's steering inbox (
 HERDR_SESSION=default  # herdr-only: named session for normal backend ops; not enough for destructive cleanup (docs/herdr-backend.md)
 FM_BACKEND_HERDR_SUBMIT_POLLS=6  # herdr-only: agent-state samples spread across each Enter attempt's budget when confirming a submit (docs/herdr-backend.md "Current transport behavior")
 FM_BACKEND_HERDR_SUBMIT_MIN_SLEEP=0.6  # herdr-only: minimum per-Enter confirmation budget before polling agent-state after an idle baseline
+FM_BACKEND_HERDR_NO_START=   # herdr-only, internal: 1 makes every readiness check in that process tree non-starting, so a read never starts or waits on a server; bin/fm-fleet-snapshot.sh exports it
 FM_ZELLIJ_SESSION=firstmate  # zellij-only: named session for normal backend ops and test isolation (docs/zellij-backend.md)
 FM_TERN_SESSION=        # tern-only: optional session NAME override for tests/smoke; default fm-<hometag> (docs/tern-backend.md)
 FM_BACKEND_TERN_CTL_TIMEOUT=5  # tern-only: seconds bounding each tern ctl call for native agent state (docs/tern-backend.md)
@@ -3857,6 +3859,8 @@ FM_SNAPSHOT_CREW_STATE_TIMEOUT=10   # seconds bounding each local per-task curre
 FM_SNAPSHOT_LOCAL_READ_CONCURRENCY=8   # maximum local tasks whose current-state and endpoint observations, status-history fold, and row composition run concurrently during snapshot composition
 FM_SNAPSHOT_BUDGET=5                # one total seconds budget for all concurrent remote home-ledger reads
 FM_SNAPSHOT_CACHE_DIR=$FM_HOME/state/secondmate-summary-cache   # private parent-side cache of successfully fetched remote home ledgers
+FM_SNAPSHOT_SHARED_MAX_AGE=15   # seconds a shared fleet snapshot result stays servable after its computation began; 15 is also the ceiling, 0 makes every call compute live
+FM_SNAPSHOT_SHARED_WAIT=90   # seconds a snapshot caller waits for another caller's in-progress shared computation before computing live itself
 FM_SNAPSHOT_UNDATED_HOLD_AGE_DAYS=14  # floored elapsed-day threshold at which an undated captain hold (no hold-until; age from its UTC hold-set timestamp, falling back to since for legacy unstamped holds) is projected as a Charted Next gate instead of a live Captain's Call; 0 applies once the computed age is non-negative
 FM_RECONCILE_REQUEST_MAX_BYTES=1048576   # maximum captured Bearings or fleet snapshot accepted for durable reconcile-notify request publication
 FM_HEARTBEAT=600        # base seconds between heartbeat scans; no-change heartbeats are absorbed while idle
