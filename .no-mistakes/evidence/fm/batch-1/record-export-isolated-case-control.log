@@ -1,0 +1,4 @@
+ok - record export sync copies only the fixed v1 allowlist with restrictive modes
+ok - teardown archive revalidates sources immediately before publication
+ALL TESTS PASSED
+rc=0

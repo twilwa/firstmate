@@ -1,0 +1,6 @@
+Behavior portable pool	Install the Pi package for the Pi extension tests	2026-12-11T05:27:48.8321430Z ^[[36;1mnpm install -g @earendil-works/pi-coding-agent@1.8.0^[[0m
+Behavior portable pool	Install the Pi package for the Pi extension tests	2026-12-11T05:27:57.4141956Z └── @earendil-works/pi-coding-agent@1.8.0
+Behavior portable serial 8	Install the Pi package for the Pi extension tests	2026-12-11T05:24:27.5889616Z ^[[36;1mnpm install -g @earendil-works/pi-coding-agent@1.8.0^[[0m
+Behavior portable serial 8	Install the Pi package for the Pi extension tests	2026-12-11T05:24:35.8645488Z └── @earendil-works/pi-coding-agent@1.8.0
+Behavior portable serial 9	Install the Pi package for the Pi extension tests	2026-12-11T05:21:17.7161727Z ^[[36;1mnpm install -g @earendil-works/pi-coding-agent@1.8.0^[[0m
+Behavior portable serial 9	Install the Pi package for the Pi extension tests	2026-12-11T05:21:25.4460178Z └── @earendil-works/pi-coding-agent@1.8.0

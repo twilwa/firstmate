@@ -1,0 +1,3 @@
+ok - record export sync copies only the fixed v1 allowlist with restrictive modes
+not ok - archive committed after a source changed during stale-generation replacement
+rc=1

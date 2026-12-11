@@ -1,0 +1,25 @@
+headSha=3e623668e8c58ab8499f95cc46881b512ee2389e conclusion=success
+success	Lint 4
+success	Lint 1
+success	Lint 3
+success	Behavior tests (herdr-core)
+success	Stock macOS Bash snapshot compatibility
+success	Behavior portable pool
+success	Behavior portable serial 8
+success	Behavior portable serial 9
+success	Behavior portable serial 1
+success	Behavior portable serial 12
+success	Behavior portable serial 7
+success	Behavior portable serial 10
+success	Behavior portable serial 11
+success	Behavior portable serial 3
+success	Behavior portable serial 5
+success	Behavior portable serial 14
+success	Lint 2
+success	Behavior tests (Herdr)
+success	Behavior portable serial 4
+success	Behavior portable serial 6
+success	Behavior portable serial 2
+success	Behavior portable serial 13
+success	Behavior timing aggregate
+success	Full suite
