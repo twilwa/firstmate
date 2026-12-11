@@ -661,42 +661,43 @@ test_archive_retry_removes_stale_files_from_a_partial_generation() {
 }
 
 test_archive_revalidates_sources_immediately_before_publication() {
-  local home export_root archive archive_pid rc=0 wait_count=0 index first_stale
+  local home export_root archive hook rc=0
   home=$(make_home archive-final-revalidate)
   export_root="$TMP_ROOT/export-archive-final-revalidate"
+  hook="$TMP_ROOT/archive-final-revalidate-hook"
   printf '%s\n' "$export_root" > "$home/config/record-export-root"
   write_archive_fixture "$home" final-revalidate-generation
   run_export "$home" sync > "$home/sync.out" 2> "$home/sync.err" \
     || fail "final revalidation setup could not initialize its root: $(cat "$home/sync.err")"
   archive="$export_root/archive/task-a/final-revalidate-generation"
-  mkdir -p "$archive/inbox"
-  index=0
-  while [ "$index" -lt 10000 ]; do
-    printf 'stale %s\n' "$index" > "$archive/inbox/$(printf '%05d' "$index").msg"
-    index=$((index + 1))
-  done
-
-  # Directory iteration is not lexical (notably on APFS). Observe the first
-  # enumerated entry, not 00000.msg, which may be removed near the very end.
-  first_stale=$(python3 - "$archive/inbox" <<'PY'
+  mkdir -p "$archive/inbox" "$hook"
+  printf 'stale pending bytes\n' > "$archive/inbox/00000.msg"
+  cat > "$hook/sitecustomize.py" <<'PY'
 import os
 import sys
-print(os.listdir(sys.argv[1])[0])
+
+fired = False
+
+
+def change_source_when_stale_removal_begins(event, args):
+    global fired
+    if fired or event != "os.remove" or os.path.basename(os.fsdecode(args[0])) != "00000.msg":
+        return
+    fired = True
+    with open(os.environ["FM_TEST_CHANGED_SOURCE"], "a") as source:
+        source.write("changed after final comparison\n")
+    open(os.environ["FM_TEST_CHANGE_MARKER"], "w").close()
+
+
+sys.addaudithook(change_source_when_stale_removal_begins)
 PY
-  ) || fail "could not select a stale archive entry"
-  run_export "$home" archive-task task-a > "$home/archive.out" 2> "$home/archive.err" &
-  archive_pid=$!
-  while [ -e "$archive/inbox/$first_stale" ]; do
-    kill -0 "$archive_pid" 2>/dev/null || break
-    wait_count=$((wait_count + 1))
-    [ "$wait_count" -le 1000 ] || break
-    sleep 0.01
-  done
-  [ ! -e "$archive/inbox/$first_stale" ] \
-    || { wait "$archive_pid" || true; fail "archive did not begin replacing its stale partial generation"; }
-  printf 'changed after final comparison\n' >> "$home/state/task-a.status"
-  wait "$archive_pid" || rc=$?
+  FM_HOME="$home" PYTHONPATH="$hook" FM_TEST_CHANGED_SOURCE="$home/state/task-a.status" \
+    FM_TEST_CHANGE_MARKER="$hook/changed" "$EXPORTER" archive-task task-a \
+    > "$home/archive.out" 2> "$home/archive.err" || rc=$?
+  assert_present "$hook/changed" "archive did not begin replacing its stale partial generation"
   [ "$rc" -ne 0 ] || fail "archive committed after a source changed during stale-generation replacement"
+  assert_grep 'source changed during archive capture' "$home/archive.err" \
+    "archive refused the stale-generation replacement for another reason: $(cat "$home/archive.err")"
   assert_absent "$archive/manifest.v1.json" "archive committed a manifest after its final source comparison"
   assert_present "$home/state/task-a.meta" "final comparison race removed live metadata"
   pass "teardown archive revalidates sources immediately before publication"

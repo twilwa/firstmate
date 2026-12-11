@@ -621,8 +621,9 @@ The live guards isolate Pi's trust-gate behavior; portable launch-command covera
 
 ### Registered-project ship and scout launches
 
-Verified 2026-11-03 on Pi 1.4.0.
+Verified 2026-11-03 on Pi 1.4.0 and refreshed 2026-12-10 on Pi 1.9.1, 1.8.0, and 1.5.2 on Linux x86_64 with tmux 3.4.
 Its installed `--help`, `docs/cli.md`, and `docs/security.md` describe `--approve` as process-local project approval, not a persistent trust-store change.
+The guard launches Pi as `bin/fm-spawn.sh` does, adding `--tui-mode regular` whenever Pi's help advertises it; the guard's header owns why.
 The token-free live guard confirms the fresh task directory reaches the composer; a new process at that same directory, its parent, and its sibling still prompts.
 Neither the isolated `trust.json` nor `settings.json` changes.
 No global trust setting is changed and no dialog is accepted.
@@ -632,8 +633,14 @@ The private tmux server and every Pi invocation run under a lab `HOME` and `XDG_
 env -u PI_CODING_AGENT_DIR -u FM_PI_WORKTREE_TRUST_WAIT_SECONDS FM_PI_WORKTREE_TRUST_LIVE=1 bash tests/fm-pi-worktree-trust-live-e2e.test.sh
 ```
 
+The 2026-12-10 refresh ran each version from a disposable npm prefix with an empty lab `HOME`, as CI does:
+
+```sh
+env -i PATH="<disposable Pi bin>:/usr/local/bin:/usr/bin:/bin" HOME="<empty lab home>" XDG_CONFIG_HOME="<empty lab dir>" TMPDIR="<lab tmp>" TERM=xterm-256color LANG=C.UTF-8 bash tests/fm-pi-worktree-trust-live-e2e.test.sh
 ```
-# live pi version: 1.4.0
+
+```
+# live pi version: 1.9.1
 ok - pi: fresh task with .pi/extensions prompts without approval
 ok - pi: approved task reaches the composer without changing trust.json or settings.json
 ok - pi: the same task prompts again in a new process without approval
@@ -641,6 +648,8 @@ ok - pi: parent and sibling still prompt without approval
 skip: live: pi-signed absent
 # all fm-pi-worktree-trust-live-e2e checks passed (1 checked)
 ```
+
+Pi 1.8.0 and 1.5.2 printed the same lines under their own version line.
 
 The guard belongs to `live-harness-optin` and runs without model tokens wherever a supported Pi surface and tmux are installed.
 It checks each installed `pi`/`pi-signed` executable and reports an absent surface explicitly.
@@ -3618,6 +3627,27 @@ ok - under the away-posture record the wake carries the verbatim read-back tail,
 ```
 
 The merge suite and the security suite dominate the wall time.
+
+### 2026-12-10 regular-TUI responsiveness guard on Pi 1.9.1
+
+The real-TUI responsiveness guard was run on Linux x86_64, Node v26.13.0, tmux 3.4, against Pi 1.9.1, 1.8.0, and 1.5.2, each from a disposable npm prefix with an empty lab `HOME`, as CI does.
+Every arm launches Pi with `--tui-mode regular` whenever Pi's help advertises it, as `bin/fm-spawn.sh` does; the guard's header owns why.
+Only `/new` was sent, so no model turn ran.
+
+```sh
+env -i PATH="<disposable Pi bin>:/usr/local/bin:/usr/bin:/bin" HOME="<empty lab home>" XDG_CONFIG_HOME="<empty lab dir>" TMPDIR="<lab tmp>" TERM=xterm-256color LANG=C.UTF-8 bash tests/fm-pi-branch-responsiveness-live-e2e.test.sh
+```
+
+```text
+pi 1.9.1 keystroke echo, worst observed: floor 32.0 ms, extension idle 35.5 ms, extension delivering 54.0 ms
+ok - supervision outcome delivery keeps the real Pi 1.9.1 TUI echoing keystrokes at its unloaded floor
+pi 1.8.0 keystroke echo, worst observed: floor 35.1 ms, extension idle 32.9 ms, extension delivering 32.7 ms
+ok - supervision outcome delivery keeps the real Pi 1.8.0 TUI echoing keystrokes at its unloaded floor
+pi 1.5.2 keystroke echo, worst observed: floor 28.7 ms, extension idle 30.0 ms, extension delivering 48.6 ms
+ok - supervision outcome delivery keeps the real Pi 1.5.2 TUI echoing keystrokes at its unloaded floor
+```
+
+The regular TUI still exposes the regression the guard exists for: the guard's own probe against Pi 1.9.1 in regular mode, with a scratch extension that busy-waits 1.5 s in `session_start`, measured a worst echo of 1535.6 ms against a 32.7 ms extension-free floor.
 
 ## Pi worker model-stream observation
 
