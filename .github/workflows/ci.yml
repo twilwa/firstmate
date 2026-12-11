@@ -208,10 +208,7 @@ jobs:
       - name: Install the Pi package for the Pi extension tests
         run: |
           set -eu
-          # Pinned to 1.8.0: Pi 1.9.1 breaks the Pi live guards (task
-          # plat-pi-191-ci-break). Remove the pin once the Firstmate Pi adapter
-          # and guards pass on 1.9.1.
-          npm install -g @earendil-works/pi-coding-agent@1.8.0
+          npm install -g @earendil-works/pi-coding-agent
           npm ls -g --depth 0 @earendil-works/pi-coding-agent
       - name: Run portable pool
         run: |
@@ -283,10 +280,7 @@ jobs:
       - name: Install the Pi package for the Pi extension tests
         run: |
           set -eu
-          # Pinned to 1.8.0: Pi 1.9.1 breaks the Pi live guards (task
-          # plat-pi-191-ci-break). Remove the pin once the Firstmate Pi adapter
-          # and guards pass on 1.9.1.
-          npm install -g @earendil-works/pi-coding-agent@1.8.0
+          npm install -g @earendil-works/pi-coding-agent
           npm ls -g --depth 0 @earendil-works/pi-coding-agent
       - name: Run portable serial shard ${{ matrix.shard }}
         env:

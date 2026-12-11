@@ -5,6 +5,8 @@
 # and Pi with a lab PI_CODING_AGENT_DIR; the operator's real Pi trust.json and
 # settings.json must be byte-identical afterwards. A tool-manager shim needs the
 # operator HOME to resolve, so the concrete Pi binary is resolved first.
+# Like bin/fm-spawn.sh, it adds --tui-mode regular when the help advertises it:
+# Pi 1.9.1's fullscreen mode opens with a one-time intro that drops typed keys.
 # FM_PI_WORKTREE_TRUST_WAIT_SECONDS: positive decimal seconds per startup wait
 # (default 60); raise it on slower or heavily loaded hosts.
 set -u
@@ -69,7 +71,7 @@ launch() { # <session> <cwd> [approval]
   shift 2
   "$REAL_TMUX" -L "$SOCKET" new-session -d -s "$session" -n w -x 120 -y 40 -c "$cwd" -- \
     env HOME="$ISO_HOME" XDG_CONFIG_HOME="$ISO_XDG" PI_CODING_AGENT_DIR="$PI_DIR" PI_OFFLINE=1 \
-    "$PI_BIN" --no-session --no-skills --no-prompt-templates "$@" \
+    "$PI_BIN" --no-session --no-skills --no-prompt-templates ${TUI_MODE:+--tui-mode "$TUI_MODE"} "$@" \
     || fail "$HARNESS $VERSION_OUT: could not launch $session"
 }
 
@@ -80,7 +82,7 @@ expect_prompt() { # <session> <cwd>
 }
 
 check_harness() {
-  local PI_BIN concrete VERSION_OUT RUN_DIR PI_DIR PARENT TASK SIBLING dir
+  local PI_BIN concrete VERSION_OUT RUN_DIR PI_DIR PARENT TASK SIBLING dir HELP TUI_MODE=
   PI_BIN=$(type -P "$HARNESS") || { printf 'skip: live: %s absent\n' "$HARNESS"; return; }
   if type -P mise >/dev/null 2>&1; then
     concrete=$(mise which "$HARNESS" 2>/dev/null) && [ -x "$concrete" ] && PI_BIN=$concrete
@@ -94,9 +96,13 @@ check_harness() {
   mkdir -p "$PI_DIR" || fail "could not create isolated Pi directory"
   VERSION_OUT=$(isolated_pi --version 2>&1) || fail "$HARNESS --version failed: $VERSION_OUT"
   printf '# live %s version: %s\n' "$HARNESS" "$VERSION_OUT"
-  if ! isolated_pi --help 2>&1 | grep -Eq -- '(^|[[:space:]])--approve([^[:alnum:]_-]|$)'; then
+  HELP=$(isolated_pi --help 2>&1)
+  if ! printf '%s\n' "$HELP" | grep -Eq -- '(^|[[:space:]])--approve([^[:alnum:]_-]|$)'; then
     printf 'skip: live: %s has no --approve; spawn keeps its compatibility fallback\n' "$HARNESS"
     return
+  fi
+  if printf '%s\n' "$HELP" | grep -Eq -- '(^|[[:space:]])--tui-mode([[:space:]=]|$)'; then
+    TUI_MODE=regular
   fi
 
   printf '{}\n' > "$PI_DIR/trust.json"
