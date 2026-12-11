@@ -464,20 +464,29 @@ test_first_cycle_status_streams_and_owner_options_reach_it() {
   FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" >/dev/null 2> "$home/drain.err" || fail "stream: main's drain failed"
   ack_drain_err "$home/state" "$home/drain.err" >/dev/null 2>&1 || fail "stream: main's acknowledgement failed: $(cat "$home/drain.err")"
   # Pass-through can leave a successor watcher running, kept by its owner.
-  # Retire both so the orphan-arm fixture below owns the watcher we later ask
-  # --restart to replace.
-  quiet_kept_successor "$home"
+  # This case's main session exits with its host, and the owner stops keeping
+  # once that session no longer owns the home, leaving the successor running.
+  # Retire that successor so the orphan-arm fixture below owns the watcher we
+  # later ask --restart to replace.
+  wait_until_deadline 60 sh -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" \
+    || fail "stream: the successor's keeper outlived the main session"
+  quiet_pass_through_successor "$home"
   FM_HOME="$home" "$ROOT/bin/fm-watch-arm.sh" --stop >/dev/null || fail "stream: could not stop the prior cycle"
 
-  # A watcher a dead arm left behind, holding this home's watcher lock.
-  FM_HOME="$home" PATH="$home/fakebin:$PATH" perl -e 'setpgrp(0, 0); exec @ARGV' "$ROOT/bin/fm-watch-arm.sh" \
-    > "$home/stale-arm.out" 2>&1 &
+  # A watcher a dead arm left behind, holding this home's watcher lock through
+  # whole cycles: one that found downtime to resurface would close on it.
+  FM_HOME="$home" FM_WATCH_TRACE="$home/stale-watch.trace" PATH="$home/fakebin:$PATH" \
+    perl -e 'setpgrp(0, 0); exec @ARGV' "$ROOT/bin/fm-watch-arm.sh" > "$home/stale-arm.out" 2>&1 &
   wait_until 150 grep -qs '^watcher: started pid=' "$home/stale-arm.out" \
     || fail "stream: the fixture arm never started its watcher: $(cat "$home/stale-arm.out")"
-  wait_until 150 watcher_live "$home" || fail "stream: the fixture watcher never started"
+  stale=$(sed -n 's/^watcher: started pid=\([0-9]*\).*/\1/p' "$home/stale-arm.out")
+  wait_until_deadline 60 sh -c '! kill -0 "$1" 2>/dev/null || grep -qs " $1 heartbeat\$" "$2"' \
+    _ "$stale" "$home/stale-watch.trace"
+  { kill -0 "$stale" 2>/dev/null && grep -qs " $stale heartbeat\$" "$home/stale-watch.trace" \
+    && [ "$(cat "$home/state/.watch.lock/pid" 2>/dev/null)" = "$stale" ]; } \
+    || fail "stream: the fixture watcher did not hold the lock through a whole cycle: $(cat "$home/stale-arm.out")"
   kill -KILL "$!" 2>/dev/null || true
   wait "$!" 2>/dev/null || true
-  stale=$(cat "$home/state/.watch.lock/pid")
   rm -f "$home/host.out" "$home/host.rc"
   start_host "$home" --restart
   # Stopping the old watcher opens a downtime episode, so the fresh cycle may
