@@ -1,0 +1,37 @@
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn install-scripts 1 package had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=protobufjs` to allow these scripts once, or `npm config set allow-scripts=protobufjs --location=user` to allow them for all global installs.
+
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+npm warn install-scripts 1 package had install scripts blocked because they are not covered by allowScripts:
+npm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)
+npm warn install-scripts
+npm warn install-scripts Run `npm install -g --allow-scripts=protobufjs` to allow these scripts once, or `npm config set allow-scripts=protobufjs --location=user` to allow them for all global installs.
+
+steps installing Pi: 2
+
+=== job=tests-portable-pool step='Install the Pi package for the Pi extension tests' (global prefix -> /tmp/pi-prefix-sm95e9d_) ===
+
+added 121 packages in 22s
+/tmp/pi-prefix-sm95e9d_/lib
+└── @earendil-works/pi-coding-agent@1.8.0
+
+
+step exit status: 0
+installed package.json version: 1.8.0
+bins: ['pi']
+pi --version -> rc=0 out=1.8.0
+
+=== job=tests-portable-serial step='Install the Pi package for the Pi extension tests' (global prefix -> /tmp/pi-prefix-rfve6ocd) ===
+
+added 121 packages in 16s
+/tmp/pi-prefix-rfve6ocd/lib
+└── @earendil-works/pi-coding-agent@1.8.0
+
+
+step exit status: 0
+installed package.json version: 1.8.0
+bins: ['pi']
+pi --version -> rc=0 out=1.8.0
