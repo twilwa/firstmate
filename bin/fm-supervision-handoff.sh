@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # fm-supervision-handoff.sh <token> <predecessor-arm-pid>
 # fm-supervision-handoff.sh --keep <left-arm-pid>
+# fm-supervision-handoff.sh --sweep <predecessor-arm-pid>
 # Private Claude host hand-back owner. It keeps the home watched between a host
 # hand-back and the next park, so a lost hand-back never leaves it unwatched.
 #
@@ -33,6 +34,16 @@
 # (FM_SUPERVISION_HANDOFF_RETRY_SECONDS). A retry never consumes queued work.
 # The acknowledgement, or removing the opt-in, ends the retries and continues
 # in keep mode.
+#
+# Sweep mode (--sweep, enabled by config/supervision-midturn-sweep): the host
+# starts it at a main-only pass-through in place of keep mode, so check sweeps
+# keep running while main's turn lasts. It has no pending token and delivers
+# nothing: it starts its own arm, replaces each closed arm whether or not it
+# closed on a wake, writes nothing to the hand-back log, and leaves every result
+# in the durable wake queue. It stops, leaving its current arm for the next
+# park's take-over, when this session no longer owns the home, away mode
+# begins, the opt-in is removed, or the home no longer runs the supervision host
+# on Claude; it never continues in keep mode.
 #
 # .supervision-handoff-owner records this process's pid and identity. The next
 # host stops it before taking over the arm recorded in .supervision-host-left.
@@ -77,10 +88,10 @@ LOG="$STATE/.supervision-handoff.log"
 MODE=ack
 TOKEN=${1:-}
 PREDECESSOR=${2:-}
-if [ "$TOKEN" = --keep ]; then
-  MODE=keep
-  TOKEN=
-fi
+case "$TOKEN" in
+  --keep) MODE=keep; TOKEN= ;;
+  --sweep) MODE=sweep; TOKEN= ;;
+esac
 ARM=
 ARM_IDENTITY=
 OUT=
@@ -129,7 +140,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'WHY=${WHY:-signal}; exit 0' TERM INT
-[ "$MODE" = keep ] || case "$TOKEN" in ''|*[!A-Za-z0-9._-]*) leave 2 "usage: malformed token" ;; esac
+[ "$MODE" != ack ] || case "$TOKEN" in ''|*[!A-Za-z0-9._-]*) leave 2 "usage: malformed token" ;; esac
 case "$PREDECESSOR" in ''|*[!0-9]*) leave 2 "usage: malformed predecessor arm" ;; esac
 
 # shellcheck source=bin/fm-wake-lib.sh
@@ -167,7 +178,7 @@ FAST_LIMIT=${FM_SUPERVISION_KEEP_FAST_LIMIT:-5}
 case "$FAST_LIMIT" in ''|0|*[!0-9]*) FAST_LIMIT=5 ;; esac
 fm_session_lock_owned_by_self "$STATE" \
   || leave 1 "not-session-owner lock=$(sed -n '1p' "$STATE/.lock" 2>/dev/null | tr -cd '0-9')"
-[ "$MODE" = keep ] || [ "$(cat "$PENDING" 2>/dev/null)" = "$TOKEN" ] || leave 1 "hand-back-unpending token=$TOKEN"
+[ "$MODE" != ack ] || [ "$(cat "$PENDING" 2>/dev/null)" = "$TOKEN" ] || leave 1 "hand-back-unpending token=$TOKEN"
 SESSION=$(cat "$STATE/.lock" 2>/dev/null) || leave 1 "session-lock-unreadable"
 SESSION_ID=$(fm_pid_identity "$SESSION") && [ -n "$SESSION_ID" ] \
   || leave 1 "session-identity-unreadable session=$(printf '%s' "$SESSION" | tr -cd '0-9')"
@@ -252,15 +263,21 @@ retry_delivery() {
 }
 
 # Whether this owner keeps the home watched. An acknowledgement, or removing
-# the opt-in, ends the acknowledged hand-back and continues in keep mode.
+# the opt-in, ends the acknowledged hand-back and continues in keep mode. The
+# mid-turn sweep lasts only while its opt-in and the Claude host stay on.
 # Sets UNWANTED to the reason when it is not.
 owner_wanted() {
   session_owned || { UNWANTED="session-ended session=$SESSION"; return 1; }
   [ ! -e "$STATE/.afk" ] || { UNWANTED="away"; return 1; }
-  if [ "$MODE" = ack ]; then
-    [ -e "$CONFIG/supervision-handoff-ack" ] && [ "$(cat "$PENDING" 2>/dev/null)" = "$TOKEN" ] && return 0
-    MODE=keep
-  fi
+  case "$MODE" in
+    sweep)
+      [ -e "$CONFIG/supervision-midturn-sweep" ] && fm_supervision_host_enabled "$CONFIG" claude && return 0
+      UNWANTED="sweep-unwanted"
+      return 1 ;;
+    ack)
+      [ -e "$CONFIG/supervision-handoff-ack" ] && [ "$(cat "$PENDING" 2>/dev/null)" = "$TOKEN" ] && return 0
+      MODE=keep ;;
+  esac
   fm_supervision_needed "$STATE" || { UNWANTED="supervision-unneeded"; return 1; }
 }
 
@@ -364,8 +381,9 @@ while owner_wanted; do
     exit 0
   fi
   # A replacement that closes at once, again and again, is not supervision:
-  # stop replacing and leave the durable queue for the next park.
-  if [ -n "$LAUNCHED_AT" ] && [ $((SECONDS - LAUNCHED_AT)) -lt "$FAST_SECONDS" ]; then
+  # stop replacing and leave the durable queue for the next park. The mid-turn
+  # sweep exists to replace closes as fast as its checks produce them.
+  if [ "$MODE" != sweep ] && [ -n "$LAUNCHED_AT" ] && [ $((SECONDS - LAUNCHED_AT)) -lt "$FAST_SECONDS" ]; then
     FAST=$((FAST + 1))
   else
     FAST=0
@@ -375,7 +393,7 @@ while owner_wanted; do
   ARM=
   [ -z "$OUT" ] || rm -f "$OUT"
   OUT=
-  log_row "replace	$MODE	$PREDECESSOR"
+  [ "$MODE" = sweep ] || log_row "replace	$MODE	$PREDECESSOR"
   [ "$FAST" -lt "$FAST_LIMIT" ] || leave 1 "keep-stopped after $FAST fast closes"
 done
 leave 0 "$UNWANTED"

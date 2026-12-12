@@ -355,7 +355,7 @@ family_for_basename() {
     fm-documentation-audiences.test.sh|fm-ensure-agents-md.test.sh|fm-forge-detect.test.sh|fm-grok-harness.test.sh|\
     fm-fork-free-helpers.test.sh|\
     fm-harness-precedence.test.sh|fm-install-herdr.test.sh|\
-    fm-kimi-harness.test.sh|fm-devin-harness.test.sh|fm-commandcode-harness.test.sh|fm-cortex-harness.test.sh|fm-hermes-harness.test.sh|fm-muse-harness.test.sh|fm-rovo-harness.test.sh|fm-agy-harness.test.sh|fm-kiro-harness.test.sh|fm-omp-harness.test.sh|fm-polytoken-harness.test.sh|fm-herdr-lab.test.sh|fm-lint.test.sh|\
+    fm-kimi-harness.test.sh|fm-devin-harness.test.sh|fm-commandcode-harness.test.sh|fm-cortex-harness.test.sh|fm-abacusai-harness.test.sh|fm-hermes-harness.test.sh|fm-muse-harness.test.sh|fm-rovo-harness.test.sh|fm-agy-harness.test.sh|fm-kiro-harness.test.sh|fm-omp-harness.test.sh|fm-polytoken-harness.test.sh|fm-herdr-lab.test.sh|fm-lint.test.sh|\
     fm-lint-workflows.test.sh|\
     fm-operational-input.test.sh|fm-pi-primary-types.test.sh|fm-read-repetition.test.sh|\
     fm-calm-claude-mod.test.sh|\
@@ -381,11 +381,11 @@ family_for_basename() {
     fm-turnend-foreign-owner-arm-fix.test.sh|\
     fm-wake-queue.test.sh|fm-watch-arm.test.sh|fm-watch-checkpoint.test.sh|fm-watch-recovery-loop.test.sh|\
     fm-codex-stop-park.test.sh|\
-    fm-watch-inbox-meta.test.sh|fm-watch-open-decisions.test.sh|\
-    fm-watch-triage.test.sh|fm-watch-triage-pause.test.sh|\
+    fm-watch-inbox-meta.test.sh|fm-watch-meta-index.test.sh|fm-watch-open-decisions.test.sh|\
+    fm-watch-triage.test.sh|fm-watch-beacon-progress.test.sh|fm-watch-triage-pause.test.sh|\
     fm-watch-triage-wedge-defer.test.sh|fm-watch-triage-busy.test.sh|fm-task-inbox.test.sh|\
     fm-watcher-lock.test.sh|fm-inactive-reconcile.test.sh|fm-watch-wedge-cap.test.sh|\
-    fm-watch-wedge-cap-unconfigured-parity.test.sh|fm-watch-signal-gate.test.sh)
+    fm-watch-wedge-cap-unconfigured-parity.test.sh|fm-watch-signal-gate.test.sh|fm-progress-sweep.test.sh)
       printf '%s\n' watcher-wake-lock
       ;;
     fm-afk-inject-herdr-e2e.test.sh|fm-afk-launch.test.sh|fm-backend-autodetect-smoke.test.sh|\
@@ -432,7 +432,7 @@ family_for_basename() {
     fm-grok-stop-live-e2e.test.sh|fm-harness-adapter-instructions-live-e2e.test.sh|\
     fm-harness-liveness-drift-live-e2e.test.sh|fm-backend-hc-liveness-live-e2e.test.sh|\
     fm-kimi-trust-prompt-live-e2e.test.sh|fm-kimi-delivery-live-e2e.test.sh|\
-    fm-devin-signals-live-e2e.test.sh|fm-commandcode-signals-live-e2e.test.sh|fm-cortex-signals-live-e2e.test.sh|fm-hermes-signals-live-e2e.test.sh|fm-hermes-profile-safety-live-e2e.test.sh|fm-hermes-gateway-coexistence-live-e2e.test.sh|fm-muse-signals-live-e2e.test.sh|fm-rovo-signals-live-e2e.test.sh|fm-agy-signals-live-e2e.test.sh|fm-kiro-signals-live-e2e.test.sh|fm-polytoken-signals-live-e2e.test.sh|\
+    fm-devin-signals-live-e2e.test.sh|fm-commandcode-signals-live-e2e.test.sh|fm-cortex-signals-live-e2e.test.sh|fm-abacusai-signals-live-e2e.test.sh|fm-hermes-signals-live-e2e.test.sh|fm-hermes-profile-safety-live-e2e.test.sh|fm-hermes-gateway-coexistence-live-e2e.test.sh|fm-muse-signals-live-e2e.test.sh|fm-rovo-signals-live-e2e.test.sh|fm-agy-signals-live-e2e.test.sh|fm-kiro-signals-live-e2e.test.sh|fm-polytoken-signals-live-e2e.test.sh|\
     fm-launch-prompt-signals-live-e2e.test.sh|fm-backend-t3code-live-e2e.test.sh|\
     fm-backend-t3code-pr-tools-live-e2e.test.sh|\
     fm-pi-seeded-home-trust-live-e2e.test.sh|fm-pi-worktree-trust-live-e2e.test.sh|\
@@ -444,7 +444,7 @@ family_for_basename() {
     fm-opencode-primary-live-e2e.test.sh|fm-pi-branch-live-e2e.test.sh|\
     fm-pi-branch-responsiveness-live-e2e.test.sh|\
     fm-pi-primary-live-e2e.test.sh|fm-pi-worker-stream-live-e2e.test.sh|fm-pi-codex-native.test.sh|fm-omp-primary-live-e2e.test.sh|\
-    fm-pr-state-live-e2e.test.sh|\
+    fm-pr-state-live-e2e.test.sh|fm-pr-follow-live-e2e.test.sh|\
     fm-sessionstart-hook-live-e2e.test.sh|fm-sessionstart-instruction-refresh-live-e2e.test.sh|\
     fm-supervision-host-live-e2e.test.sh|fm-supervision-host-attended-live-e2e.test.sh|\
     fm-host-mirror-live-e2e.test.sh|\
@@ -468,6 +468,7 @@ family_for_basename() {
     fm-worker-account.test.sh|\
     fm-git-strip-ai-trailers.test.sh|\
     fm-trace-context-spawn.test.sh|fm-spawn-worktree-settle.test.sh|\
+    fm-spawn-secondmate-pool.test.sh|\
     fm-spawn-compact-adviser-disable.test.sh|\
     fm-spawn-compact-adviser-disable-remote.test.sh|\
     fm-project-capacity.test.sh|fm-lane-capacity-integration.test.sh|\
@@ -475,7 +476,7 @@ family_for_basename() {
       printf '%s\n' backend-dispatch
       ;;
     fm-check-unregister.test.sh|fm-park.test.sh|fm-pipeline-spend.test.sh|fm-pr-check-security.test.sh|\
-    fm-night-ledger.test.sh|fm-pr-health.test.sh|fm-pr-merge.test.sh|fm-pr-review.test.sh|fm-pr-reviewers.test.sh|fm-pr-state.test.sh|\
+    fm-night-ledger.test.sh|fm-pr-follow.test.sh|fm-pr-health.test.sh|fm-pr-merge.test.sh|fm-pr-review.test.sh|fm-pr-reviewers.test.sh|fm-pr-state.test.sh|\
     fm-review-diff.test.sh|fm-teardown.test.sh|fm-x-mode.test.sh)
       printf '%s\n' pr-forge
       ;;
@@ -512,7 +513,7 @@ family_for_basename() {
       ;;
     fm-branch-supervision.test.sh|fm-busy-adapter-wiring.test.sh|\
     fm-busy-state.test.sh|fm-capacity.test.sh|fm-capacity-auto.test.sh|fm-lane-vitals.test.sh|\
-    fm-classify-corr-token.test.sh|fm-claude-account-quota.test.sh|\
+    fm-classify-corr-token.test.sh|fm-claude-account-quota.test.sh|fm-codex-account-quota.test.sh|\
     fm-claude-stop-autoarm.test.sh|fm-cursor-harness.test.sh|\
     fm-dispatch-resolve.test.sh|\
     fm-extension-binding.test.sh|fm-gitignore-config.test.sh|\
@@ -788,6 +789,8 @@ list_portable_serial() {
 # balance rather than coverage. That doc owns the refresh procedure.
 portable_serial_weight_hints() {
   cat <<'EOF'
+tests/fm-abacusai-harness.test.sh 35000
+tests/fm-abacusai-signals-live-e2e.test.sh 345
 tests/fm-afk-contract.test.sh 12613
 tests/fm-afk-inject-e2e.test.sh 41690
 tests/fm-afk-pi-herdr-return-e2e.test.sh 56
@@ -798,6 +801,7 @@ tests/fm-agy-primary.test.sh 45000
 tests/fm-agy-signals-live-e2e.test.sh 119
 tests/fm-approval-failover.test.sh 11013
 tests/fm-arm-pretool-check.test.sh 33873
+tests/fm-ask-freshness.test.sh 1000
 tests/fm-ask-user-authority.test.sh 354
 tests/fm-backend-cmux-smoke.test.sh 36
 tests/fm-backend-cmux.test.sh 4130
@@ -856,6 +860,7 @@ tests/fm-claude-account-quota.test.sh 2492
 tests/fm-claude-tool-exclude-live.test.sh 75
 tests/fm-claude-trust.test.sh 13541
 tests/fm-cmux-claude-composer-live-e2e.test.sh 60
+tests/fm-codex-account-quota.test.sh 302
 tests/fm-codex-continuity-live-e2e.test.sh 57
 tests/fm-codex-hook-layer-live-e2e.test.sh 47
 tests/fm-commandcode-harness.test.sh 12334
@@ -930,7 +935,7 @@ tests/fm-live-gate.test.sh 10163
 tests/fm-live-lab-up-mate.test.sh 17923
 tests/fm-live-lab.test.sh 77122
 tests/fm-local-handoff.test.sh 170396
-tests/fm-mail-check.test.sh 8121
+tests/fm-mail-check.test.sh 25420
 tests/fm-mail.test.sh 10496
 tests/fm-muse-harness.test.sh 50559
 tests/fm-muse-signals-live-e2e.test.sh 80
@@ -949,6 +954,7 @@ tests/fm-pane-question-detector.test.sh 177599
 tests/fm-parent-channel-scan-exclusion.test.sh 3880
 tests/fm-peek-remote.test.sh 988
 tests/fm-pending-reply.test.sh 52035
+tests/fm-pi-bash-timeout.test.sh 304
 tests/fm-pi-branch-extension.test.sh 104965
 tests/fm-pi-branch-live-e2e.test.sh 89
 tests/fm-pi-branch-responsiveness-live-e2e.test.sh 13415
@@ -963,12 +969,16 @@ tests/fm-pipeline-spend.test.sh 3013
 tests/fm-polytoken-harness.test.sh 25142
 tests/fm-polytoken-signals-live-e2e.test.sh 92
 tests/fm-pr-check-security.test.sh 287375
+tests/fm-pr-follow-live-e2e.test.sh 10469
+tests/fm-pr-follow.test.sh 6252
 tests/fm-pr-health.test.sh 37185
 tests/fm-pr-merge.test.sh 461524
 tests/fm-pr-review.test.sh 15548
 tests/fm-pr-reviewers.test.sh 280
 tests/fm-pr-state-live-e2e.test.sh 77
 tests/fm-pr-state.test.sh 895
+tests/fm-primary-boot.test.sh 1512
+tests/fm-primary-hook-scope.test.sh 4122
 tests/fm-procevent-quota.test.sh 19679
 tests/fm-procevent-retire-task.test.sh 741
 tests/fm-procevent-when.test.sh 27444
@@ -1042,6 +1052,7 @@ tests/fm-spawn-dispatch-profile.test.sh 454074
 tests/fm-spawn-external-review.test.sh 6572
 tests/fm-spawn-orca-worktree.test.sh 54371
 tests/fm-spawn-pool-base-freshen.test.sh 217502
+tests/fm-spawn-secondmate-pool.test.sh 3560
 tests/fm-spawn-worktree-settle.test.sh 11471
 tests/fm-startup-growth-check.test.sh 5870
 tests/fm-startup-memory-budget.test.sh 9630
@@ -1097,9 +1108,11 @@ tests/fm-wake-queue.test.sh 192039
 tests/fm-warm-compact-herdr-live-e2e.test.sh 170
 tests/fm-warm-compact.test.sh 1500
 tests/fm-watch-arm.test.sh 262561
+tests/fm-watch-beacon-progress.test.sh 41186
 tests/fm-watch-beacon.test.sh 28563
 tests/fm-watch-checkpoint.test.sh 29308
 tests/fm-watch-inbox-meta.test.sh 398
+tests/fm-watch-meta-index.test.sh 2703
 tests/fm-watch-recovery-loop.test.sh 61204
 tests/fm-watch-signal-gate.test.sh 160000
 tests/fm-watch-triage-busy.test.sh 197650
@@ -1746,7 +1759,7 @@ families_for_changed_path() {
       printf '%s\n' "__script__:fm-backend-t3code.test.sh"
       ;;
     bin/fm-wake*|bin/fm-inactive-reconcile.sh|\
-    bin/fm-daemon*|bin/fm-turnend-guard*|bin/fm-guard.sh)
+    bin/fm-daemon*|bin/fm-turnend-guard*|bin/fm-guard.sh|bin/fm-progress-sweep.sh)
       printf '%s\n' watcher-wake-lock
       ;;
     bin/fm-afk*)
@@ -1807,6 +1820,7 @@ families_for_changed_path() {
       printf '%s\n' "__script__:fm-quota-choose.test.sh"
       printf '%s\n' "__script__:fm-dispatch-resolve.test.sh"
       printf '%s\n' "__script__:fm-claude-account-quota.test.sh"
+      printf '%s\n' "__script__:fm-codex-account-quota.test.sh"
       ;;
     bin/fm-procevent-quota.sh)
       printf '%s\n' "__script__:fm-procevent-quota.test.sh"
@@ -1816,6 +1830,13 @@ families_for_changed_path() {
       ;;
     bin/fm-claude-account-quota.sh)
       printf '%s\n' "__script__:fm-claude-account-quota.test.sh"
+      ;;
+    bin/fm-codex-account-quota.sh)
+      printf '%s\n' "__script__:fm-codex-account-quota.test.sh"
+      ;;
+    bin/fm-account-quota-lib.sh)
+      printf '%s\n' "__script__:fm-claude-account-quota.test.sh"
+      printf '%s\n' "__script__:fm-codex-account-quota.test.sh"
       ;;
     bin/fm-dispatch-resolve.sh)
       printf '%s\n' "__script__:fm-dispatch-resolve.test.sh"
@@ -1832,10 +1853,12 @@ families_for_changed_path() {
       printf '%s\n' "__script__:fm-lane-capacity-integration.test.sh"
       ;;
     bin/fm-env-lib.sh)
-      # The one .env accessor, sourced by bin/fm-x-lib.sh (Relay token) and
-      # bin/fm-dispatch-resolve.sh (TYPESAFE_API_KEY).
+      # The one .env accessor, sourced by bin/fm-x-lib.sh (Relay token),
+      # bin/fm-dispatch-resolve.sh (TYPESAFE_API_KEY), and
+      # bin/fm-mail-check.sh (FM_MAIL_CHECK_BUDGET).
       printf '%s\n' pr-forge
       printf '%s\n' "__script__:fm-dispatch-resolve.test.sh"
+      printf '%s\n' "__script__:fm-mail-check.test.sh"
       ;;
     .pi/extensions/fm-primary-read-repetition.ts|.pi/extensions/lib/fm-primary-read-repetition-policy.ts|tests/fixtures/fm-read-repetition-sdk.mjs|tests/fixtures/fm-read-repetition-live.mjs)
       printf '%s\n' __script__:fm-read-repetition.test.sh
@@ -1880,10 +1903,12 @@ families_for_changed_path() {
       printf '%s\n' live-harness-optin
       ;;
     .claude/mods/firstmate-calm/*|.pi/extensions/lib/fm-calm-working-ship.ts|\
-    .pi/extensions/lib/fm-calm-working-ship-sprite.ts)
-      # The Claude Code Calm mod and the sprite core it shares with the Pi Calm
-      # extension: the portable Node checks, the Pi suites that draw the shared
-      # sprite, the Pi typecheck, and the Claude-dependent guards.
+    .pi/extensions/lib/fm-calm-working-ship-sprite.ts|\
+    .pi/extensions/lib/fm-calm-working-spaceship.ts)
+      # The Claude Code Calm mod, the sprite core it shares with the Pi Calm
+      # extension, and the Pi-only spaceship variant: the portable Node checks, the
+      # Pi suites that draw the shared sprite and the banner, the Pi typecheck, and
+      # the Claude-dependent guards.
       printf '%s\n' __script__:fm-calm-claude-mod.test.sh
       printf '%s\n' __script__:fm-calm-pi-extension.test.sh
       printf '%s\n' __script__:fm-pi-primary-types.test.sh

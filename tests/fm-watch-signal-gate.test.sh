@@ -5,8 +5,8 @@
 # ledger have all stayed unchanged for a poll, the watcher stops re-reading
 # them. These tests pin both halves with a real fm-watch.sh:
 #   1. The gate engages: a settled, already-reported file is skipped on some
-#      polls but never on two in a row (counted through the od calls the status
-#      signature makes).
+#      polls but never on two in a row (counted through the path-state stat call
+#      every status signature makes, so once per full read).
 #   2. It still wakes: an append, a same-size replacement, a deleted seen
 #      marker, and a touched turn-ended file each wake the watcher on the
 #      next poll, exactly as without the gate.
@@ -21,7 +21,14 @@ set -u
 
 TMP_ROOT=$(fm_test_tmproot fm-watch-signal-gate)
 TMP_ROOT=$(cd "$TMP_ROOT" && pwd)
-REAL_OD=$(type -P od) || { echo 'skip: no od'; exit 0; }
+REAL_STAT=$(type -P stat) || { echo 'skip: no stat'; exit 0; }
+# On Darwin the status signature calls /usr/bin/stat by absolute path, which no
+# PATH shim can see, so the read-count assertions run on Linux only.
+READS_COUNTED=1
+if [ "$(uname)" = Darwin ]; then
+  READS_COUNTED=0
+  echo '# skip: read-count assertions on Darwin (the counted stat call is made by absolute path there, so the shim cannot see it)'
+fi
 REAL_SLEEP=$(type -P sleep) || { echo 'skip: no sleep'; exit 0; }
 WATCH_PID=
 trap 'if [ -n "$WATCH_PID" ]; then kill "$WATCH_PID" 2>/dev/null || true; wait "$WATCH_PID" 2>/dev/null || true; fi; fm_test_cleanup' EXIT
@@ -31,7 +38,9 @@ file_sig() { # <file> -> size:mtime, the turn-ended signature
 }
 
 # A home with one reported status file and one reported turn-ended file whose
-# inputs have settled, plus an od shim that counts calls.
+# inputs have settled, plus a stat shim that counts full reads: the status
+# signature's path-state call (stat -c %F:%f on a .status file) is made only by
+# a read, and every read of a status file makes it.
 setup_case() { # <name>
   local dir
   dir=$(make_case "$1")
@@ -40,13 +49,13 @@ setup_case() { # <name>
   : > "$dir/state/t1.turn-ended"
   prime_status_seen "$dir/state" "$dir/state/t1.status"
   file_sig "$dir/state/t1.turn-ended" > "$dir/state/.seen-t1_turn-ended"
-  cat > "$dir/fakebin/od" <<SH
+  cat > "$dir/fakebin/stat" <<SH
 #!/usr/bin/env bash
-printf 'x\n' >> "$dir/od.log"
-exec "$REAL_OD" "\$@"
+case "\$*" in *'%F:%f'*.status) printf 'x\n' >> "$dir/read.log" ;; esac
+exec "$REAL_STAT" "\$@"
 SH
-  chmod +x "$dir/fakebin/od"
-  : > "$dir/od.log"
+  chmod +x "$dir/fakebin/stat"
+  : > "$dir/read.log"
   # The gate trusts only inputs whose times are at least two seconds old.
   sleep 3
 }
@@ -100,9 +109,9 @@ wait_poll_sleep() { # <n>
   [ "$(poll_sleeps)" -ge "$1" ] || fail "the watcher never started poll sleep $1: $(cat "$CASE/sleep.log")"
 }
 
-od_calls() { wc -l < "$CASE/od.log" | tr -d ' '; }
+read_calls() { wc -l < "$CASE/read.log" | tr -d ' '; }
 
-# Sample the od count as each poll sleep starts, from poll 2 on, and compare
+# Sample the read count as each poll sleep starts, from poll 2 on, and compare
 # only samples taken exactly one poll apart (a sampler that fell behind a poll
 # discards that window). Across those windows require at least one poll that
 # read nothing (the gate skipped the settled file) and no two such windows in
@@ -113,11 +122,13 @@ assert_gate_engaged() { # <label>
   local n=2 p prev='' prev_p=0 cur skips=0 run=0 windows=0
   while [ "$windows" -lt 3 ] && [ "$n" -le 12 ]; do
     wait_poll_sleep "$n"
-    cur=$(od_calls)
+    cur=$(read_calls)
     p=$(poll_sleeps)
     if [ -n "$prev" ] && [ "$p" -eq $((prev_p + 1)) ]; then
       windows=$((windows + 1))
-      if [ "$cur" = "$prev" ]; then
+      if [ "$READS_COUNTED" = 0 ]; then
+        :
+      elif [ "$cur" = "$prev" ]; then
         skips=$((skips + 1))
         run=$((run + 1))
         [ "$run" -lt 2 ] || fail "$1: a settled file was skipped on two polls in a row"
@@ -131,9 +142,9 @@ assert_gate_engaged() { # <label>
     prev_p=$p
     n=$((p + 1))
   done
-  [ "$cur" -gt 0 ] || fail "$1: the watcher never read the status signature"
+  [ "$READS_COUNTED" = 0 ] || [ "$cur" -gt 0 ] || fail "$1: the watcher never read the status signature"
   [ "$windows" -ge 3 ] || fail "$1: too few one-poll windows to judge the gate"
-  [ "$skips" -gt 0 ] || fail "$1: settled files were re-read every poll"
+  [ "$READS_COUNTED" = 0 ] || [ "$skips" -gt 0 ] || fail "$1: settled files were re-read every poll"
 }
 
 # The watcher must exit with a signal wake naming <file> within a few polls.
