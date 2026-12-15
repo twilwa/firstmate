@@ -1,0 +1,13 @@
+$ FM_HOME=parent fm-wake-drain.sh   # the parent reads its channel (real main drain)
+  | OPEN DECISIONS (still open, folded from the durable status logs - not just the latest line):
+  | mate [key=fmt] needs-decision: which export format?
+  | OPEN DECISIONS: close one by answering it: bin/fm-send.sh <task> --resolve-key <key> '<answer>'
+  | OPEN DECISIONS: <key> is the [key=...] printed before the verb; a token inside a note is prose, not a key.
+--- parent then stalls: a 25-minute-old unhandled queue row
+$ fm-silence-check.sh mate
+  -> exit 0
+RESULT S8-read-escalation-not-pushed: PASS (pushes=0)
+--- control: a NEW unread blocker appended after the drain is pushed
+  -> exit 0
+RESULT S8-control-unread-pushed: PASS (pushes=1)
+Firstmate the platform mate raised something for you at 2026-12-15 18:45 UTC (18 minutes ago), and it is still unread: it reports to Firstmate parent, which has not handled anything since 2026-12-15 18:38 UTC. Open the session of Firstmate parent and restart it if it does not respond.

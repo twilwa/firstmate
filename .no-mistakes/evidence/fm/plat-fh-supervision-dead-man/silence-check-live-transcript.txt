@@ -1,0 +1,92 @@
+=== S1: unread keyless needs-decision under a silent, never-opted-in parent is pushed once; parent state untouched
+$ fm-silence-check.sh s1-mate 
+  -> exit 0
+$ fm-silence-check.sh s1-mate 
+  -> exit 0
+--- pushed alert(s):
+Firstmate the platform mate raised something for you at 2026-12-15 18:42 UTC (20 minutes ago), and it is still unread: it reports to Firstmate s1-parent, which has not handled anything since 2026-12-15 18:37 UTC. Open the session of Firstmate s1-parent and restart it if it does not respond.
+RESULT S1-once: PASS (pushes=1)
+RESULT S1-no-escalation-text: PASS
+RESULT S1-parent-state-unchanged: PASS
+backlog.md
+silence holds filed in healthy mate: 0
+--- parent recovers (queue drained), then stalls again
+$ fm-silence-check.sh s1-mate 
+  -> exit 0
+$ fm-silence-check.sh s1-mate 
+  -> exit 0
+RESULT S1-new-stall-pushes-again: PASS (pushes=2)
+
+=== S2a: keyless needs-decision answered by resolved [key=default] -> no push
+$ fm-silence-check.sh s2a-mate 
+  -> exit 0
+RESULT S2a: PASS (pushes=0)
+=== S2b: keyless needs-decision followed by a keyless done: (does not close) -> push
+$ fm-silence-check.sh s2b-mate 
+  -> exit 0
+RESULT S2b: PASS (pushes=1)
+=== S2c: unread keyless failed: -> push
+$ fm-silence-check.sh s2c-mate 
+  -> exit 0
+RESULT S2c: PASS (pushes=1)
+=== S2d: failed [key=x] then resolved [key=x] -> no push
+$ fm-silence-check.sh s2d-mate 
+  -> exit 0
+RESULT S2d: PASS (pushes=0)
+=== S2e: blocked deferred by a future [until=] date -> no push
+$ fm-silence-check.sh s2e-mate 
+  -> exit 0
+RESULT S2e: PASS (pushes=0)
+=== S2f: escalation younger than the 15-minute window -> no push
+$ fm-silence-check.sh s2f-mate 
+  -> exit 0
+RESULT S2f: PASS (pushes=0)
+
+=== S3: same unread escalation but parent NOT silent (fresh beat, no stale queue) -> no push
+$ fm-silence-check.sh s3-mate 
+  -> exit 0
+RESULT S3: PASS (pushes=0)
+
+=== S4: parent opted in with its own channel and is listed in the same run -> one push for the stall, from the parent
+$ fm-silence-check.sh s4-mate s4-parent 
+  -> exit 0
+--- parent push:
+Firstmate s4-parent has not handled anything since 2026-12-15 18:37 UTC (25 minutes): a notification has been waiting unhandled. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+RESULT S4-parent-pushed: PASS (pushes=1)
+RESULT S4-mate-stays-quiet: PASS (pushes=0)
+
+=== S5: a silent home whose hold cannot be filed (tasks-axi broken) still pushes first, exactly once across retries
+$ fm-silence-check.sh s5 
+fm-captain-hold: compatible tasks-axi is required
+the build box: could not choose a task for the held call; retrying next run
+  -> exit 1
+RESULT S5-pushed-while-hold-fails: PASS (pushes=1)
+$ fm-silence-check.sh s5 
+fm-captain-hold: compatible tasks-axi is required
+the build box: could not choose a task for the held call; retrying next run
+  -> exit 1
+$ fm-silence-check.sh s5 
+  -> exit 0
+--- alert:
+Firstmate the build box has not handled anything since 2026-12-15 18:42 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+--- holds filed:
+silence-1797361381
+RESULT S5-no-repush-on-retry: PASS (pushes=1)
+
+=== S6: secondmate with no channel of its own pushes its own silence through its parent's channel
+$ fm-silence-check.sh s6-mate 
+  -> exit 0
+Firstmate the platform mate has not handled anything since 2026-12-15 18:43 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+RESULT S6: PASS (pushes=1)
+
+=== S7: no channel in the secondmate or its parent: dry run says so; real run with unread escalation fails loudly
+$ fm-silence-check.sh --dry-run s7-mate 
+the platform mate: no push channel here or in its parent, so its alerts reach only the two homes' held calls
+the platform mate: healthy
+the platform mate: would push: Firstmate the platform mate raised something for you at 2026-12-15 18:43 UTC (20 minutes ago), and it is still unread: it reports to Firstmate s7-parent, which has not handled anything since 2026-12-15 18:38 UTC. Open the session of Firstmate s7-parent and restart it if it does not respond.
+the platform mate: the hold owner can file here
+  -> exit 0
+$ fm-silence-check.sh s7-mate 
+the platform mate: its escalation is unread and no push channel is configured here or in its parent
+  -> exit 1
+RESULT S7-real-run-fails: PASS

@@ -1,0 +1,34 @@
+1..1
+### host pid=3685928 arm pid=3686468; freezing the arm with SIGSTOP (stands in for an arm starved on a memory-starved host)
+### the park clock reaches its 60s bound
+### host still alive (held in cleanup by the stuck arm): yes
+### host.out (what the owner reads) while the arm is still stopped:
+    supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+### state/.supervision-boundary-pending (durable record written before cleanup):
+    1797361619	host-3685928-1797361617
+    supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+### last rows of state/.supervision-host.log:
+    1797361618	start	gen=host-3685928-1797361617	primary=claude
+    1797361619	boundary	after 60s
+    1797361619	step	retire-arm
+### the owner's hook timeout ends the host mid-retire (SIGKILL), arm resumed
+### main's next drain: FM_HOME=<lab home> bin/fm-wake-drain.sh
+    BOUNDARY PENDING (the supervision host ended its park at 2026-12-15 19:06 UTC and no finished cleanup is recorded, so this close may not have reached you, and this home may have gone unwatched since then):
+    supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+    BOUNDARY PENDING: handle the queued wakes as usual and end the turn; presented once
+    WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 3686517.1797361619.eGs6hP
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ●  WATCHER DOWN - SUPERVISION IS OFF
+    ●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+    ●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+    ●  This is a supervision warning only; the guarded operation WILL still run.
+    ●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+    ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+### pending record after first drain: removed
+### main's second drain:
+    WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 3686517.1797361619.eGs6hP
+    WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+RESULT first drain presents BOUNDARY PENDING: PASS
+RESULT second drain does not present it again: PASS
+ok - evidence: stuck-arm boundary close transcript
+FM_TEST_COMPLETE

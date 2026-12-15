@@ -1,0 +1,18 @@
+$ systemd-analyze --user verify fmsilence.slice fm-silence-check.service fm-silence-check.timer
+exit=0
+
+Declared resource properties in the verified units:
+-- fmsilence.slice
+MemoryMin=256M
+CPUWeight=1000
+IOWeight=1000
+-- fm-silence-check.service
+Slice=fmsilence.slice
+MemoryMin=256M
+TimeoutStartSec=4min
+
+--- control: the same verifier on a slice with a misspelled key
+/tmp/nm-drv/units/bad.slice:13: Unknown key name 'MemoryMinn' in section 'Slice', ignoring.
+exit=0
+
+NOTE: systemd-analyze verify exits 0 even for the misspelled key, so the evidence is that the shipped units produce no diagnostics at all (empty output above), while the control slice produces one. This proves the units parse and place the service in fmsilence.slice with a 256M MemoryMin floor; it does not prove the floor protects anything on a starved host (the units were not installed).
