@@ -3,10 +3,16 @@
 # Each listed home must also opt in with its own config/silence-alert.
 # Set PATH so it resolves tasks-axi and jq; the user manager does not use your
 # shell's PATH.
+# To keep the check running while your whole user slice is starved, install it in
+# the system manager instead (docs/silence-alert.md "Surviving a starved host").
 [Unit]
 Description=Firstmate silence check
 
 [Service]
 Type=oneshot
+Slice=fmsilence.slice
+MemoryMin=256M
+# A run that hangs would otherwise stop the timer from starting another.
+TimeoutStartSec=4min
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/firstmate/bin/fm-silence-check.sh %h/firstmate

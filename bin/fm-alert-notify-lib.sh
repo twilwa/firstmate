@@ -6,7 +6,8 @@
 # pane, or multiplexer status line. Callers: the away-mode wedge alarm
 # (bin/fm-supervise-daemon.sh) and the silence check (bin/fm-silence-check.sh).
 # Every channel is best-effort: a missing, failing, or hung channel logs and is
-# skipped, and fm_alert_notify always returns 0.
+# skipped. fm_alert_notify returns 0 when at least one channel took the alert, 1
+# when none did, and 2 when `off` turned the alert off.
 #
 # Channel directives, one per non-empty, non-comment line of a caller's config:
 #   off              disable the active alert entirely, regardless of position
@@ -185,31 +186,31 @@ fm_alert_emit() {  # <channel> <summary> [cmd]
   esac
 }
 
-# Fire every directive on stdin, best-effort; always returns 0. Any `off`
+# Fire every directive on stdin, best-effort (header: return codes). Any `off`
 # disables the alert regardless of position. FM_ALERT_EXTRA_CHANNELS names the
 # space-separated extra channel names the caller's fm_alert_emit_extra owns.
 fm_alert_notify() {  # <summary>; directives on stdin
-  local summary=$1 ch
+  local summary=$1 ch sent=1
   local -a channels=()
   while IFS= read -r ch; do
     [ -n "$ch" ] || continue
     channels+=("$ch")
   done
   for ch in ${channels[@]+"${channels[@]}"}; do
-    [ "$ch" = off ] && return 0
+    [ "$ch" = off ] && return 2
   done
   for ch in ${channels[@]+"${channels[@]}"}; do
     case "$ch" in auto|default) ch=$(fm_alert_platform_default) ;; esac
     case "$ch" in
       '') fm_alert_log "$FM_ALERT_LOG_PREFIX: no OS-level alert channel on $(uname)${FM_ALERT_NO_CHANNEL_NOTE:-}" ;;
-      osascript|herdr) fm_alert_emit "$ch" "$summary" || true ;;
-      command:*) fm_alert_emit command "$summary" "${ch#command:}" || true ;;
+      osascript|herdr) ! fm_alert_emit "$ch" "$summary" || sent=0 ;;
+      command:*) ! fm_alert_emit command "$summary" "${ch#command:}" || sent=0 ;;
       *)
         case " ${FM_ALERT_EXTRA_CHANNELS:-} " in
-          *" $ch "*) fm_alert_emit "$ch" "$summary" || true ;;
+          *" $ch "*) ! fm_alert_emit "$ch" "$summary" || sent=0 ;;
           *) fm_alert_log "$FM_ALERT_LOG_PREFIX: unrecognized active-alert channel directive (redacted)${FM_ALERT_UNRECOGNIZED_NOTE:-}" ;;
         esac ;;
     esac
   done
-  return 0
+  return "$sent"
 }

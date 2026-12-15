@@ -5,7 +5,11 @@
 # informational status lines, latest captain-facing statuses not covered by a
 # newer branch outcome, OPEN DECISIONS, captain-call record divergence, and on
 # a supervision-host home the supervision session's new and unprocessed
-# outcomes (BRANCH OUTCOMES), then assert liveness.
+# outcomes (BRANCH OUTCOMES), then assert liveness. A main drain also prints,
+# once, the last park-boundary close (BOUNDARY PENDING;
+# bin/fm-supervision-host.sh "THE PARK BOUNDARY"), unless
+# FM_WAKE_DRAIN_ROWS_ONLY=1 says the caller relays only wake rows, as the away
+# daemon does: that drain leaves the close for main's own.
 #
 # Keep sequence-bound row consumption independent from generation-bound episode
 # retirement; docs/watcher-continuity.md owns the recovery contract.
@@ -816,6 +820,31 @@ print_status_sections() {
   rm -f -- "$prepared"
 }
 
+# A park boundary close no main drain has presented: its owner may never have
+# delivered it (bin/fm-supervision-host.sh, THE PARK BOUNDARY, owns the record).
+# Presented to main once; its wakes stay in the queue either way. The lock makes
+# a second drain skip a close the first is presenting, and the record goes only
+# after it printed, so a drain that dies midway leaves it for the next.
+print_boundary_pending_section() {
+  local lock="$STATE/.supervision-boundary-pending.lock" rc=0
+  [ "$ACTOR" = main ] && [ "${FM_WAKE_DRAIN_ROWS_ONLY:-}" != 1 ] && [ -f "$STATE/.supervision-boundary-pending" ] || return 0
+  fm_lock_try_acquire "$lock" || return 0
+  present_boundary_pending "$STATE/.supervision-boundary-pending" || rc=1
+  fm_lock_release "$lock"
+  return "$rc"
+}
+
+present_boundary_pending() {  # <record>
+  local pending=$1 epoch at
+  [ -f "$pending" ] && [ ! -L "$pending" ] || return 0
+  epoch=$(sed -n '1s/	.*//p' "$pending")
+  at=$(date -u -d "@$epoch" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -r "$epoch" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || printf 'an unknown time')
+  printf 'BOUNDARY PENDING (the supervision host ended its park at %s; if its close below never reached you, this home may have gone unwatched since then):\n' "$at" \
+    && sed '1d' "$pending" \
+    && printf 'BOUNDARY PENDING: handle the queued wakes as usual and end the turn; presented once\n' \
+    && rm -f -- "$pending"
+}
+
 print_status_presentation() {  # [<deduped-raw-rows>]
   local rows=${1:-} lock="$STATE/.status-presentation-lock" snapshot annotation_manifest fully_presented='' rc=0
   local lock_rc holder_pid
@@ -1038,6 +1067,7 @@ if [ ! -s "$FM_WAKE_QUEUE" ]; then
   esac
   fm_lock_release "$FM_WAKE_QUEUE_LOCK"
   DRAIN_LOCK_HELD=false
+  print_boundary_pending_section || true
   (print_status_presentation) || true
   print_branch_outcomes_section || BRANCH_OUTCOMES_RC=1
   if [ "$RECOVERY_ACK_REQUIRED" = true ]; then
@@ -1060,6 +1090,7 @@ if [ "$ACTOR" = main ]; then
     print_branch_held_notice
     fm_lock_release "$FM_WAKE_QUEUE_LOCK"
     DRAIN_LOCK_HELD=false
+    print_boundary_pending_section || true
     (print_status_presentation) || true
     print_branch_outcomes_section || BRANCH_OUTCOMES_RC=1
     assert_watcher_liveness
@@ -1127,6 +1158,7 @@ fi
 fm_lock_release "$FM_WAKE_QUEUE_LOCK"
 DRAIN_LOCK_HELD=false
 
+print_boundary_pending_section || true
 (print_status_presentation "$RAW_ROWS") || true
 print_branch_outcomes_section || BRANCH_OUTCOMES_RC=1
 assert_watcher_liveness

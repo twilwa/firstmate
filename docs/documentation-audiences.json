@@ -438,6 +438,10 @@
       "audience": "operator-example"
     },
     {
+      "path": "docs/examples/fmsilence.slice",
+      "audience": "operator-example"
+    },
+    {
       "path": "docs/fm-test-isolation-proof.md",
       "audience": "maintainer-verification"
     },

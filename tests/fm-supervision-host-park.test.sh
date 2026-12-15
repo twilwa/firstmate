@@ -277,13 +277,183 @@ test_park_boundary_ends_the_park_before_the_hook_timeout() {
   wait_until 150 host_exited "$home" || fail "boundary: the host did not end its park"
   assert_re '^supervision-host: cycle boundary - ' "$home/host.out" "the park boundary must reach main as a host line"
   watcher_live "$home" && fail "the park boundary left the watcher running"
+  [ "$(grep -c '^supervision-host: cycle boundary - ' "$home/host.out")" -eq 1 ] || fail "the boundary line must be printed once: $(cat "$home/host.out")"
   [ ! -e "$home/state/.supervision-handoff-pending" ] || fail "the absent opt-in changed the default boundary"
   token=$(cat "$home/state/.watcher-down")
   case "$token" in
     pending:downtime:*|announced:downtime:*) ;;
     *) fail "the park boundary must publish downtime for the owner's rewake, got: $token" ;;
   esac
+  # A finished cleanup does not prove main read the close: only its drain does.
+  assert_contains "$(FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "BOUNDARY PENDING" \
+    "a boundary whose host exited normally must still be pending until main's drain"
+  assert_not_contains "$(FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "BOUNDARY PENDING" \
+    "a presented boundary must not be presented again"
   pass "host: the park ends itself with a boundary wake and a stopped watcher"
+}
+
+
+# The close must outlive a retire that never finishes: an arm that cannot act on
+# TERM holds the cleanup, and an owner's hook timeout can end the host there
+# (issue #96). A stopped real arm stands in for one starved by the host.
+test_a_stuck_arm_cannot_swallow_the_boundary_close() {
+  local home arm host drained
+  home=$(make_home boundary-stuck attended)
+  FM_SUPERVISION_HOST_PARK_SECONDS=60 FM_TEST_SUPERVISION_HOST_CLOCK="$home/park-clock" start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "boundary-stuck: the host never started a watcher cycle"
+  arm=$(awk -F '\t' '$1 == "arm" { print $2; exit }' "$home/state/.supervision-host")
+  host=$(awk -F '\t' '$1 == "host" { print $2; exit }' "$home/state/.supervision-host")
+  kill -STOP "$arm" || fail "boundary-stuck: fixture could not stop the arm"
+  echo 60 > "$home/park-clock"
+  wait_until 60 grep -q '^supervision-host: cycle boundary - ' "$home/host.out" \
+    || fail "the boundary line waited for the stuck arm: $(cat "$home/host.out" "$home/state/.supervision-host.log")"
+  host_exited "$home" && fail "boundary-stuck: fixture: the stopped arm did not hold the retire"
+  tail -n 1 "$home/state/.supervision-host.log" > "$home/last-row"
+  assert_re '^[0-9]+	step	retire-arm$' "$home/last-row" "the log must name the cleanup step the host is held in"
+  # The owner's hook timeout ends the host mid-retire.
+  kill -KILL "$host" || fail "boundary-stuck: fixture could not kill the host"
+  kill -CONT "$arm" 2>/dev/null || true
+  wait_until 60 host_exited "$home" || fail "boundary-stuck: the killed host did not exit"
+  drained=$(FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" 2>&1)
+  assert_contains "$drained" "BOUNDARY PENDING" "the next drain must present a boundary close its host never finished"
+  assert_contains "$drained" "supervision-host: cycle boundary - " "the presented boundary must carry the close"
+  drained=$(FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" 2>&1)
+  assert_not_contains "$drained" "BOUNDARY PENDING" "a presented boundary must not be presented again"
+  pass "host: a stuck arm cannot swallow the boundary close, and the next drain presents it once"
+}
+
+
+# The opt-in hand-back retires the arm too, so the close comes before it as well.
+test_a_stuck_arm_cannot_hold_the_close_of_an_acknowledged_hand_back() {
+  local home arm
+  home=$(make_home boundary-ack-stuck attended claude)
+  : > "$home/config/supervision-handoff-ack"
+  FM_SUPERVISION_HOST_PARK_SECONDS=60 FM_TEST_SUPERVISION_HOST_CLOCK="$home/park-clock" start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "boundary-ack-stuck: the host never started a watcher cycle"
+  arm=$(awk -F '\t' '$1 == "arm" { print $2; exit }' "$home/state/.supervision-host")
+  kill -STOP "$arm" || fail "boundary-ack-stuck: fixture could not stop the arm"
+  echo 60 > "$home/park-clock"
+  wait_until 60 grep -q '^supervision-host: cycle boundary - ' "$home/host.out" \
+    || { kill -CONT "$arm" 2>/dev/null; fail "the close waited for the hand-back: $(cat "$home/host.out" "$home/state/.supervision-host.log")"; }
+  host_exited "$home" && fail "boundary-ack-stuck: fixture: the stopped arm did not hold the hand-back"
+  kill -CONT "$arm" 2>/dev/null || true
+  wait_until_deadline 90 host_exited "$home" || fail "boundary-ack-stuck: the host did not finish its hand-back"
+  [ -f "$home/state/.supervision-handoff-pending" ] || fail "boundary-ack-stuck: fixture: the hand-back was not the acknowledged one"
+  [ "$(grep -c '^supervision-host: cycle boundary - ' "$home/host.out")" -eq 1 ] || fail "the boundary line must be printed once: $(cat "$home/host.out")"
+  stop_home_processes "$home"
+  pass "host: a stuck arm cannot hold the close of an acknowledged hand-back"
+}
+
+# A close that could not be recorded has only the host's output left to reach
+# main by, so that output says so.
+test_an_unrecorded_boundary_close_says_so() {
+  local home
+  home=$(make_home boundary-unrecorded attended)
+  FM_SUPERVISION_HOST_PARK_SECONDS=60 FM_TEST_SUPERVISION_HOST_CLOCK="$home/park-clock" start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "boundary-unrecorded: the host never started a watcher cycle"
+  # A directory in the record's place refuses the write for any user.
+  mkdir -p "$home/state/.supervision-boundary-pending/occupied"
+  echo 60 > "$home/park-clock"
+  wait_until 150 host_exited "$home" || fail "boundary-unrecorded: the host did not end its park"
+  assert_re '^supervision-host: the boundary close could not be recorded' "$home/host.out" "a failed record must reach main"
+  assert_re '^supervision-host: cycle boundary - ' "$home/host.out" "a failed record must not hold back the close"
+  assert_re '	boundary-unrecorded$' "$home/state/.supervision-host.log" "a failed record must be logged"
+  pass "host: a boundary close that could not be recorded says so"
+}
+
+# Records a close as the host does, through a real park.
+make_pending_boundary() {  # <name>; sets BOUNDARY_HOME
+  BOUNDARY_HOME=$(make_home "$1" attended)
+  FM_SUPERVISION_HOST_PARK_SECONDS=60 FM_TEST_SUPERVISION_HOST_CLOCK="$BOUNDARY_HOME/park-clock" start_host "$BOUNDARY_HOME"
+  wait_until 150 watcher_live "$BOUNDARY_HOME" || fail "$1: the host never started a watcher cycle"
+  echo 60 > "$BOUNDARY_HOME/park-clock"
+  wait_until 150 host_exited "$BOUNDARY_HOME" || fail "$1: the host did not end its park"
+}
+
+# The away daemon drains as main but relays only wake rows.
+test_the_away_daemons_drain_leaves_the_boundary_close_for_main() {
+  make_pending_boundary boundary-daemon
+  FM_HOME="$BOUNDARY_HOME" PATH="$BOUNDARY_HOME/fakebin:$PATH" bash -c '
+    . "$1/bin/fm-supervise-daemon.sh"
+    handle_wake() { :; }
+    handle_durable_wakes heartbeat "$2/state"
+  ' _ "$ROOT" "$BOUNDARY_HOME" > "$BOUNDARY_HOME/daemon.out" 2>&1
+  assert_not_contains "$(cat "$BOUNDARY_HOME/daemon.out")" "BOUNDARY PENDING" "fixture: the daemon relayed the close after all"
+  assert_contains "$(FM_HOME="$BOUNDARY_HOME" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "BOUNDARY PENDING" \
+    "the away daemon's drain consumed a close main never saw"
+  pass "drain: the away daemon leaves a pending boundary close for main"
+}
+
+# Two drains at once present the close once: the second finds it claimed.
+test_concurrent_drains_present_the_boundary_close_once() {
+  local first real_date
+  make_pending_boundary boundary-concurrent
+  # Presenting formats the close's time, so a held clock keeps the first drain
+  # between finding the record and removing it while the second runs.
+  real_date=$(type -P date)
+  printf '#!/bin/sh\ncase "$*" in *"%%H:%%M UTC"*) : > %q; while [ ! -e %q ]; do sleep 0.1; done ;; esac\nexec %q "$@"\n' \
+    "$BOUNDARY_HOME/date-held" "$BOUNDARY_HOME/date-release" "$real_date" > "$BOUNDARY_HOME/fakebin/date"
+  chmod +x "$BOUNDARY_HOME/fakebin/date"
+  PATH="$BOUNDARY_HOME/fakebin:$PATH" FM_HOME="$BOUNDARY_HOME" "$ROOT/bin/fm-wake-drain.sh" > "$BOUNDARY_HOME/drain.1" 2>&1 &
+  first=$!
+  wait_until 150 test -e "$BOUNDARY_HOME/date-held" || fail "fixture: the first drain never began presenting: $(cat "$BOUNDARY_HOME/drain.1")"
+  FM_HOME="$BOUNDARY_HOME" "$ROOT/bin/fm-wake-drain.sh" > "$BOUNDARY_HOME/drain.2" 2>&1
+  : > "$BOUNDARY_HOME/date-release"
+  wait "$first"
+  assert_contains "$(cat "$BOUNDARY_HOME/drain.1")" "BOUNDARY PENDING" "the drain that claimed the close did not present it"
+  assert_not_contains "$(cat "$BOUNDARY_HOME/drain.2")" "BOUNDARY PENDING" "a second drain presented a close the first was presenting"
+  pass "drain: concurrent drains present a pending boundary close once"
+}
+
+pid_gone() { ! kill -0 "$1" 2>/dev/null; }
+
+# The same record must outlive a TERM, which runs the host's own cleanup, and an
+# owner that died first, so nobody reads the output of a host that then exits 0.
+test_an_undelivered_boundary_close_stays_for_the_next_drain() {
+  local home arm host how target
+  for how in term owner-gone; do
+    home=$(make_home "boundary-$how" attended)
+    FM_SUPERVISION_HOST_PARK_SECONDS=60 FM_TEST_SUPERVISION_HOST_CLOCK="$home/park-clock" start_host "$home"
+    wait_until 150 watcher_live "$home" || fail "boundary-$how: the host never started a watcher cycle"
+    arm=$(awk -F '\t' '$1 == "arm" { print $2; exit }' "$home/state/.supervision-host")
+    host=$(awk -F '\t' '$1 == "host" { print $2; exit }' "$home/state/.supervision-host")
+    kill -STOP "$arm" || fail "boundary-$how: fixture could not stop the arm"
+    echo 60 > "$home/park-clock"
+    wait_until 60 grep -q '^supervision-host: cycle boundary - ' "$home/host.out" || fail "boundary-$how: no boundary line"
+    if [ "$how" = term ]; then
+      kill -TERM "$host" || fail "boundary-term: fixture could not signal the host"
+    else
+      target=$(tail -n 1 "$home/claude-pids")
+      kill -KILL "$target" || fail "boundary-owner-gone: fixture could not kill the owner"
+    fi
+    wait_until_deadline 90 pid_gone "$host" || fail "boundary-$how: the host did not exit"
+    kill -CONT "$arm" 2>/dev/null || true
+    assert_contains "$(FM_HOME="$home" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "BOUNDARY PENDING" \
+      "the next drain must present a close nobody delivered ($how)"
+  done
+  pass "host: a boundary close survives a terminated host and a dead owner until the next drain"
+}
+
+
+# A host held by a call it makes after a close must leave that call as the last
+# row of its log (issue #96: two hosts logged nothing after their close).
+test_a_host_held_after_a_close_logs_the_step_it_is_in() {
+  local home
+  home=$(make_home step-held attended)
+  printf '#!/usr/bin/env bash\n: > %q\nwhile [ ! -e %q ]; do sleep 0.1; done\nexit 1\n' \
+    "$home/node-held" "$home/node-release" > "$home/fakebin/node"
+  chmod +x "$home/fakebin/node"
+  start_host "$home"
+  wait_until 150 watcher_live "$home" || fail "step-held: the host never started a watcher cycle"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until 300 test -e "$home/node-held" || fail "step-held: the eligibility check never ran: $(cat "$home/state/.supervision-host.log")"
+  tail -n 1 "$home/state/.supervision-host.log" > "$home/last-row"
+  assert_re '^[0-9]+	step	attended-acceptor$' "$home/last-row" "the last row must name the held step"
+  assert_re '^[0-9]+	close	signal:' "$home/state/.supervision-host.log" "the close must be logged before the first call it causes"
+  : > "$home/node-release"
+  wait_until_deadline 60 host_exited "$home" || fail "step-held: the released host did not hand its close back"
+  assert_re '^[0-9]+	step-done	attended-acceptor	rc=1$' "$home/state/.supervision-host.log" "a finished step must be logged as done"
+  pass "host: the log names the step a held host is in after a close"
 }
 
 
@@ -691,6 +861,13 @@ fm_test_run \
   test_engine_conversation_the_next_turn_would_not_resume_is_not_compacted \
   test_compaction_abandoned_at_the_park_boundary_is_not_marked_done \
   test_park_boundary_ends_the_park_before_the_hook_timeout \
+  test_a_stuck_arm_cannot_swallow_the_boundary_close \
+  test_a_stuck_arm_cannot_hold_the_close_of_an_acknowledged_hand_back \
+  test_an_unrecorded_boundary_close_says_so \
+  test_the_away_daemons_drain_leaves_the_boundary_close_for_main \
+  test_concurrent_drains_present_the_boundary_close_once \
+  test_an_undelivered_boundary_close_stays_for_the_next_drain \
+  test_a_host_held_after_a_close_logs_the_step_it_is_in \
   test_park_boundary_holds_under_back_to_back_closes \
   test_park_boundary_rechecked_just_before_the_engine_turn \
   test_park_test_clock_requires_the_marker \

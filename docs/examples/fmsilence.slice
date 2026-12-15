@@ -1,0 +1,12 @@
+# Copy to ~/.config/systemd/user/fmsilence.slice beside the service.
+# The name has no dash on purpose: systemd nests fm-x.slice under an
+# unprotected fm.slice, which would void the protection below.
+# docs/silence-alert.md "Surviving a starved host" owns what this protects in a
+# user manager and in the system manager.
+[Unit]
+Description=Protected slice for the Firstmate silence check
+
+[Slice]
+MemoryMin=256M
+CPUWeight=1000
+IOWeight=1000
