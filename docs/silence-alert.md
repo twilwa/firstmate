@@ -27,10 +27,12 @@ For an opted-in secondmate whose parent is on the same machine, the check theref
 It pushes one alert when all of these hold:
 
 - the parent is silent, by the same two conditions as above;
-- the parent's channel holds a decision or blocker from this secondmate that the parent has not read and that is still open, as the parent's own open-decision list would count it;
-- that line is at least 15 minutes old, counted from the latest wording, and no `[until=]` date on it is still in the future.
+- the parent's channel holds a line from this secondmate that the parent has not read, and that line is either:
+  - a decision or blocker that is still open, as the parent's own open-decision list would count it, at least 15 minutes old counted from the latest wording, with no `[until=]` date on it still in the future; or
+  - a `failed:` line at least 15 minutes old.
 
-A `failed:` line opens no decision, so it is not pushed.
+Decisions come from the shared decision fold.
+A `failed:` line opens no decision, so it is pushed as an event of its own: no later line closes it, and it stops counting once the parent has read past it.
 
 The alert names both homes, since when the parent has been silent, and what to do, but never quotes the escalation, whose text is written for another agent.
 One stall is pushed once: a secondmate stays quiet when the parent's own alert was sent during that stall, or when another home in the same timer already reported it.
@@ -92,4 +94,4 @@ An escalation stuck in a silent parent is recorded only after its push was taken
 - A line the parent has read but not acted on is not reported as unread; the parent's open decisions carry it.
 - Restarting the session is left to the owner; the check never touches a session, a watcher, or any other state of the home besides its own records and the hold.
 
-`tests/fm-silence-check.test.sh` covers filing, either condition, an old wake behind newer queue rows, a home that never beat, the not-needed home, one hold per episode, a new task when the need returns, an interrupted filing, the evidence-backed close and its retry when the hold cannot be read, the push, its record-first order, and its independence from the hold, the parent's channel, the unread escalation under a silent parent, records from earlier stalls, failed and turned-off pushes, an unreadable parent binding, the check lock, a home path holding shell syntax, the dry run and its hold-owner probe, and a home that did not opt in.
+`tests/fm-silence-check.test.sh` covers filing, either condition, an old wake behind newer queue rows, a home that never beat, the not-needed home, one hold per episode, a new task when the need returns, an interrupted filing, the evidence-backed close and its retry when the hold cannot be read, the push, its record-first order, and its independence from the hold, the parent's channel, the unread escalation and the unread failure under a silent parent, records from earlier stalls, failed and turned-off pushes, an unreadable parent binding, the check lock, a home path holding shell syntax, the dry run and its hold-owner probe, and a home that did not opt in.

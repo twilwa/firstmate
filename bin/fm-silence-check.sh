@@ -14,11 +14,13 @@
 # the first run that found none (state/.silence-alert-seen).
 #
 # An opted-in secondmate on its parent's machine is also checked for an
-# escalation stuck in a silent parent: a decision on its parent channel
-# (bin/fm-parent-channel-lib.sh) that the shared fold (bin/fm-classify-lib.sh)
-# holds open, at least the window old, past the parent's read position, while
-# the parent is silent by the same conditions. That files no hold, whose only
-# way out is the same parent; it is pushed once per stall, and not at all when
+# escalation stuck in a silent parent: on its parent channel
+# (bin/fm-parent-channel-lib.sh), past the parent's read position and at least
+# the window old, a decision that the shared fold (bin/fm-classify-lib.sh) holds
+# open, or a failed: line, which opens no decision and is pushed as an event of
+# its own, while the parent is silent by the same conditions. That files no
+# hold, whose only way out is the same parent; it is pushed once per stall, and
+# not at all when
 # the parent's own alert or another listed home already reported that stall.
 # state/.silence-alert-parent records a push a channel took, with the parent's
 # read position; it counts only for a silence that began before it was written
@@ -251,8 +253,10 @@ parent_read_position() {  # <status file>
 # and dated as the shared fold (bin/fm-classify-lib.sh) does it, so a changed
 # line dates its key anew and a repeated one does not. A line deferred by an
 # [until=] date still in the future, and the silence check's own holds, are
-# skipped, the latter because that silence has its own push. A line without a
-# time tag is dated by the file. Reads the parent's files and writes nothing.
+# skipped, the latter because that silence has its own push. A failed: line past
+# <read position> counts as an event dated by its own line, with no key, and no
+# later line closes it. A line without a time tag is dated by the file. Reads
+# the parent's files and writes nothing.
 unread_escalation() {  # <parent's status file for this home> <read position>
   local file=$1 line at mtime today until resolve held deferred
   local _FM_FOLD_ACTION _FM_FOLD_KEY _FM_FOLD_VERB _FM_FOLD_NOTE
@@ -265,7 +269,12 @@ unread_escalation() {  # <parent's status file for this home> <read position>
     case "$_FM_FOLD_ACTION" in
       close) printf 'close\t%s\n' "$_FM_FOLD_KEY"; continue ;;
       open) ;;
-      *) continue ;;
+      *)
+        [ "$_FM_FOLD_VERB" = failed ] || continue
+        at=$(status_line_at_epoch "$line") || at=$mtime
+        printf 'failed\t%s\n' "$at"
+        continue
+        ;;
     esac
     case "$_FM_FOLD_KEY" in captain-hold-silence-*) continue ;; esac
     at=$(status_line_at_epoch "$line") || at=$mtime
@@ -273,6 +282,7 @@ unread_escalation() {  # <parent's status file for this home> <read position>
     if _fm_status_until_date "$line" until && [[ "$until" > "$today" ]]; then deferred=1; fi
     printf 'open\t%s\t%s\t%s\t%s %s\n' "$_FM_FOLD_KEY" "$at" "$deferred" "$_FM_FOLD_VERB" "${_FM_FOLD_NOTE//$'\t'/ }"
   done | awk -F '\t' '
+    $1 == "failed" { if (m == "" || $2 + 0 < m + 0) m = $2; next }
     $1 == "close" { delete at[$2]; delete deferred[$2]; delete said[$2]; next }
     { if (!($2 in at) || said[$2] != $5) at[$2] = $3; deferred[$2] = $4; said[$2] = $5 }
     END { for (k in at) if (deferred[k] != 1 && (m == "" || at[k] + 0 < m + 0)) m = at[k]; if (m != "") print m }
