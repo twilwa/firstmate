@@ -14,15 +14,18 @@
 # the first run that found none (state/.silence-alert-seen).
 #
 # An opted-in secondmate on its parent's machine is also checked for an
-# escalation stuck in a silent parent: a needs-decision, blocked, or failed
-# line on its parent channel (bin/fm-parent-channel-lib.sh), at least the window
-# old, past the parent's read position, with no later line closing its key,
-# while the parent is silent by the same conditions. That files no hold, whose
-# only way out is the same parent; it is pushed once per stall, and not at all
-# when the parent's own alert or another listed home already reported that stall
-# (state/.silence-alert-parent, with .silence-alert-parent-seen dating a parent
-# that never beat). The parent need not have opted in and is only read. A run
-# that finds such an escalation with no channel to push it through fails.
+# escalation stuck in a silent parent: a decision on its parent channel
+# (bin/fm-parent-channel-lib.sh) that the shared fold (bin/fm-classify-lib.sh)
+# holds open, at least the window old, past the parent's read position, while
+# the parent is silent by the same conditions. That files no hold, whose only
+# way out is the same parent; it is pushed once per stall, and not at all when
+# the parent's own alert or another listed home already reported that stall.
+# state/.silence-alert-parent records a push a channel took, with the parent's
+# read position; it counts only for a silence that began before it was written
+# and while that position stands. .silence-alert-parent-seen dates a parent that
+# never beat. The parent need not have opted in and is only read. A run that
+# finds such an escalation with no channel to push it through, or a secondmate
+# whose parent binding cannot be read, fails.
 #
 # One silence episode files one captain hold in the affected home through
 # bin/fm-captain-hold.sh, in plain words, under a task id no earlier episode
@@ -41,10 +44,11 @@
 # alert (default: the home directory's name). Every other non-empty,
 # non-comment line is an active-alert channel directive in the grammar of
 # bin/fm-alert-notify-lib.sh (for example command:<cmd>); when any is present,
-# the same plain-words alert is pushed through them at most once per episode,
-# before the hold is filed, so nothing the filing needs can hold it back. The
-# push is recorded before it is sent, so a run stopped mid-send never sends it
-# again, and a send that fails is not retried. A secondmate home with no
+# the same plain-words alert is pushed through them once per episode, before
+# the hold is filed, so nothing the filing needs can hold it back. The attempt
+# is recorded (pushed=sending) before it is sent, so a run stopped mid-send
+# never sends it again; pushed=1 means a channel took it, and one no channel
+# took is retried next run. A secondmate home with no
 # directive uses those in its same-machine parent's file. With no directive in
 # either, the hold is all there is.
 #
@@ -59,7 +63,7 @@
 # a lock only once its recorded owner is gone. A home whose check is already
 # running in another process is skipped, so overlapping timer runs are
 # idempotent. Exit status: 0, or 1 when any home's lock (other than that
-# overlap), hold, push record, escalation push, or close could not be completed
+# overlap), hold, push, push record, parent binding, or close could not be completed
 # (the next run retries).
 set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -112,12 +116,19 @@ home_channels() {  # <home>
   fm_alert_channels "$1/config/silence-alert" | grep -v '^label=' || true
 }
 
-# Sets PARENT_HOME to the parent of a local secondmate home, empty otherwise.
+# Sets PARENT_HOME and PARENT_CHANNEL to the parent of a local secondmate home
+# and that home's status file there, empty for a main home or a remote parent.
+# Non-zero when a secondmate's identity or parent binding cannot be read.
 resolve_parent() {  # <home>
+  local rc=0
   PARENT_HOME=
-  fm_parent_channel_destination "$1" "$1/state" >/dev/null || return 0
+  PARENT_CHANNEL=
+  fm_parent_channel_destination "$1" "$1/state" >/dev/null || rc=$?
+  [ "$rc" -ne 1 ] || return 0
+  [ "$rc" -eq 0 ] || return 1
   [ "$FM_PARENT_CHANNEL_ROUTE" = local ] || return 0
   PARENT_HOME=$FM_SECONDMATE_PARENT_HOME
+  PARENT_CHANNEL="$PARENT_HOME/state/$FM_PARENT_CHANNEL_ID.status"
 }
 
 # Whether the hold owner can file here, without filing: an absent task reads 3.
@@ -145,12 +156,27 @@ record_get() {  # <record> <key>
   sed -n "s/^$2=//p" "$1" 2>/dev/null | head -n 1
 }
 
-record_write() {  # <record> <since> <task> <pushed> <filed>
-  local tmp
-  tmp=$(mktemp "$1.XXXXXX") || return 1
-  printf 'since=%s\ntask=%s\npushed=%s\nfiled=%s\n' "$2" "$3" "$4" "$5" > "$tmp" && mv -f "$tmp" "$1" && return 0
+# Replaces <record> whole, one line per argument, or leaves it as it was.
+record_replace() {  # <record> <line>...
+  local record=$1 tmp
+  shift
+  tmp=$(mktemp "$record.XXXXXX") || return 1
+  printf '%s\n' "$@" > "$tmp" && mv -f "$tmp" "$record" && return 0
   rm -f "$tmp"
   return 1
+}
+
+record_write() {  # <record> <since> <task> <pushed> <filed>
+  record_replace "$1" "since=$2" "task=$3" "pushed=$4" "filed=$5"
+}
+
+# Whether <record> was written during the silence measure_silence last measured.
+# One from an earlier silence can outlive it when no run saw the recovery.
+recorded_in_this_silence() {  # <record>
+  local written
+  written=$(fm_sup_stat_mtime "$1")
+  case "$written" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$written" -ge "$silent_since" ]
 }
 
 # A task id no earlier episode in this home used: an absent task reads 3.
@@ -210,56 +236,69 @@ measure_silence() {  # <state> <seen>
   return 0
 }
 
-# The epoch of this home's oldest escalation that its parent has not read, empty
-# when there is none: a needs-decision, blocked, or failed line past the
-# parent's read position that no later line closed, opened and closed only as
-# the parent's open-decision fold opens and closes them (bin/fm-classify-lib.sh),
-# so a keyless line is the default key and a later done: closes nothing. A line
-# deferred by an [until=] date still in the future, and the silence check's own
-# holds, are skipped, the latter because that silence has its own push. A line
-# without a time tag is dated by the file. Reads the parent's files and writes
-# nothing.
-unread_escalation() {  # <parent's status file for this home>
-  local file=$1 offset shown line key at mtime today until resolve held deferred
-  local _FM_FOLD_ACTION _FM_FOLD_KEY _FM_FOLD_VERB _FM_FOLD_NOTE
-  [ -f "$file" ] && [ ! -L "$file" ] || return 0
-  # A drain moves the first position past status lines it shows and the second
-  # past decisions it lists; both readers only read.
-  offset=$(status_presentation_cursor_offset "$file") || return 1
-  shown=$(FM_STATUS_CURSOR_SNAPSHOT_FILE='' status_open_decisions_cursor_offset "$file") || return 1
+# The parent's read position in <status file>: the later of the two a drain
+# moves, past status lines it shows and past decisions it lists. Only reads.
+parent_read_position() {  # <status file>
+  local offset shown
+  offset=$(status_presentation_cursor_offset "$1") || return 1
+  shown=$(FM_STATUS_CURSOR_SNAPSHOT_FILE='' status_open_decisions_cursor_offset "$1") || return 1
   [ "$shown" -le "$offset" ] || offset=$shown
+  printf '%s\n' "$offset"
+}
+
+# The epoch of this home's oldest escalation that its parent has not read, empty
+# when there is none: a decision still open past <read position>, opened, closed,
+# and dated as the shared fold (bin/fm-classify-lib.sh) does it, so a changed
+# line dates its key anew and a repeated one does not. A line deferred by an
+# [until=] date still in the future, and the silence check's own holds, are
+# skipped, the latter because that silence has its own push. A line without a
+# time tag is dated by the file. Reads the parent's files and writes nothing.
+unread_escalation() {  # <parent's status file for this home> <read position>
+  local file=$1 line at mtime today until resolve held deferred
+  local _FM_FOLD_ACTION _FM_FOLD_KEY _FM_FOLD_VERB _FM_FOLD_NOTE
   mtime=$(fm_sup_stat_mtime "$file")
   today=$(date -u +%Y-%m-%d) || return 1
   resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
   held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
-  tail -c "+$((offset + 1))" "$file" | while IFS= read -r line || [ -n "$line" ]; do
+  tail -c "+$(($2 + 1))" "$file" | while IFS= read -r line || [ -n "$line" ]; do
     _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
-    case "$_FM_FOLD_ACTION:$_FM_FOLD_VERB" in
-      close:*) printf 'closed\t\t%s\n' "$_FM_FOLD_KEY"; continue ;;
-      open:*) key=$_FM_FOLD_KEY ;;
-      none:failed) _fm_decision_key "$line" default key || continue ;;
+    case "$_FM_FOLD_ACTION" in
+      close) printf 'close\t%s\n' "$_FM_FOLD_KEY"; continue ;;
+      open) ;;
       *) continue ;;
     esac
-    case "$key" in captain-hold-silence-*) continue ;; esac
+    case "$_FM_FOLD_KEY" in captain-hold-silence-*) continue ;; esac
     at=$(status_line_at_epoch "$line") || at=$mtime
     deferred=0
     if _fm_status_until_date "$line" until && [[ "$until" > "$today" ]]; then deferred=1; fi
-    printf 'open\t%s\t%s\t%s\n' "$at" "$key" "$deferred"
+    printf 'open\t%s\t%s\t%s\t%s %s\n' "$_FM_FOLD_KEY" "$at" "$deferred" "$_FM_FOLD_VERB" "${_FM_FOLD_NOTE//$'\t'/ }"
   done | awk -F '\t' '
-    $1 == "closed" { delete at[$3]; delete deferred[$3]; next }
-    { if (!($3 in at)) at[$3] = $2; deferred[$3] = $4 }
+    $1 == "close" { delete at[$2]; delete deferred[$2]; delete said[$2]; next }
+    { if (!($2 in at) || said[$2] != $5) at[$2] = $3; deferred[$2] = $4; said[$2] = $5 }
     END { for (k in at) if (deferred[k] != 1 && (m == "" || at[k] + 0 < m + 0)) m = at[k]; if (m != "") print m }
   '
 }
 
-# Whether the owner was already alerted to this stall of PARENT_HOME: by the
+# Whether <home>'s own push about its parent still covers the parent's silence:
+# sent during it, with nothing from that home read by the parent since.
+parent_push_covers() {  # <home>
+  local record="$1/state/.silence-alert-parent" position
+  [ -f "$record" ] && recorded_in_this_silence "$record" || return 1
+  position=$(parent_read_position "$PARENT_CHANNEL") || return 1
+  [ "$(record_get "$record" read)" = "$position" ]
+}
+
+# Whether the owner was already alerted to this silence of PARENT_HOME: by the
 # parent's own alert, or by another listed home with the same parent. Reads only.
 parent_stall_pushed() {  # <this home>
-  local other
-  [ "$(record_get "$PARENT_HOME/state/.silence-alert" pushed)" != 1 ] || return 0
+  local other record="$PARENT_HOME/state/.silence-alert"
+  if [ "$(record_get "$record" pushed)" = 1 ] && recorded_in_this_silence "$record"; then return 0; fi
   for other in "${HOMES[@]}"; do
     [ -f "$other/state/.silence-alert-parent" ] && [ ! "$other" -ef "$1" ] || continue
-    ( parent=$PARENT_HOME; resolve_parent "$other"; [ -n "$PARENT_HOME" ] && [ "$PARENT_HOME" -ef "$parent" ] ) && return 0
+    (
+      parent=$PARENT_HOME
+      resolve_parent "$other" && [ -n "$PARENT_HOME" ] && [ "$PARENT_HOME" -ef "$parent" ] && parent_push_covers "$other"
+    ) && return 0
   done
   return 1
 }
@@ -268,19 +307,20 @@ parent_stall_pushed() {  # <this home>
 # parent has not read is pushed from here. The parent need not have opted in.
 # Uses check_home's variables.
 check_unread_escalation() {
-  local channel at parent_label parent_record="$state/.silence-alert-parent"
+  local at='' position=0 parent_label parent_record="$state/.silence-alert-parent"
   [ -n "$PARENT_HOME" ] || return 0
-  channel=$(fm_parent_channel_destination "$home" "$state") || return 0
-  if ! at=$(unread_escalation "$channel"); then
-    printf '%s: could not read what its parent has seen; retrying next run\n' "$label" >&2
-    return 1
+  if [ -f "$PARENT_CHANNEL" ] && [ ! -L "$PARENT_CHANNEL" ]; then
+    if ! position=$(parent_read_position "$PARENT_CHANNEL") || ! at=$(unread_escalation "$PARENT_CHANNEL" "$position"); then
+      printf '%s: could not read what its parent has seen; retrying next run\n' "$label" >&2
+      return 1
+    fi
   fi
   measure_silence "$PARENT_HOME/state" "$state/.silence-alert-parent-seen" || return 1
   if [ -z "$at" ] || [ $((now - at)) -lt "$WINDOW" ] || [ -z "$silent_since" ]; then
     [ "$DRY" -eq 1 ] || rm -f "$parent_record"
     return 0
   fi
-  [ ! -f "$parent_record" ] || return 0
+  ! parent_push_covers "$home" || return 0
   ! parent_stall_pushed "$home" || return 0
   parent_label=$(home_label "$PARENT_HOME")
   text="Firstmate $label raised something for you at $(utc "$at") ($(( (now - at) / 60 )) minutes ago), and it is still unread: it reports to Firstmate $parent_label, which has not handled anything since $(utc "$silent_since"). Open the session of Firstmate $parent_label and restart it if it does not respond."
@@ -292,14 +332,26 @@ check_unread_escalation() {
     printf '%s: its escalation is unread and no push channel is configured here or in its parent\n' "$label" >&2
     return 1
   fi
-  # Recorded first, so a run stopped mid-send never sends it a second time.
-  printf 'since=%s\n' "$at" > "$parent_record" || return 1
-  printf '%s\n' "$directives" | fm_alert_notify "$text"
+  send_push "$text" || return 1
+  [ "$PUSHED" != 1 ] || record_replace "$parent_record" "since=$at" "read=$position"
+}
+
+# Sends <text> through the home's channels. Sets PUSHED to 1 only when one took
+# it; non-zero when none did, unless the home turned its push off.
+send_push() {  # <text>
+  local rc=0
+  PUSHED=0
+  printf '%s\n' "$directives" | fm_alert_notify "$1" || rc=$?
+  case "$rc" in
+    0) PUSHED=1 ;;
+    2) ;;
+    *) printf '%s: could not push its alert through any channel; retrying next run\n' "$label" >&2; return 1 ;;
+  esac
 }
 
 check_home() {  # <home>
   local home=$1 state config label directives now beat_m oldest beat_stale queue_stale silent_since
-  local since what text title task pushed filed record evidence evfile lock seen open_rc rc=0
+  local since what text title task pushed filed record started evidence evfile lock seen open_rc rc=0
   state="$home/state"
   config="$home/config/silence-alert"
   label=${home%/}
@@ -310,7 +362,10 @@ check_home() {  # <home>
   fi
   [ -d "$state" ] || { printf '%s: no state directory; skipped\n' "$label" >&2; return 1; }
   label=$(home_label "$home")
-  resolve_parent "$home"
+  if ! resolve_parent "$home"; then
+    printf '%s: cannot tell which home it reports to, so an escalation stuck there goes unnoticed; repair its parent binding\n' "$label" >&2
+    rc=1
+  fi
   directives=$(home_channels "$home")
   [ -n "$directives" ] || [ -z "$PARENT_HOME" ] || directives=$(home_channels "$PARENT_HOME")
   [ "$DRY" -eq 0 ] || [ -n "$directives" ] || [ -z "$PARENT_HOME" ] \
@@ -395,6 +450,11 @@ check_silence() {
     task=$(record_get "$record" task)
     pushed=$(record_get "$record" pushed)
     filed=$(record_get "$record" filed)
+    started=$(record_get "$record" since)
+    if ! recorded_in_this_silence "$record"; then
+      pushed=0
+      started=$since
+    fi
     # A record written before filing was tracked was written after its hold.
     [ -n "$filed" ] || filed=1
     if [ "$DRY" -eq 1 ]; then
@@ -408,6 +468,7 @@ check_silence() {
   else
     pushed=0
     filed=0
+    started=$since
     if [ "$DRY" -eq 1 ]; then
       printf '%s: would file a held call: %s - %s\n' "$label" "$title" "$text"
       [ -z "$directives" ] || printf '%s: would push: %s\n' "$label" "$text"
@@ -418,11 +479,12 @@ check_silence() {
   fi
   # The push comes first: it needs no backlog tool, agent session, or parent,
   # and any of those can be what is stuck.
-  if [ "$pushed" != 1 ] && [ -n "$directives" ]; then
-    pushed=1
+  if [ "$pushed" != 1 ] && [ "$pushed" != sending ] && [ -n "$directives" ]; then
     # Recorded first, so a run stopped mid-send never sends it a second time.
-    record_write "$record" "$(record_get "$record" since)" "$task" 1 "$filed" || return 1
-    printf '%s\n' "$directives" | fm_alert_notify "$text"
+    record_write "$record" "$started" "$task" sending "$filed" || return 1
+    send_push "$text" || rc=1
+    pushed=$PUSHED
+    record_write "$record" "$started" "$task" "$pushed" "$filed" || return 1
   fi
   if [ "$filed" != 1 ]; then
     if [ -z "$task" ]; then
@@ -430,15 +492,15 @@ check_silence() {
         printf '%s: could not choose a task for the held call; retrying next run\n' "$label" >&2
         return 1
       fi
-      record_write "$record" "$(record_get "$record" since)" "$task" "$pushed" 0 || return 1
+      record_write "$record" "$started" "$task" "$pushed" 0 || return 1
     fi
     if ! captain "$home" hold "$task" --title "$title" --reason "$text" >/dev/null; then
       printf '%s: could not file the held call; retrying next run\n' "$label" >&2
       return 1
     fi
-    record_write "$record" "$(record_get "$record" since)" "$task" "$pushed" 1 || return 1
+    record_write "$record" "$started" "$task" "$pushed" 1 || return 1
   fi
-  return 0
+  return "$rc"
 }
 
 # Secondmates last, so a silent parent listed with them has sent its own alert

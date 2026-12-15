@@ -323,24 +323,161 @@ test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed() {
   run_check "$MATE" || fail "the check failed on a keyed escalation followed by done"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyed escalation must be pushed after a done with its key"
 
+  # The shared decision fold opens nothing for a secondmate's failed line.
   make_stalled_parent failed
   escalate 1200 'failed @AT@: build broke'
-  run_check "$MATE" || fail "the check failed on an unread keyless failure"
-  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an unread keyless failure must be pushed"
-
-  # An answered keyless decision does not close a failure that comes after it.
-  make_stalled_parent failed-after-answer
-  escalate 1500 'needs-decision @AT@: which format?'
-  escalate 1400 'resolved @AT@: answered: csv'
-  escalate 1200 'failed @AT@: build broke'
-  run_check "$MATE" || fail "the check failed on a failure after an answered decision"
-  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyless failure after an answered decision must be pushed"
+  escalate 1200 'failed [key=export] @AT@: export crashed'
+  run_check "$MATE" || fail "the check failed on an unread failure"
+  [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "a failed line was pushed as an open escalation"
 
   make_stalled_parent lapsed
   escalate 1200 'needs-decision [key=captain-hold-api-2] [until=2000-01-01] @AT@: captain hold api-2: deferred'
   run_check "$MATE" || fail "the check failed on an escalation whose deferral lapsed"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an escalation whose [until=] date has passed must be pushed"
-  pass "silence check: an unclosed failure, an escalation a done line did not close, or one past its deferral, is pushed"
+  pass "silence check: an escalation a done line did not close, or one past its deferral, is pushed, and a failed line is not"
+}
+
+# A republished key is dated as the shared decision fold dates it.
+test_a_replaced_escalation_is_dated_by_the_line_that_replaced_it() {
+  make_stalled_parent replaced
+  escalate 1200 'needs-decision [key=format] @AT@: csv or json?'
+  escalate 60 'needs-decision [key=format] @AT@: csv, json, or both?'
+  run_check "$MATE" || fail "the check failed on a replaced escalation"
+  [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "an escalation replaced a minute ago was pushed as old"
+
+  make_stalled_parent republished
+  escalate 1200 'needs-decision [key=format] @AT@: csv or json?'
+  escalate 60 'needs-decision [key=format] @AT@: csv or json?'
+  run_check "$MATE" || fail "the check failed on a republished escalation"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "repeating an unanswered escalation must not restart its age"
+  pass "silence check: a changed escalation starts a new age and a repeated one keeps its own"
+}
+
+# A record left by an earlier stall says nothing about this one, whoever left it.
+test_a_record_from_an_earlier_stall_never_mutes_a_new_one() {
+  local who second old
+  old="@$(( $(date +%s) - 7200 ))"
+  for who in own sibling parent; do
+    make_stalled_parent "earlier-$who"
+    escalate 1200 'blocked [key=one] @AT@: no login'
+    second=$(make_silence_home "earlier-$who-second" 5 "$(push_stub "$PUSH_LOG")")
+    bind_parent "$second" "$PARENT"
+    printf 'second\n' > "$second/.fm-secondmate-home"
+    printf 'kind=secondmate\nharness=claude\n' > "$PARENT/state/second.meta"
+    cp "$PARENT/state/mate.status" "$PARENT/state/second.status"
+    case "$who" in
+      own) run_check "$MATE" ;;
+      sibling) run_check "$second" ;;
+      parent)
+        push_stub "$PUSH_LOG" > "$PARENT/config/silence-alert"
+        run_check "$PARENT" ;;
+    esac || fail "the first stall's run failed ($who)"
+    [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "fixture: the first stall was not pushed ($who)"
+    # The parent recovered and stalled again with no run in between, and a home
+    # that left the timer never cleared its record.
+    rm -f "$PARENT/config/silence-alert"
+    touch -d "$old" "$MATE/state/.silence-alert-parent" "$second/state/.silence-alert-parent" "$PARENT/state/.silence-alert"
+    case "$who" in
+      own) rm -f "$second/state/.silence-alert-parent" "$PARENT/state/.silence-alert" ;;
+      sibling) rm -f "$MATE/state/.silence-alert-parent" "$PARENT/state/.silence-alert" ;;
+      parent) rm -f "$MATE/state/.silence-alert-parent" "$second/state/.silence-alert-parent" ;;
+    esac
+    run_check "$MATE" "$second" || fail "the new stall's run failed ($who)"
+    [ "$(pushes "$PUSH_LOG")" = 2 ] || fail "a record from an earlier stall muted a new one ($who): $(cat "$PUSH_LOG")"
+  done
+
+  # A home's own silence follows the same rule.
+  PUSH_LOG="$TMP_ROOT/earlier-self.log"
+  MATE=$(make_silence_home earlier-self 1200 "$(push_stub "$PUSH_LOG")")
+  run_check "$MATE" || fail "the first silence's run failed"
+  touch -d "$old" "$MATE/state/.silence-alert"
+  run_check "$MATE" || fail "the second silence's run failed"
+  run_check "$MATE" || fail "the second silence's repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 2 ] || fail "a home's record from an earlier silence muted a new one"
+  pass "silence check: a record from an earlier stall never mutes a new one"
+}
+
+# The parent read the first escalation, so a later one is not covered by the
+# alert about the first, though the parent's queue never moved.
+test_an_escalation_raised_after_the_pushed_one_was_read_is_pushed() {
+  make_stalled_parent second-escalation
+  escalate 1300 'needs-decision [key=format] @AT@: which format?'
+  run_check "$MATE" || fail "the first escalation's run failed"
+  printf 'working: demo\n' > "$PARENT/state/demo.status"
+  assert_contains "$(FM_HOME="$PARENT" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "which format?" \
+    "fixture: the parent's drain did not present the escalation"
+  escalate 1200 'blocked [key=login] @AT@: no login'
+  run_check "$MATE" || fail "the second escalation's run failed"
+  run_check "$MATE" || fail "the repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 2 ] || fail "an escalation raised after the pushed one was read got no alert: $(pushes "$PUSH_LOG")"
+  pass "silence check: an escalation raised after the pushed one was read is pushed"
+}
+
+# A channel that fails told nobody: the next run sends again, and a parent whose
+# own alert failed does not silence its secondmate's.
+test_a_failed_push_is_not_a_delivered_one() {
+  local home failing="$TMP_ROOT/failing-stub" out
+  printf '#!/usr/bin/env bash\n[ -e "$0.ok" ] || exit 1\nprintf "%%s\\n" "$1" >> "$0.log"\n' > "$failing"
+  chmod +x "$failing"
+
+  make_stalled_parent failed-push
+  printf 'command:%s "$1"\n' "$failing" > "$MATE/config/silence-alert"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  out=$(run_check "$MATE" 2>&1) && fail "a push that failed was reported as sent"
+  assert_contains "$out" "could not push" "the failed run must say the alert did not go out"
+  : > "$failing.ok"
+  run_check "$MATE" || fail "the run after the channel worked again failed"
+  run_check "$MATE" || fail "the repeat run failed"
+  [ "$(pushes "$failing.log")" = 1 ] || fail "a failed push must be retried until it is sent once"
+
+  rm -f "$failing.ok" "$failing.log"
+  make_stalled_parent parent-failed-push
+  printf 'command:%s "$1"\n' "$failing" > "$PARENT/config/silence-alert"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  run_check "$MATE" "$PARENT" 2>/dev/null && fail "a home whose own push failed was reported as alerted"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a parent's failed push muted its secondmate's alert"
+
+  home=$(make_silence_home own-failed-push 1200 "command:$failing \"\$1\"")
+  run_check "$home" 2>/dev/null && fail "a home's own failed push was reported as sent"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "a failed push held back the hold"
+  : > "$failing.ok"
+  run_check "$home" || fail "the retry of a home's own push failed"
+  run_check "$home" || fail "the run after a home's own push failed"
+  [ "$(pushes "$failing.log")" = 1 ] || fail "a home's own failed push must be retried until it is sent once"
+  pass "silence check: a push that failed is retried and never counts as an alert the owner got"
+}
+
+# off turns the push off, so it neither fails nor counts as an alert sent.
+test_a_channel_turned_off_tells_nobody() {
+  make_stalled_parent off
+  printf 'off\n' > "$PARENT/config/silence-alert"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  run_check "$PARENT" "$MATE" || fail "a channel turned off was reported as a failure"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a parent with its push turned off muted its secondmate's alert"
+  pass "silence check: a push turned off is no failure and mutes no other home"
+}
+
+test_a_damaged_push_record_does_not_count_as_a_push() {
+  make_stalled_parent damaged
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  : > "$MATE/state/.silence-alert-parent"
+  run_check "$MATE" || fail "the check failed on an empty push record"
+  run_check "$MATE" || fail "the repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an empty push record muted the alert"
+  pass "silence check: a push record left incomplete does not count as a push"
+}
+
+test_a_secondmate_whose_parent_cannot_be_resolved_says_so() {
+  local out
+  make_stalled_parent unbound
+  rm -f "$MATE/.fm-secondmate-parent"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  out=$(run_check "$MATE" 2>&1) && fail "a secondmate with no readable parent binding reported success"
+  assert_contains "$out" "cannot tell which home it reports to" "the failed run must say what is missing"
+  set_beat_age "$MATE" 1200
+  run_check "$MATE" 2>/dev/null
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a missing parent binding stopped the home's own alert"
+  pass "silence check: a secondmate whose parent cannot be resolved says so and still alerts for itself"
 }
 
 # One stalled parent is one thing to fix, however many homes notice it and in
@@ -482,14 +619,14 @@ test_an_interrupted_filing_retries_the_same_task() {
   pass "silence check: an interrupted filing retries the same task"
 }
 
-# The push is recorded before it is sent, so a run stopped mid-send never sends
-# it again.
+# The attempt is recorded before it is sent, so a run stopped mid-send never
+# sends it again, and the record does not yet claim the owner was told.
 test_the_push_is_recorded_before_it_is_sent() {
   local home stub log
   log="$TMP_ROOT/push-order.log"
   stub="$TMP_ROOT/push-order-stub"
   home="$TMP_ROOT/push-order"
-  printf '#!/usr/bin/env bash\nif grep -qx pushed=1 %q; then echo recorded; else echo unrecorded; fi >> %q\n' \
+  printf '#!/usr/bin/env bash\nif grep -qx pushed=sending %q; then echo recorded; else echo unrecorded; fi >> %q\n' \
     "$home/state/.silence-alert" "$log" > "$stub"
   chmod +x "$stub"
   make_silence_home push-order 1200 "command:$stub" >/dev/null
@@ -547,6 +684,13 @@ fm_test_run \
   test_an_escalation_unread_by_a_silent_parent_is_pushed_once \
   test_only_a_waiting_escalation_under_a_silent_parent_is_pushed \
   test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed \
+  test_a_replaced_escalation_is_dated_by_the_line_that_replaced_it \
+  test_a_record_from_an_earlier_stall_never_mutes_a_new_one \
+  test_an_escalation_raised_after_the_pushed_one_was_read_is_pushed \
+  test_a_failed_push_is_not_a_delivered_one \
+  test_a_channel_turned_off_tells_nobody \
+  test_a_damaged_push_record_does_not_count_as_a_push \
+  test_a_secondmate_whose_parent_cannot_be_resolved_says_so \
   test_one_stalled_parent_is_pushed_once_across_homes \
   test_a_secondmate_with_no_channel_anywhere_says_so \
   test_dry_run_reports_and_changes_nothing \

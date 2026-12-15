@@ -356,8 +356,10 @@ The OpenCode, omp, and Grok owners have no hook timeout and keep the same defaul
 
 By default, at the boundary the host prints one `supervision-host: cycle boundary` line, stops the home's watcher, and exits.
 The line and a durable record of the close come before that cleanup, and each cleanup step is bounded by the clock, so a slow stop on a starved host cannot swallow the close.
-The owner still acts when the host exits; if its timeout ends the host first, or the owner dies first, main's next `bin/fm-wake-drain.sh`, which session start also runs, presents the recorded close once under `BOUNDARY PENDING`.
-With [acknowledged hand-back](#acknowledged-hand-back) enabled, it verifies a successor before returning that line and retains supervision until main acknowledges.
+The owner still acts when the host exits, and the host cannot tell whether main ever saw the line.
+So main's next `bin/fm-wake-drain.sh`, which session start also runs, always presents the recorded close once under `BOUNDARY PENDING`, even when the owner already delivered it.
+The away daemon's drains leave it for main.
+With [acknowledged hand-back](#acknowledged-hand-back) enabled, the host verifies a successor after printing that line, before it exits, and retains supervision until main acknowledges.
 Main drains and acknowledges, and the owner starts the next park:
 
 | Primary | When the next park starts |

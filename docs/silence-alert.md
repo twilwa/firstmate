@@ -27,12 +27,16 @@ For an opted-in secondmate whose parent is on the same machine, the check theref
 It pushes one alert when all of these hold:
 
 - the parent is silent, by the same two conditions as above;
-- the parent's channel holds a decision, blocker, or failure from this secondmate that the parent has not read;
-- that line is at least 15 minutes old, no later line closed it, and no `[until=]` date on it is still in the future.
+- the parent's channel holds a decision or blocker from this secondmate that the parent has not read and that is still open, as the parent's own open-decision list would count it;
+- that line is at least 15 minutes old, counted from the latest wording, and no `[until=]` date on it is still in the future.
+
+A `failed:` line opens no decision, so it is not pushed.
 
 The alert names both homes, since when the parent has been silent, and what to do, but never quotes the escalation, whose text is written for another agent.
-One stall is pushed once: a secondmate stays quiet when the parent's own alert went out, or when another home in the same timer already reported that parent.
-The next stall can push again once the parent has read its channel or recovered.
+One stall is pushed once: a secondmate stays quiet when the parent's own alert was sent during that stall, or when another home in the same timer already reported it.
+A record from an earlier stall, an alert that failed to send, or a push turned off with `off` keeps nobody quiet.
+A new stall, or a new escalation after the parent read the one already pushed, pushes again.
+A secondmate whose parent binding cannot be read fails the run and says so, while its own silence is still checked.
 The parent's files are only read: its read position, queue, and records are never changed.
 
 ## Opting in
@@ -71,17 +75,21 @@ The service also bounds each run at four minutes, because a hung run would keep 
 The hold waits on the owner's list until someone looks.
 In a secondmate home it also waits on the parent, so a secondmate that should be heard while its parent is silent needs a push channel.
 To also push the alert once per episode, add active-alert channel directives to `config/silence-alert`, in the grammar [`wedge-alarm.md`](wedge-alarm.md#channels) documents, for example a `command:` line that posts a note to a phone app.
-The push reuses the shared notifier (`bin/fm-alert-notify-lib.sh`), so it is bounded, best-effort, and never logs the configured command.
+The push reuses the shared notifier (`bin/fm-alert-notify-lib.sh`), so it is bounded and never logs the configured command.
 The push goes out before the hold is filed, so a backlog tool or a parent that is stuck cannot hold it back.
 A secondmate home with no directives of its own uses the ones in its same-machine parent's `config/silence-alert`; with none there either, a dry run says so, and a run that finds an unread escalation under a silent parent fails rather than staying quiet.
-The push is recorded before it is sent, so it reaches each channel at most once per episode: a run stopped mid-send never sends it again, and a send that fails is not retried.
+A push counts once at least one channel takes it, so a `command:` must exit 0 when its message is sent.
+When none does, the run fails and the next one sends again.
+For the home's own silence the attempt is recorded before it is sent, so a run stopped mid-send never sends it again.
+An escalation stuck in a silent parent is recorded only after its push was taken, so a run stopped mid-send can send that one twice.
 
 ## Limits
 
 - The check sees only the homes its timer lists, on the machine where the timer runs.
+- Two runs started by hand at the same moment for different secondmates of one silent parent can each push, because the parent's files are never written; one timer checks its homes in turn and never overlaps itself.
 - A silence shorter than the window, or between two timer runs, is not reported.
 - A secondmate on another machine than its parent cannot see what its parent has read, so only its own silence is checked, through its own directives.
 - A line the parent has read but not acted on is not reported as unread; the parent's open decisions carry it.
 - Restarting the session is left to the owner; the check never touches a session, a watcher, or any other state of the home besides its own records and the hold.
 
-`tests/fm-silence-check.test.sh` covers filing, either condition, an old wake behind newer queue rows, a home that never beat, the not-needed home, one hold per episode, a new task when the need returns, an interrupted filing, the evidence-backed close and its retry when the hold cannot be read, the push, its record-first order, and its independence from the hold, the parent's channel, the unread escalation under a silent parent, the check lock, a home path holding shell syntax, the dry run and its hold-owner probe, and a home that did not opt in.
+`tests/fm-silence-check.test.sh` covers filing, either condition, an old wake behind newer queue rows, a home that never beat, the not-needed home, one hold per episode, a new task when the need returns, an interrupted filing, the evidence-backed close and its retry when the hold cannot be read, the push, its record-first order, and its independence from the hold, the parent's channel, the unread escalation under a silent parent, records from earlier stalls, failed and turned-off pushes, an unreadable parent binding, the check lock, a home path holding shell syntax, the dry run and its hold-owner probe, and a home that did not opt in.

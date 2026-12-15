@@ -152,11 +152,12 @@
 # lets a turn that starts before the boundary finish after it.
 # The boundary close comes before the cleanup, so a slow stop cannot swallow
 # it: the host records it in .supervision-boundary-pending, prints it, and only
-# then stops its arms and watcher, each within a wall-clock bound. Every owner
-# still reads the output when the host exits. The record goes once the host
-# exits normally to a living owner; when a signal or the owner's timeout ends
-# the host, or the owner died first, the record stays and main's next bin/fm-wake-drain.sh (session start runs one)
-# presents the close once and removes it.
+# then stops its arms and watcher, each within a wall-clock bound, or makes the
+# acknowledged hand-back. Every owner still reads the output when the host
+# exits, and the host cannot tell whether main ever saw it, so it never removes
+# the record: main's next bin/fm-wake-drain.sh (session start runs one) presents
+# the close once and removes it. A record that could not be written is logged
+# (boundary-unrecorded) and said ahead of the close.
 #
 # OWNERSHIP. Before activation, every successor cycle, and every engine turn
 # the host proves this session still holds the fleet lock
@@ -190,8 +191,8 @@
 # rendered), .supervision-host-left (the pid and identity of the successor arm a
 # pass-through or the acknowledged hand-back owner left running for main, until
 # that arm is gone),
-# .supervision-boundary-pending (a boundary close whose cleanup has not
-# finished: an epoch and generation line, then the close),
+# .supervision-boundary-pending (a boundary close main's drain has not
+# presented: an epoch and generation line, then the close),
 # .supervision-host-health (the latch: errors, cooldown, and probe time, keyed
 # to the main session, engine, and model), .supervision-host-keep (the keep
 # latch: <session key> TAB <failed keeps in a row>, see THE KEEP LATCH below),
@@ -522,11 +523,6 @@ cleanup() {
   if [ -f "$HOST_RECORD" ] && [ "$(awk -F '\t' '$1 == "host" { print $2; exit }' "$HOST_RECORD" 2>/dev/null)" = "$HOST_PID" ]; then
     rm -f "$HOST_RECORD" 2>/dev/null || true
   fi
-  # The record goes only once a living owner can read this output: a status above
-  # 128 is a host a signal or its owner's timeout ended, and a changed parent is
-  # an owner that died first.
-  [ "$rc" -gt 128 ] || [ "$(ps -o ppid= -p "$HOST_PID" 2>/dev/null | tr -d ' ')" != "$PPID" ] \
-    || boundary_pending_clear
   exit "$rc"
 }
 # Stop one arm this host started (its TERM handler stops the watcher it owns)
@@ -617,31 +613,33 @@ turn_crosses_boundary() {
 }
 
 # Record the boundary close (header, THE PARK BOUNDARY) before any cleanup:
-# an epoch and generation line, then the close as main would read it.
+# an epoch and generation line, then the close as main would read it. Non-zero
+# when no record was left.
 boundary_pending_write() {
   local tmp
-  tmp=$(mktemp "$BOUNDARY_PENDING.tmp.XXXXXX" 2>/dev/null) || return 0
-  { printf '%s\t%s\n' "$(date +%s)" "$GEN"; emit "$BOUNDARY_LINE"; } > "$tmp" 2>/dev/null \
-    && mv -f "$tmp" "$BOUNDARY_PENDING" 2>/dev/null
+  [ ! -d "$BOUNDARY_PENDING" ] || return 1
+  tmp=$(mktemp "$BOUNDARY_PENDING.tmp.XXXXXX" 2>/dev/null) || return 1
+  { printf '%s\t%s\n' "$(date +%s)" "$GEN" && emit "$BOUNDARY_LINE"; } > "$tmp" 2>/dev/null \
+    && mv -f "$tmp" "$BOUNDARY_PENDING" 2>/dev/null && return 0
   rm -f "$tmp" 2>/dev/null || true
-}
-
-boundary_pending_clear() {
-  [ "$(sed -n '1s/^[0-9]*	//p' "$BOUNDARY_PENDING" 2>/dev/null)" = "$GEN" ] || return 0
-  rm -f "$BOUNDARY_PENDING" 2>/dev/null || true
+  return 1
 }
 
 # End the park at the boundary: record and print the close first, any close
-# already read ahead of the boundary line so main drains it, then stop the
-# current and successor arms and this home's watcher. The acknowledged
-# hand-back prints its own line once its successor is verified.
+# already read ahead of the boundary line so main drains it, then make the
+# acknowledged hand-back, which exits, or stop the current and successor arms
+# and this home's watcher.
 boundary_exit() {
-  local rc=0
+  local rc=0 unrecorded=
   park_elapsed
   log_line "boundary	after ${PARK_ELAPSED}s"
-  boundary_pending_write
-  acknowledged_handback 'supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn'
-  emit "$BOUNDARY_LINE"
+  if ! boundary_pending_write; then
+    log_line boundary-unrecorded
+    unrecorded='supervision-host: the boundary close could not be recorded, so this output is its only copy'
+  fi
+  emit "$unrecorded" "$BOUNDARY_LINE"
+  ARM_TEXT=
+  acknowledged_handback
   retire_arm "$ARM_PID" "$ARM_OUT"
   retire_arm "$SUCCESSOR_PID" "$SUCCESSOR_OUT"
   ARM_PID=
