@@ -283,6 +283,8 @@ test_only_a_waiting_escalation_under_a_silent_parent_is_pushed() {
   escalate 1200 'blocked @AT@: no network'
   escalate 1100 'resolved @AT@: network is back'
   escalate 1200 'needs-decision [key=captain-hold-api-1] [until=2999-01-01] @AT@: captain hold api-1: deferred'
+  escalate 1200 'failed [key=export] @AT@: export crashed'
+  escalate 1100 'resolved [key=export] @AT@: rerun passed'
   run_check "$MATE" || fail "the check failed without a waiting escalation"
   [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "a line that is not a waiting escalation was pushed: $(cat "$PUSH_LOG")"
 
@@ -321,11 +323,24 @@ test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed() {
   run_check "$MATE" || fail "the check failed on a keyed escalation followed by done"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyed escalation must be pushed after a done with its key"
 
+  make_stalled_parent failed
+  escalate 1200 'failed @AT@: build broke'
+  run_check "$MATE" || fail "the check failed on an unread keyless failure"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an unread keyless failure must be pushed"
+
+  # An answered keyless decision does not close a failure that comes after it.
+  make_stalled_parent failed-after-answer
+  escalate 1500 'needs-decision @AT@: which format?'
+  escalate 1400 'resolved @AT@: answered: csv'
+  escalate 1200 'failed @AT@: build broke'
+  run_check "$MATE" || fail "the check failed on a failure after an answered decision"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyless failure after an answered decision must be pushed"
+
   make_stalled_parent lapsed
   escalate 1200 'needs-decision [key=captain-hold-api-2] [until=2000-01-01] @AT@: captain hold api-2: deferred'
   run_check "$MATE" || fail "the check failed on an escalation whose deferral lapsed"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an escalation whose [until=] date has passed must be pushed"
-  pass "silence check: an escalation a done line did not close, or one past its deferral, is pushed"
+  pass "silence check: an unclosed failure, an escalation a done line did not close, or one past its deferral, is pushed"
 }
 
 # One stalled parent is one thing to fix, however many homes notice it and in
