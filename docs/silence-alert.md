@@ -28,7 +28,7 @@ It pushes one alert when all of these hold:
 
 - the parent is silent, by the same two conditions as above;
 - the parent's channel holds a decision, blocker, or failure from this secondmate that the parent has not read;
-- that line is at least 15 minutes old, and no later line closed it.
+- that line is at least 15 minutes old, no later line closed it, and no `[until=]` date on it is still in the future.
 
 The alert names both homes, since when the parent has been silent, and what to do, but never quotes the escalation, whose text is written for another agent.
 One stall is pushed once: a secondmate stays quiet when the parent's own alert went out, or when another home in the same timer already reported that parent.

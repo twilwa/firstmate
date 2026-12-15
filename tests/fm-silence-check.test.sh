@@ -277,6 +277,12 @@ test_only_a_waiting_escalation_under_a_silent_parent_is_pushed() {
   escalate 1100 'resolved [key=tool] @AT@: login is back'
   escalate 1200 'needs-decision [key=captain-hold-silence-7-1] @AT@: captain hold silence-7: not responding'
   escalate 60 'needs-decision [key=fresh] @AT@: which format?'
+  # A keyless line is the default key, so either answer form closes it.
+  escalate 1200 'needs-decision @AT@: which colour?'
+  escalate 1100 'resolved [key=default] @AT@: answered: blue'
+  escalate 1200 'blocked @AT@: no network'
+  escalate 1100 'resolved @AT@: network is back'
+  escalate 1200 'needs-decision [key=captain-hold-api-1] [until=2999-01-01] @AT@: captain hold api-1: deferred'
   run_check "$MATE" || fail "the check failed without a waiting escalation"
   [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "a line that is not a waiting escalation was pushed: $(cat "$PUSH_LOG")"
 
@@ -298,6 +304,20 @@ test_only_a_waiting_escalation_under_a_silent_parent_is_pushed() {
   run_check "$MATE" || fail "the check failed under a healthy parent"
   [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "an unread escalation under a healthy parent was pushed"
   pass "silence check: only an old, open, unread escalation under a silent parent is pushed"
+}
+
+test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed() {
+  make_stalled_parent keyless
+  escalate 1200 'needs-decision @AT@: which format?'
+  escalate 1200 'working @AT@: waiting on the answer'
+  run_check "$MATE" || fail "the check failed on an unread keyless escalation"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an open keyless escalation must be pushed: $(cat "$PUSH_LOG" 2>/dev/null)"
+
+  make_stalled_parent lapsed
+  escalate 1200 'needs-decision [key=captain-hold-api-2] [until=2000-01-01] @AT@: captain hold api-2: deferred'
+  run_check "$MATE" || fail "the check failed on an escalation whose deferral lapsed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an escalation whose [until=] date has passed must be pushed"
+  pass "silence check: an open keyless escalation, or one past its deferral, is pushed"
 }
 
 # One stalled parent is one thing to fix, however many homes notice it and in
@@ -503,6 +523,7 @@ fm_test_run \
   test_a_secondmate_without_a_channel_pushes_through_its_parents \
   test_an_escalation_unread_by_a_silent_parent_is_pushed_once \
   test_only_a_waiting_escalation_under_a_silent_parent_is_pushed \
+  test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed \
   test_one_stalled_parent_is_pushed_once_across_homes \
   test_a_secondmate_with_no_channel_anywhere_says_so \
   test_dry_run_reports_and_changes_nothing \

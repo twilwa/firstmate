@@ -212,11 +212,15 @@ measure_silence() {  # <state> <seen>
 
 # The epoch of this home's oldest escalation that its parent has not read, empty
 # when there is none: a needs-decision, blocked, or failed line past the
-# parent's read position with no later line for its key. The silence check's own
-# holds are skipped, because that silence has its own push. A line without a
-# time tag is dated by the file. Reads the parent's files and writes nothing.
+# parent's read position that no later line closed, paired by key as the
+# parent's open-decision fold pairs them (bin/fm-classify-lib.sh), so a keyless
+# line is the default key. A line deferred by an [until=] date still in the
+# future, and the silence check's own holds, are skipped, the latter because
+# that silence has its own push. A line without a time tag is dated by the
+# file. Reads the parent's files and writes nothing.
 unread_escalation() {  # <parent's status file for this home>
-  local file=$1 offset shown line key at mtime
+  local file=$1 offset shown line key at mtime today until resolve held deferred
+  local _FM_FOLD_ACTION _FM_FOLD_KEY _FM_FOLD_VERB _FM_FOLD_NOTE
   [ -f "$file" ] && [ ! -L "$file" ] || return 0
   # A drain moves the first position past status lines it shows and the second
   # past decisions it lists; both readers only read.
@@ -224,20 +228,32 @@ unread_escalation() {  # <parent's status file for this home>
   shown=$(FM_STATUS_CURSOR_SNAPSHOT_FILE='' status_open_decisions_cursor_offset "$file") || return 1
   [ "$shown" -le "$offset" ] || offset=$shown
   mtime=$(fm_sup_stat_mtime "$file")
+  today=$(date -u +%Y-%m-%d) || return 1
+  resolve=${FM_CLASSIFY_RESOLVE_VERB:-$FM_CLASSIFY_RESOLVE_VERB_DEFAULT}
+  held=${FM_CLASSIFY_CAPTAIN_HELD_VERB:-$FM_CLASSIFY_CAPTAIN_HELD_VERB_DEFAULT}
   tail -c "+$((offset + 1))" "$file" | while IFS= read -r line || [ -n "$line" ]; do
-    key=$(_fm_decision_key "$line" '')
-    case "$(status_line_verb "$line")" in
-      needs-decision|blocked|failed)
-        case "$key" in captain-hold-silence-*) continue ;; esac
-        at=$(status_line_at_epoch "$line") || at=$mtime
-        printf 'open\t%s\t%s\n' "$at" "$key"
+    _fm_decision_fold_action "$line" "$resolve" "$held" secondmate
+    case "$_FM_FOLD_ACTION" in
+      close) printf 'closed\t\t%s\n' "$_FM_FOLD_KEY"; continue ;;
+      open) key=$_FM_FOLD_KEY ;;
+      *)
+        case "$_FM_FOLD_VERB" in
+          done) _fm_decision_key "$line" default key && printf 'closed\t\t%s\n' "$key"; continue ;;
+          failed) _fm_decision_key "$line" default key || key= ;;
+          needs-decision|blocked) key= ;;
+          *) continue ;;
+        esac
         ;;
-      resolved|done) printf 'closed\t\t%s\n' "$key" ;;
     esac
+    case "$key" in captain-hold-silence-*) continue ;; esac
+    at=$(status_line_at_epoch "$line") || at=$mtime
+    deferred=0
+    if _fm_status_until_date "$line" until && [[ "$until" > "$today" ]]; then deferred=1; fi
+    printf 'open\t%s\t%s\t%s\n' "$at" "$key" "$deferred"
   done | awk -F '\t' '
-    $1 == "closed" { if ($3 != "") delete at[$3]; next }
-    { k = ($3 == "" ? "line " NR : $3); if (!(k in at)) at[k] = $2 }
-    END { for (k in at) if (m == "" || at[k] + 0 < m + 0) m = at[k]; if (m != "") print m }
+    $1 == "closed" { delete at[$3]; delete deferred[$3]; next }
+    { k = ($3 == "" ? "line " NR : $3); if (!(k in at)) at[k] = $2; deferred[k] = $4 }
+    END { for (k in at) if (deferred[k] != 1 && (m == "" || at[k] + 0 < m + 0)) m = at[k]; if (m != "") print m }
   '
 }
 
