@@ -306,6 +306,8 @@
 #   Approval is scoped to that process and launch cwd, without rewriting the
 #   operator's trust.json or global settings. Unregistered projects and versions
 #   without the flag retain their existing launch behavior.
+#   Every Pi-family launch sets PI_SUBAGENT_MAX_DEPTH=1, so a worker's subagents
+#   cannot start their own; it is unused without the Pi subagent extension.
 #   A missing selected executable refuses before endpoint creation, and pi-signed
 #   never falls back to pi.
 #   Devin is worker-only: --permission-mode dangerous and
@@ -3721,7 +3723,10 @@ pi | pi-signed)
   PI_EXCLUDE=
   [ -z "$EXCLUDE_TOOLS" ] || PI_EXCLUDE=" --exclude-tools $(shell_quote "$EXCLUDE_TOOLS")"
   LAUNCH=${LAUNCH//__PIEXCLUDE__/$PI_EXCLUDE}
-  LAUNCH="FM_PI_HARNESS=$HARNESS $LAUNCH"
+  # Depth 1 stops a worker's subagents from starting subagents of their own.
+  # An assignment, not --subagent-max-depth: Pi refuses that flag when the
+  # subagent extension is not installed.
+  LAUNCH="PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=$HARNESS $LAUNCH"
   ;;
 cursor)
   # `cursor` is not the CLI name, and the legacy alias `agent` is far too

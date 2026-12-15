@@ -1532,6 +1532,39 @@ test_pi_scout_launch_enters_recorded_worktree() {
   pass "Pi scout spawn enters the recorded worktree before launch"
 }
 
+test_pi_launches_cap_subagent_depth() {
+  local harness kind rec id sm out status launch
+  for harness in pi pi-signed; do
+    for kind in ship scout secondmate; do
+      id="depth-$harness-$kind"
+      rec=$(make_spawn_case "$id" "$harness" "$id")
+      read_case_record "$rec"
+      case "$kind" in
+      ship)
+        out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR")
+        ;;
+      scout)
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR" --scout)
+        ;;
+      secondmate)
+        printf '%s\n' "$harness" > "$HOME_DIR/config/secondmate-harness"
+        sm="$CASE_DIR/secondmate-home"
+        make_seeded_secondmate_home "$sm" "$id"
+        out=$(run_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$sm" --secondmate)
+        ;;
+      esac
+      status=$?
+      expect_code 0 "$status" "$harness $kind spawn should succeed: $out"
+      launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
+      assert_contains "$launch" "PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=$harness '$FAKEBIN_DIR/$harness'" \
+        "$harness $kind launch did not cap subagent delegation at depth 1 in the Pi process environment"
+      assert_contains "$launch" "-e '$HOME_DIR/state/$id.pi-ext.ts' \"\$(" \
+        "$harness $kind launch no longer passes the brief directly after the -e extension path"
+    done
+  done
+  pass "Pi and pi-signed ship, scout, and secondmate launches cap subagent depth at 1"
+}
+
 test_pi_threads_model_and_max_effort() {
   local rec id out status launch
   id=profile-pi-z8
@@ -3306,6 +3339,7 @@ test_native_effort_validator_keeps_axes_separate
 test_native_pi_ultra_is_explicit_and_model_scoped
 test_batch_preserves_native_ultra
 test_pi_scout_launch_enters_recorded_worktree
+test_pi_launches_cap_subagent_depth
 test_pi_threads_model_and_max_effort
 test_pi_tui_mode_probe_is_safe_for_old_and_new_pi
 test_pi_signed_threads_shared_pi_profile_and_preserves_identity
