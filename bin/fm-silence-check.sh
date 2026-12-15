@@ -272,7 +272,8 @@ unread_escalation() {  # <parent's status file for this home> <read position>
       close) printf 'close\t%s\n' "$_FM_FOLD_KEY"; continue ;;
       open) ;;
       *)
-        [ "$_FM_FOLD_VERB" = failed ] && _fm_decision_key "$line" default key || continue
+        [ "$_FM_FOLD_VERB" = failed ] || continue
+        _fm_decision_key "$line" default key || continue
         at=$(status_line_at_epoch "$line") || at=$mtime
         printf 'failed\t%s\t%s\n' "$key" "$at"
         continue
