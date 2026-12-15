@@ -1,4 +1,5 @@
-# Copy to ~/.config/systemd/user/fm-silence-check.timer beside the service, then:
+# Copy to ~/.config/systemd/user/fm-silence-check.timer beside the service and
+# fmsilence.slice, then:
 #   systemctl --user daemon-reload
 #   systemctl --user enable --now fm-silence-check.timer
 [Unit]

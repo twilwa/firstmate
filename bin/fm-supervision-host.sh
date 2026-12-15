@@ -26,7 +26,8 @@
 # OUTPUT, the contract every owner reads. The first cycle's status line
 # ("watcher: started ..." or "watcher: attached ...") is printed as soon as the
 # arm prints it, so an owner that waits for arm readiness sees it at once;
-# everything else is printed in one write when the host exits: the close as
+# everything else is printed in one write when the host exits (at the park
+# boundary, just before its cleanup): the close as
 # the arm printed it (without that status line), then any "supervision-host:"
 # lines. A "supervision-host:" line is a wake in its own right (the park
 # boundary prints nothing else); "supervision-host stood down: ..." means this
@@ -149,6 +150,13 @@
 # itself unless the owner sets FM_SUPERVISION_HOST_PARK_LIMIT later: Codex's
 # checkpoint, whose bound is the park itself rather than a harness timeout,
 # lets a turn that starts before the boundary finish after it.
+# The boundary close comes before the cleanup, so a slow stop cannot swallow
+# it: the host records it in .supervision-boundary-pending, prints it, and only
+# then stops its arms and watcher, each within a wall-clock bound. Every owner
+# still reads the output when the host exits. The record goes once the host
+# exits normally to a living owner; when a signal or the owner's timeout ends
+# the host, or the owner died first, the record stays and main's next bin/fm-wake-drain.sh (session start runs one)
+# presents the close once and removes it.
 #
 # OWNERSHIP. Before activation, every successor cycle, and every engine turn
 # the host proves this session still holds the fleet lock
@@ -182,12 +190,16 @@
 # rendered), .supervision-host-left (the pid and identity of the successor arm a
 # pass-through or the acknowledged hand-back owner left running for main, until
 # that arm is gone),
+# .supervision-boundary-pending (a boundary close whose cleanup has not
+# finished: an epoch and generation line, then the close),
 # .supervision-host-health (the latch: errors, cooldown, and probe time, keyed
 # to the main session, engine, and model), .supervision-host-keep (the keep
 # latch: <session key> TAB <failed keeps in a row>, see THE KEEP LATCH below),
 # and .supervision-host.log (a bounded ledger of where every close went, with
-# each engine turn's usage and outcome, and every keep, keep-unverified, and
-# keep-latched hand-back).
+# each engine turn's usage and outcome, every keep, keep-unverified, and
+# keep-latched hand-back, a "close" row as soon as a close is read, and a
+# "step" and "step-done" row around each call after it that can block, so the
+# last row of a stalled host names the call holding it).
 #
 # Tunables (environment): FM_SUPERVISION_HOST_PARK_SECONDS (27000; a positive
 # integer below the 28800-second registration, any other value is the default),
@@ -264,6 +276,7 @@ PARK_LIMIT=$(numeric_or "${FM_SUPERVISION_HOST_PARK_LIMIT:-}" "$PARK_SECONDS")
 TURN_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_TURN_TIMEOUT:-}" 1200)
 ROTATE_TURNS=$(numeric_or "${FM_SUPERVISION_HOST_ROTATE_TURNS:-}" 20)
 READY_TIMEOUT=$(numeric_or "${FM_SUPERVISION_HOST_READY_TIMEOUT:-}" 25)
+STOP_TIMEOUT=60
 POLL=$(numeric_or "${FM_SUPERVISION_HOST_POLL:-}" 1)
 KEEP_FAILURES=3
 WARM_COMPACT_TICK=$(numeric_or "${FM_WARM_COMPACT_TICK:-}" 60)
@@ -294,6 +307,8 @@ HEALTH_FILE="$STATE/.supervision-host-health"
 MIRROR_FEED="$STATE/.supervision-host-mirror"
 LEFT_RECORD="$STATE/.supervision-host-left"
 KEEP_RECORD="$STATE/.supervision-host-keep"
+BOUNDARY_PENDING="$STATE/.supervision-boundary-pending"
+BOUNDARY_LINE='supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own'
 
 HOST_PID=$$
 HOST_STARTED_SECONDS=$SECONDS
@@ -332,11 +347,23 @@ READY_LINE=
 log_line() {  # <text>
   local tmp
   printf '%s\t%s\n' "$(date +%s)" "$1" >> "$HOST_LOG" 2>/dev/null || return 0
-  if [ "$(wc -l < "$HOST_LOG" 2>/dev/null | tr -d ' ')" -gt 600 ] 2>/dev/null; then
+  if [ "$(wc -l < "$HOST_LOG" 2>/dev/null | tr -d ' ')" -gt 2400 ] 2>/dev/null; then
     tmp=$(mktemp "$HOST_LOG.tmp.XXXXXX" 2>/dev/null) || return 0
-    tail -n 400 "$HOST_LOG" > "$tmp" 2>/dev/null && mv -f "$tmp" "$HOST_LOG" 2>/dev/null
+    tail -n 1600 "$HOST_LOG" > "$tmp" 2>/dev/null && mv -f "$tmp" "$HOST_LOG" 2>/dev/null
     rm -f "$tmp" 2>/dev/null || true
   fi
+}
+
+# Run one call that can block, logged before and after, so the last row of a
+# stalled host's log names the call that holds it. Keeps the call's status.
+step() {  # <name> <command...>
+  local name=$1 rc
+  shift
+  log_line "step	$name"
+  "$@"
+  rc=$?
+  log_line "step-done	$name	rc=$rc"
+  return "$rc"
 }
 
 identity_of() {  # <pid>
@@ -495,24 +522,38 @@ cleanup() {
   if [ -f "$HOST_RECORD" ] && [ "$(awk -F '\t' '$1 == "host" { print $2; exit }' "$HOST_RECORD" 2>/dev/null)" = "$HOST_PID" ]; then
     rm -f "$HOST_RECORD" 2>/dev/null || true
   fi
+  # The record goes only once a living owner can read this output: a status above
+  # 128 is a host a signal or its owner's timeout ended, and a changed parent is
+  # an owner that died first.
+  [ "$rc" -gt 128 ] || [ "$(ps -o ppid= -p "$HOST_PID" 2>/dev/null | tr -d ' ')" != "$PPID" ] \
+    || boundary_pending_clear
   exit "$rc"
 }
 # Stop one arm this host started (its TERM handler stops the watcher it owns)
 # and drop its output file.
 retire_arm() {  # <pid> <output-file>
-  local pid=${1:-} out=${2:-} i
+  local pid=${1:-} out=${2:-}
   if [ -n "$pid" ] && fm_pid_alive "$pid"; then
-    kill -TERM "$pid" 2>/dev/null || true
-    i=0
-    while [ "$i" -lt 100 ] && fm_pid_alive "$pid"; do
-      sleep 0.1
-      i=$((i + 1))
-    done
-    fm_pid_alive "$pid" && kill -KILL "$pid" 2>/dev/null
-    wait "$pid" 2>/dev/null || true
+    step retire-arm stop_arm "$pid"
   fi
   [ -z "$pid" ] || forget_process "$pid"
   [ -z "$out" ] || rm -f "$out" 2>/dev/null || true
+}
+
+stop_arm() {  # <live-pid>
+  local pid=$1 deadline
+  kill -TERM "$pid" 2>/dev/null || true
+  # Bounded by the clock, not by a count of sleeps: on a starved host each
+  # sleep can take far longer than it asks for.
+  deadline=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$deadline" ] && fm_pid_alive "$pid"; do sleep 0.1; done
+  if fm_pid_alive "$pid"; then
+    kill -KILL "$pid" 2>/dev/null
+    # A killed process stuck in the kernel cannot be waited for.
+    deadline=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$deadline" ] && fm_pid_alive "$pid"; do sleep 0.1; done
+  fi
+  fm_pid_alive "$pid" || wait "$pid" 2>/dev/null || true
 }
 
 host_still_owner() {
@@ -575,21 +616,42 @@ turn_crosses_boundary() {
   [ $((PARK_ELAPSED + TURN_TIMEOUT + ENGINE_GRACE)) -ge "$PARK_LIMIT" ]
 }
 
-# End the park at the boundary: stop the current and successor arms and this
-# home's watcher, print any close already read so main drains it, then the
-# boundary line.
+# Record the boundary close (header, THE PARK BOUNDARY) before any cleanup:
+# an epoch and generation line, then the close as main would read it.
+boundary_pending_write() {
+  local tmp
+  tmp=$(mktemp "$BOUNDARY_PENDING.tmp.XXXXXX" 2>/dev/null) || return 0
+  { printf '%s\t%s\n' "$(date +%s)" "$GEN"; emit "$BOUNDARY_LINE"; } > "$tmp" 2>/dev/null \
+    && mv -f "$tmp" "$BOUNDARY_PENDING" 2>/dev/null
+  rm -f "$tmp" 2>/dev/null || true
+}
+
+boundary_pending_clear() {
+  [ "$(sed -n '1s/^[0-9]*	//p' "$BOUNDARY_PENDING" 2>/dev/null)" = "$GEN" ] || return 0
+  rm -f "$BOUNDARY_PENDING" 2>/dev/null || true
+}
+
+# End the park at the boundary: record and print the close first, any close
+# already read ahead of the boundary line so main drains it, then stop the
+# current and successor arms and this home's watcher. The acknowledged
+# hand-back prints its own line once its successor is verified.
 boundary_exit() {
+  local rc=0
   park_elapsed
   log_line "boundary	after ${PARK_ELAPSED}s"
+  boundary_pending_write
   acknowledged_handback 'supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn'
+  emit "$BOUNDARY_LINE"
   retire_arm "$ARM_PID" "$ARM_OUT"
   retire_arm "$SUCCESSOR_PID" "$SUCCESSOR_OUT"
   ARM_PID=
   ARM_OUT=
   SUCCESSOR_PID=
   SUCCESSOR_OUT=
-  "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || true
-  emit 'supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own'
+  step stop-watcher fm_run_timed "$STOP_TIMEOUT" "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || rc=$?
+  # The owner delivers the close only on downtime, which a stop that hit its
+  # bound may not have published.
+  ! fm_timed_out "$rc" || step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1 || true
   exit 0
 }
 
@@ -755,7 +817,7 @@ retire_successor() {
   retire_arm "$SUCCESSOR_PID" "$SUCCESSOR_OUT"
   SUCCESSOR_PID=
   SUCCESSOR_OUT=
-  "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || true
+  step stop-watcher "$SCRIPT_DIR/fm-watch-arm.sh" --stop >/dev/null 2>&1 || true
 }
 
 # Hand the close to main: print the close, why, and any further
@@ -787,7 +849,7 @@ exit_to_main() {  # <why> [further lines]
   fi
   retire_successor
   if [ -n "$SUCCESSOR_GENERATION" ] \
-    && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
+    && ! step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
     log_line "to-main	downtime-unrestored	$1"
     lines=${lines:+$lines$'\n'}"supervision-host: watcher downtime could not be restored for the main hand-back"
     rc=1
@@ -809,9 +871,9 @@ acknowledged_handback() {  # [extra output lines]; returns only when disabled
   retire_successor
   tmp=$(mktemp "$STATE/.supervision-handoff-pending.XXXXXX") || exit 1
   printf '%s\n' "$GEN" > "$tmp" && mv -f "$tmp" "$STATE/.supervision-handoff-pending" || exit 1
-  if ! fm_wake_append check "supervision-handoff:$GEN" \
+  if ! step queue-handoff fm_wake_append check "supervision-handoff:$GEN" \
     "check: supervision-handoff - the host handed supervision to main; drain, handle, and acknowledge this hand-back" \
-    || ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null; then
+    || ! step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null; then
     emit "$@" 'supervision-host: the acknowledged hand-back could not be recorded'
     exit 1
   fi
@@ -859,6 +921,7 @@ start_detached_owner() {  # <token|--sweep> <predecessor> <log line> <failure li
   pid=$!
   set +m
   record_process handoff "$pid"
+  log_line "step	verify-handoff-owner"
   deadline=$((SECONDS + READY_TIMEOUT))
   while fm_pid_alive "$pid" && [ "$SECONDS" -lt "$deadline" ]; do
     if grep -Eq '^watcher: (started|attached) pid=[0-9]+' "$out" \
@@ -872,6 +935,7 @@ start_detached_owner() {  # <token|--sweep> <predecessor> <log line> <failure li
     fi
     sleep 0.2
   done
+  log_line "step-done	verify-handoff-owner	rc=1"
   kill -TERM "$pid" 2>/dev/null || true
   rm -f "$out"
   emit "$@" "$failed"
@@ -1087,7 +1151,7 @@ keep_for_main() {
 # Return 1 on a failed pre-start publish or successor failure, 2 on an
 # undeliverable recovery marker after the successor started
 leave_successor_for_main() {
-  if ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
+  if ! step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
     log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
     return 1
   fi
@@ -1095,17 +1159,17 @@ leave_successor_for_main() {
     log_line "keep-latched	no successor left for main"
     return 0
   fi
-  if ! ARM_OWN_GROUP=1 start_successor "$CLOSED_ARM_PID"; then
+  if ! ARM_OWN_GROUP=1 step start-successor start_successor "$CLOSED_ARM_PID"; then
     log_line "pass-through	successor-unverified	$(printf '%s\n' "$REASON" | head -n 1)"
     return 1
   fi
   if [ -n "$SUCCESSOR_GENERATION" ] \
-    && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
+    && ! step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
     log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
     return 2
   fi
   detach_successor || return 1
-  keep_left_successor || return 3
+  step keep-successor keep_left_successor || return 3
 }
 
 # The engine conversation for this turn: the recorded one while it belongs to
@@ -1475,6 +1539,9 @@ while :; do
   await_close || boundary_exit
   REASON=$(printf '%s\n' "$ARM_TEXT" | grep -E '^(signal:|stale:|check:|heartbeat($|:))' || true)
 
+  # The first row after a close, before anything that can block on it.
+  log_line "close	$(printf '%s\n' "${REASON:-no wake}" | head -n 1)"
+
   # The away daemon owns triage while its flag exists; the owner stands down.
   # A close with no wake is the arm's own failure or attach result, which the
   # owner judges exactly as it judges the arm's. Exit status 0 in both: a
@@ -1492,7 +1559,7 @@ while :; do
   # Attended: the close reaches main exactly as the plain arm delivers it,
   # unless the supervision session may take it (attended_acceptor).
   if ! fm_afk_contract_away_present "$STATE"; then
-    if ! attended_acceptor "$(printf '%s\n' "$REASON" | head -n 1)"; then
+    if ! step attended-acceptor attended_acceptor "$(printf '%s\n' "$REASON" | head -n 1)"; then
       log_line "pass-through	attended	$ATTENDED_WHY	$(printf '%s\n' "$REASON" | head -n 1)"
       acknowledged_handback
       # Claude keeps the home watched for every attended hand-back
@@ -1540,18 +1607,18 @@ while :; do
 
   # A turn that could outlive the boundary would outlive the hook registration.
   turn_crosses_boundary && boundary_exit
-  if ! ARM_OWN_GROUP=1 start_successor "$CLOSED_ARM_PID"; then
+  if ! ARM_OWN_GROUP=1 step start-successor start_successor "$CLOSED_ARM_PID"; then
     exit_to_main "the successor watcher cycle could not be verified before handling; this wake is yours"
   fi
   if [ -n "$SUCCESSOR_GENERATION" ]; then
-    if ! "$SCRIPT_DIR/fm-watch-arm.sh" --handling-delivered "$SUCCESSOR_GENERATION" --watcher-pid "$SUCCESSOR_WATCHER" >/dev/null 2>&1; then
+    if ! step confirm-handling "$SCRIPT_DIR/fm-watch-arm.sh" --handling-delivered "$SUCCESSOR_GENERATION" --watcher-pid "$SUCCESSOR_WATCHER" >/dev/null 2>&1; then
       exit_to_main "the handling handoff to the successor watcher could not be confirmed; this wake is yours"
     fi
   fi
 
   # The captain returned during that turn: the return brief was rendered
   # before its visible outcomes existed, so main relays them now, handled or not.
-  handle_wake "$REASON"
+  step engine-turn handle_wake "$REASON"
   HANDLE_RC=$?
   if [ "$HANDLE_RC" -eq 2 ]; then
     log_line "pass-through	attended	$ATTENDED_WHY	$(printf '%s\n' "$REASON" | head -n 1)"
@@ -1564,7 +1631,7 @@ while :; do
     if ! detach_successor; then
       retire_successor
       if [ -n "$SUCCESSOR_GENERATION" ] \
-        && ! fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
+        && ! step publish-downtime fm_recovery_marker_publish "$STATE/.watcher-down" downtime >/dev/null 2>&1; then
         log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
         printf 'watcher: FAILED - the main-only hand-back could not restore watcher downtime\n'
         exit 1
@@ -1582,7 +1649,7 @@ while :; do
       log_line "pass-through	downtime-unrestored	$(printf '%s\n' "$REASON" | head -n 1)"
       exit 1
     fi
-    if ! keep_left_successor; then
+    if ! step keep-successor keep_left_successor; then
       emit "$KEEP_FAILED_LINE"
       exit 1
     fi
@@ -1622,7 +1689,7 @@ while :; do
   fi
 
   # Handled: park on the successor.
-  if ! fm_recovery_marker_handling_settled "$STATE/.watcher-down"; then
+  if ! step settle-handling fm_recovery_marker_handling_settled "$STATE/.watcher-down"; then
     log_line "handling-settle-failed	turn=$LAST_TURN	successor=$SUCCESSOR_PID"
   fi
   ARM_PID=$SUCCESSOR_PID

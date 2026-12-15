@@ -182,6 +182,168 @@ test_push_reaches_the_command_channel_once_per_episode() {
   pass "silence check: the opt-in push channel fires once per episode"
 }
 
+# A stub command channel that appends each pushed alert to <log>.
+push_stub() {  # <log>
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" >> %q\n' "$1" > "$1.stub"
+  chmod +x "$1.stub"
+  printf 'command:%s "$1"\n' "$1.stub"
+}
+
+pushes() { if [ -f "$1" ]; then grep -c . "$1"; else echo 0; fi; }
+
+# Bind <mate> to <parent> as its local secondmate "mate", in flight there.
+bind_parent() {  # <mate> <parent>
+  printf 'mate\n' > "$1/.fm-secondmate-home"
+  printf 'schema=fm-secondmate-parent.v1\nroute=local\nparent_home=%s\n' "$2" > "$1/.fm-secondmate-parent"
+  printf 'kind=secondmate\nharness=claude\n' > "$2/state/mate.meta"
+}
+
+# The push needs no backlog tool, agent, or parent: it goes out first, and once,
+# however often the filing behind it fails.
+test_the_push_does_not_wait_for_the_hold() {
+  local home log="$TMP_ROOT/push-first.log"
+  home=$(make_silence_home push-first 1200 "$(push_stub "$log")")
+  PATH="$BROKEN_AXI:$PATH" run_check "$home" 2>/dev/null && fail "a hold that could not be filed was reported as filed"
+  [ "$(pushes "$log")" = 1 ] || fail "the alert was not pushed while the hold could not be filed"
+  PATH="$BROKEN_AXI:$PATH" run_check "$home" 2>/dev/null
+  run_check "$home" || fail "the run that could file again failed"
+  [ "$(pushes "$log")" = 1 ] || fail "a retried filing pushed the alert again: $(cat "$log")"
+  [ "$(silence_tasks "$home" | grep -c .)" -eq 1 ] || fail "the retry must file exactly one hold: $(silence_tasks "$home")"
+  pass "silence check: the push goes out once even while the hold cannot be filed"
+}
+
+# A secondmate's hold reaches only itself and its parent, so without a channel of
+# its own its alert goes out through the one its parent configured.
+test_a_secondmate_without_a_channel_pushes_through_its_parents() {
+  local parent mate own log="$TMP_ROOT/parent-push.log" own_log="$TMP_ROOT/own-push.log"
+  parent=$(make_silence_home route-parent 5 "$(push_stub "$log")")
+  mate=$(make_silence_home route-mate 1200 'label=the platform mate')
+  bind_parent "$mate" "$parent"
+  run_check "$mate" || fail "the check failed on a silent secondmate"
+  [ "$(pushes "$log")" = 1 ] || fail "a silent secondmate did not push through its parent's channel"
+  assert_grep "Firstmate the platform mate has not handled anything since" "$log" "the push must name the silent home"
+  own=$(make_silence_home route-own 1200 "$(push_stub "$own_log")")
+  bind_parent "$own" "$parent"
+  run_check "$own" || fail "the check failed on a secondmate with its own channel"
+  [ "$(pushes "$own_log")" = 1 ] && [ "$(pushes "$log")" = 1 ] || fail "a secondmate's own channel must replace its parent's"
+  pass "silence check: a secondmate without a channel pushes through its parent's"
+}
+
+# A healthy secondmate under a parent that has stopped handling anything and never
+# opted in (issue #155). Sets MATE, PARENT, and PUSH_LOG.
+make_stalled_parent() {  # <name>
+  PUSH_LOG="$TMP_ROOT/$1.log"
+  PARENT=$(make_silence_home "$1-parent" 5)
+  rm -f "$PARENT/config/silence-alert"
+  queue_row_aged "$PARENT" 1500
+  MATE=$(make_silence_home "$1-mate" 5 'label=the platform mate' "$(push_stub "$PUSH_LOG")")
+  bind_parent "$MATE" "$PARENT"
+}
+
+escalate() {  # <age-seconds> <line with @AT@ for its time tag>
+  printf '%s\n' "${2/@AT@/[at=$(( $(date +%s) - $1 ))]}" >> "$PARENT/state/mate.status"
+}
+
+state_digest() { ( cd "$1/state" && find . | LC_ALL=C sort && find . -type f -exec cksum {} + | LC_ALL=C sort ); }
+
+test_an_escalation_unread_by_a_silent_parent_is_pushed_once() {
+  local before
+  make_stalled_parent unread
+  escalate 1200 'blocked [key=main-stalled] @AT@: internal words about /srv/secret-path'
+  before=$(state_digest "$PARENT")
+  run_check "$MATE" || fail "the check failed on an unread escalation"
+  run_check "$MATE" || fail "the repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an unread escalation must be pushed exactly once: $(cat "$PUSH_LOG" 2>/dev/null)"
+  assert_grep "Firstmate the platform mate raised something for you" "$PUSH_LOG" "the push must name who escalated"
+  assert_grep "unread-parent" "$PUSH_LOG" "the push must name the silent parent"
+  assert_no_grep "secret-path" "$PUSH_LOG" "the push must not carry the escalation's own text"
+  [ -z "$(silence_tasks "$MATE")" ] || fail "a healthy secondmate filed a silence hold for its parent's silence"
+  [ "$(state_digest "$PARENT")" = "$before" ] || fail "the check changed its parent's state"
+  # The parent works again, then stalls again on a new escalation.
+  rm -f "$PARENT/state/.wake-queue"
+  run_check "$MATE" || fail "the recovery run failed"
+  queue_row_aged "$PARENT" 1500
+  run_check "$MATE" || fail "the second stall's run failed"
+  [ "$(pushes "$PUSH_LOG")" = 2 ] || fail "a second stall must push again"
+  pass "silence check: an escalation a silent parent has not read is pushed once per stall"
+}
+
+test_only_a_waiting_escalation_under_a_silent_parent_is_pushed() {
+  local before
+  make_stalled_parent quiet
+  escalate 1200 'done @AT@: finished the report'
+  escalate 1200 'working @AT@: next task'
+  escalate 1200 'blocked [key=tool] @AT@: no login'
+  escalate 1100 'resolved [key=tool] @AT@: login is back'
+  escalate 1200 'needs-decision [key=captain-hold-silence-7-1] @AT@: captain hold silence-7: not responding'
+  escalate 60 'needs-decision [key=fresh] @AT@: which format?'
+  run_check "$MATE" || fail "the check failed without a waiting escalation"
+  [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "a line that is not a waiting escalation was pushed: $(cat "$PUSH_LOG")"
+
+  # Read by the parent's own drain, which leaves its queue unacknowledged.
+  make_stalled_parent read
+  escalate 1200 'needs-decision [key=format] @AT@: which format?'
+  printf 'working: demo\n' > "$PARENT/state/demo.status"
+  assert_contains "$(FM_HOME="$PARENT" "$ROOT/bin/fm-wake-drain.sh" 2>&1)" "which format?" \
+    "fixture: the parent's drain did not present the escalation"
+  [ -s "$PARENT/state/.wake-queue" ] || fail "fixture: the parent's drain emptied its queue"
+  before=$(state_digest "$PARENT")
+  run_check "$MATE" || fail "the check failed on a read escalation"
+  [ "$(state_digest "$PARENT")" = "$before" ] || fail "the check changed the state of a parent with read positions"
+  [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "an escalation the parent has read was pushed"
+
+  make_stalled_parent healthy
+  rm -f "$PARENT/state/.wake-queue"
+  escalate 1200 'needs-decision [key=format] @AT@: which format?'
+  run_check "$MATE" || fail "the check failed under a healthy parent"
+  [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "an unread escalation under a healthy parent was pushed"
+  pass "silence check: only an old, open, unread escalation under a silent parent is pushed"
+}
+
+# One stalled parent is one thing to fix, however many homes notice it and in
+# whatever order the timer lists them.
+test_one_stalled_parent_is_pushed_once_across_homes() {
+  local first second before
+  make_stalled_parent shared
+  first=$MATE
+  second=$(make_silence_home shared-second 5 "$(push_stub "$PUSH_LOG")")
+  bind_parent "$second" "$PARENT"
+  printf 'second\n' > "$second/.fm-secondmate-home"
+  printf 'kind=secondmate\nharness=claude\n' > "$PARENT/state/second.meta"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  cp "$PARENT/state/mate.status" "$PARENT/state/second.status"
+  before=$(state_digest "$PARENT")
+  run_check "$first" "$second" || fail "the check failed on two secondmates of one silent parent"
+  run_check "$second" "$first" || fail "the repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "one stalled parent must push once across its secondmates: $(cat "$PUSH_LOG")"
+  [ "$(state_digest "$PARENT")" = "$before" ] || fail "the check changed its parent's state"
+
+  # The parent's own alert already says the same thing, even when listed last.
+  make_stalled_parent own-alert
+  push_stub "$PUSH_LOG" > "$PARENT/config/silence-alert"
+  escalate 1200 'blocked [key=one] @AT@: no login'
+  run_check "$MATE" "$PARENT" || fail "the check failed on an opted-in silent parent"
+  run_check "$MATE" || fail "the repeat run failed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a parent that pushed its own silence must not be pushed again: $(cat "$PUSH_LOG")"
+  assert_grep "Firstmate own-alert-parent has not handled anything since" "$PUSH_LOG" "the parent's own alert must be the one sent"
+  pass "silence check: one stalled parent is pushed once across the homes that notice it"
+}
+
+test_a_secondmate_with_no_channel_anywhere_says_so() {
+  local out
+  make_stalled_parent no-channel
+  : > "$MATE/config/silence-alert"
+  escalate 1200 'needs-decision [key=format] @AT@: which format?'
+  out=$(run_check --dry-run "$MATE") || fail "the dry run failed"
+  assert_contains "$out" "no push channel here or in its parent" "the dry run must say no alert can leave the parent channel"
+  out=$(run_check "$MATE" 2>&1) && fail "an escalation that could not be pushed reported success"
+  assert_contains "$out" "no push channel" "the failed run must say why"
+  printf '%s\n' "$(push_stub "$PUSH_LOG")" > "$MATE/config/silence-alert"
+  run_check "$MATE" || fail "the run after a channel was configured failed"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a channel configured during the stall did not get the alert"
+  pass "silence check: a secondmate whose alert has no channel says so and pushes once it has one"
+}
+
 test_dry_run_reports_and_changes_nothing() {
   local home stub log out
   log="$TMP_ROOT/dry.log"
@@ -337,6 +499,12 @@ fm_test_run \
   test_an_unreadable_hold_keeps_the_episode_for_the_next_run \
   test_a_home_without_any_beat_is_dated_from_its_first_sighting \
   test_push_reaches_the_command_channel_once_per_episode \
+  test_the_push_does_not_wait_for_the_hold \
+  test_a_secondmate_without_a_channel_pushes_through_its_parents \
+  test_an_escalation_unread_by_a_silent_parent_is_pushed_once \
+  test_only_a_waiting_escalation_under_a_silent_parent_is_pushed \
+  test_one_stalled_parent_is_pushed_once_across_homes \
+  test_a_secondmate_with_no_channel_anywhere_says_so \
   test_dry_run_reports_and_changes_nothing \
   test_dry_run_reports_a_hold_owner_that_cannot_file \
   test_a_home_without_the_opt_in_is_untouched \

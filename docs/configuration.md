@@ -472,6 +472,7 @@ Create the home-local `config/silence-alert` file to let the session-independent
 The check is off when the file is absent, is not inherited by secondmate homes, and runs only from a timer the operator installs.
 An empty file files one captain hold per silence episode in this home.
 An optional `label=<words>` line names the home in the alert, and every other non-empty, non-comment line is an [active-alert channel directive](wedge-alarm.md#channels) (`osascript`, `herdr`, or `command:<cmd>`) that also receives the alert once per episode.
+In a secondmate home with no directive of its own, the directives of its same-machine parent's file are used, and the same channel carries an [escalation its silent parent has not read](silence-alert.md#when-the-parent-is-the-silent-one).
 [Silence alert](silence-alert.md) owns the trigger, the timer setup, and the dry run; the script header owns the episode record.
 
 ## Codex native Stop park (config/codex-stop-park)
