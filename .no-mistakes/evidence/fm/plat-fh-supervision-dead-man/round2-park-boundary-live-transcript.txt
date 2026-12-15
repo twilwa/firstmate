@@ -1,0 +1,32 @@
+
+==== host pid=1483296 parked on arm pid=1484038; freezing the arm (kill -STOP) and moving the park clock to its bound ====
+boundary line printed after 1s while the arm is still frozen
+
+==== host.out (what the owner reads) ====
+supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+
+==== state/.supervision-boundary-pending (written before cleanup) ====
+1797369389	host-1483296-1797369386
+supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+
+==== last rows of state/.supervision-host.log (the step the host is held in) ====
+1797369387	start	gen=host-1483296-1797369386	primary=claude
+1797369388	boundary	after 60s
+1797369389	step	retire-arm
+host still running (held in retire): yes
+
+==== owner hook timeout: kill -KILL the host mid-retire ====
+host exited; record still present: yes
+
+==== away daemon style drain (FM_WAKE_DRAIN_ROWS_ONLY=1): must leave the close for main ====
+BOUNDARY PENDING lines: 0
+record still present: yes
+
+==== main's first drain ====
+BOUNDARY PENDING (the supervision host ended its park at 2026-12-15 21:16 UTC; if its close below never reached you, this home may have gone unwatched since then):
+supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+BOUNDARY PENDING: handle the queued wakes as usual and end the turn; presented once
+record after first main drain: removed
+
+==== main's second drain (must not present it again) ====
+BOUNDARY PENDING lines: 0

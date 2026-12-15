@@ -1,0 +1,11 @@
+$ fm-silence-check.sh --dry-run mate
+platform-mate: healthy
+platform-mate: would push: Firstmate platform-mate raised something for you at 2026-12-15 20:56 UTC (20 minutes ago), and it is still unread: it reports to Firstmate parent, which has not handled anything since 2026-12-15 20:51 UTC. Open the session of Firstmate parent and restart it if it does not respond.
+platform-mate: the hold owner can file here
+exit=0
+$ fm-silence-check.sh mate (x2)
+exit=0
+exit=0
+pushes through the parent's channel: 1
+Firstmate platform-mate raised something for you at 2026-12-15 20:56 UTC (20 minutes ago), and it is still unread: it reports to Firstmate parent, which has not handled anything since 2026-12-15 20:51 UTC. Open the session of Firstmate parent and restart it if it does not respond.
+push record: since=1797368181 read=0 

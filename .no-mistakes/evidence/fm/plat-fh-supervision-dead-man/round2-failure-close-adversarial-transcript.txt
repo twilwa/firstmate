@@ -1,0 +1,67 @@
+
+==== F1 failed [key=export] then resolved [key=other]: wrong key must not close it (expect 1 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [key=export] [at=1797368161]: export crashed
+  resolved [key=other] [at=1797368261]: unrelated
+pushes=1 -> PASS
+
+==== F2 keyless failed then resolved [key=default]: closes it (expect 0 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [at=1797368161]: build broke
+  resolved [key=default] [at=1797368261]: rerun passed
+pushes=0 -> PASS
+
+==== F3 resolved [key=export] written BEFORE failed [key=export]: earlier resolution must not close a later failure (expect 1 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  resolved [key=export] [at=1797368162]: old answer
+  failed [key=export] [at=1797368262]: export crashed
+pushes=1 -> PASS
+
+==== F4 failed [key=a] resolved, failed [key=b] still open (expect 1 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [key=a] [at=1797368063]: a broke
+  resolved [key=a] [at=1797368163]: fixed
+  failed [key=b] [at=1797368263]: b broke
+pushes=1 -> PASS
+
+==== F5 keyless failed followed by done: (done never closes) (expect 1 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [at=1797368163]: build broke
+  done [at=1797368263]: finished batch
+pushes=1 -> PASS
+
+==== F6 failed [key=export] resolved, then the same key fails again later (expect 1 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [key=export] [at=1797368064]: crashed
+  resolved [key=export] [at=1797368164]: fixed
+  failed [key=export] [at=1797368264]: crashed again
+pushes=1 -> PASS
+
+==== F7 unread keyless failed only 5 min old: under the 15 min window (expect 0 push) ====
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [at=1797369165]: build broke
+pushes=0 -> PASS
+
+==== F8 keyless failed the parent has already read (real fm-wake-drain on the parent advances its cursor), parent then stalls again (expect 0 push) ====
+$ FM_HOME=<parent> fm-wake-drain.sh (parent reads its channel)
+drain exit=0; drain mentions build broke: 2
+parent cursor after drain: mate strong:2049:267361:2026-12-15 13:17:45.912734697 -0800 36 36
+$ fm-silence-check.sh <mate>
+exit=0
+--- parent's status file:
+  failed [at=1797368265]: build broke
+pushes=0 -> PASS

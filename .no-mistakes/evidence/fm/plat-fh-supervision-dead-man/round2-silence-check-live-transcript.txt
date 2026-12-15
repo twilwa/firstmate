@@ -1,0 +1,113 @@
+
+==== S1 main home silent 20min: dry run, then push once + one hold, then recovery closes it ====
+lab-main: would file a held call: Firstmate lab-main is not responding - Firstmate lab-main has not handled anything since 2026-12-15 20:55 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+lab-main: would push: Firstmate lab-main has not handled anything since 2026-12-15 20:55 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+lab-main: the hold owner can file here
+dry-run exit=0 ; record after dry run: 0
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s1
+exit=0
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s1
+exit=0
+pushes=1
+Firstmate lab-main has not handled anything since 2026-12-15 20:55 UTC (20 minutes): its monitoring has stopped. Work already in progress continues, but nothing new is being started or merged. Restart its session.
+--- record:
+since=1797368146
+task=silence-1797369348
+pushed=1
+filed=1
+--- backlog:
+## In flight
+
+## Queued
+- [ ] silence-1797369348 - Firstmate lab-main is not responding (repo: firstmate) (kind: captain) (since 2026-12-15) (hold: fm-hold-v1:Rmlyc3RtYXRlIGxhYi1tYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTE1IDIwOjU1IFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Captain hold set: 2026-12-15T21:15:50Z
+## Done
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s1
+exit=0
+record exists after recovery: no
+--- backlog after recovery:
+## In flight
+
+## Queued
+## Done
+- [x] silence-1797369348 - Firstmate lab-main is not responding (repo: firstmate) (kind: captain) (done 2026-12-15) (hold: fm-hold-v1:Rmlyc3RtYXRlIGxhYi1tYWluIGhhcyBub3QgaGFuZGxlZCBhbnl0aGluZyBzaW5jZSAyMDI2LTEyLTE1IDIwOjU1IFVUQyAoMjAgbWludXRlcyk6IGl0cyBtb25pdG9yaW5nIGhhcyBzdG9wcGVkLiBXb3JrIGFscmVhZHkgaW4gcHJvZ3Jlc3MgY29udGludWVzLCBidXQgbm90aGluZyBuZXcgaXMgYmVpbmcgc3RhcnRlZCBvciBtZXJnZWQuIFJlc3RhcnQgaXRzIHNlc3Npb24u) (hold-kind: captain)
+  Resolution recorded by fm-captain-hold.
+  Decision digest: 674dfa14b27111e80b802c8033cb31a478a0f9a3b29409b86881985a910825f3
+  Resolution mode: reconciled
+  Captain hold answered: 2026-12-15T21:15:50Z
+
+  Reconciliation evidence:
+  The silence check found Firstmate lab-main healthy again at 2026-12-15 21:15 UTC: its monitoring is running and no notification has waited longer than 15 minutes.
+
+
+==== S2 failing channel is not a delivered push: exit 1, retried when the channel works ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s2
+silence alert: command channel exited 7 (command redacted)
+s2: could not push its alert through any channel; retrying next run
+exit=1
+record: since=1797368162 task=silence-1797369362 pushed=0 filed=1 
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s2
+exit=0
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s2
+exit=0
+pushes after channel fixed (expect 1): 1
+record: since=1797368162 task=silence-1797369362 pushed=1 filed=1 
+
+==== S3 #155 shape: secondmate keyless needs-decision unread 20min behind a stalled, non-opted parent ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s3-mate
+exit=0
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s3-mate
+exit=0
+pushes (expect 1): 1
+Firstmate platform-mate raised something for you at 2026-12-15 20:56 UTC (20 minutes ago), and it is still unread: it reports to Firstmate s3-parent, which has not handled anything since 2026-12-15 20:51 UTC. Open the session of Firstmate s3-parent and restart it if it does not respond.
+parent state unchanged: yes
+parent has config/silence-alert: no
+secondmate filed hold: 0
+
+==== S4a keyless needs-decision answered by resolved [key=default]: no push ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s4a-mate
+exit=0
+pushes (expect 0): 0
+
+==== S4b keyless needs-decision followed only by done: still pushed ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s4b-mate
+exit=0
+pushes (expect 1): 1
+
+==== S4c deferred [until=2999-01-01] escalation: no push ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s4c-mate
+exit=0
+pushes (expect 0): 0
+
+==== S5a unread keyless failed: line under a stalled parent: pushed ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s5a-mate
+exit=0
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s5a-mate
+exit=0
+pushes (expect 1): 1
+
+==== S5b failed [key=export] then resolved [key=export] (recorded decision case b says: no push) ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s5b-mate
+exit=0
+pushes: 0
+
+==== S5c keyless failed after an answered keyless decision: pushed ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s5c-mate
+exit=0
+pushes (expect 1): 1
+
+==== S6 healthy parent (no stale queue, fresh beat): unread escalation not pushed ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s6-mate
+exit=0
+pushes (expect 0): 0
+
+==== S7 secondmate with no channel anywhere and an unread escalation: fails loudly ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s7-mate
+s7-mate: its escalation is unread and no push channel is configured here or in its parent
+exit=1
+
+==== S8 secondmate with no channel of its own and an unread escalation uses its parent's channel ====
+$ fm-silence-check.sh /tmp/fm-lab.TqS1Wd/s8-mate /tmp/fm-lab.TqS1Wd/s8-parent
+exit=0
+pushes through parent's channel: 1
+Firstmate s8-parent has not handled anything since 2026-12-15 20:51 UTC (25 minutes): a notification has been waiting unhandled. Work already in progress continues, but nothing new is being started or merged. Restart its session.
