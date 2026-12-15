@@ -310,14 +310,22 @@ test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed() {
   make_stalled_parent keyless
   escalate 1200 'needs-decision @AT@: which format?'
   escalate 1200 'working @AT@: waiting on the answer'
+  escalate 1100 'done @AT@: finished batch 3'
   run_check "$MATE" || fail "the check failed on an unread keyless escalation"
-  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an open keyless escalation must be pushed: $(cat "$PUSH_LOG" 2>/dev/null)"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an open keyless escalation must be pushed after a later done: $(cat "$PUSH_LOG" 2>/dev/null)"
+
+  # Only a resolution closes a decision; a done line with its key does not.
+  make_stalled_parent keyed-done
+  escalate 1200 'blocked [key=batch-3] @AT@: no login'
+  escalate 1100 'done [key=batch-3] @AT@: finished batch 3'
+  run_check "$MATE" || fail "the check failed on a keyed escalation followed by done"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyed escalation must be pushed after a done with its key"
 
   make_stalled_parent lapsed
   escalate 1200 'needs-decision [key=captain-hold-api-2] [until=2000-01-01] @AT@: captain hold api-2: deferred'
   run_check "$MATE" || fail "the check failed on an escalation whose deferral lapsed"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an escalation whose [until=] date has passed must be pushed"
-  pass "silence check: an open keyless escalation, or one past its deferral, is pushed"
+  pass "silence check: an escalation a done line did not close, or one past its deferral, is pushed"
 }
 
 # One stalled parent is one thing to fix, however many homes notice it and in
