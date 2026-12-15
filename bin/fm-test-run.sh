@@ -487,7 +487,7 @@ family_for_basename() {
       printf '%s\n' afk
       ;;
     fm-bearings-board-render.test.sh|fm-bearings-snapshot.test.sh|fm-contributions.test.sh|\
-    fm-fleet-snapshot-view.test.sh|fm-fleet-snapshot-task-cache.test.sh|fm-fleet-snapshot-shared-result.test.sh|\
+    fm-fleet-snapshot-view.test.sh|fm-fleet-snapshot-task-cache.test.sh|fm-fleet-snapshot-live-reads.test.sh|\
     fm-home-summary-refresh.test.sh)
       printf '%s\n' snapshot-bearings
       ;;
