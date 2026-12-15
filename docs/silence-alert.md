@@ -29,10 +29,10 @@ It pushes one alert when all of these hold:
 - the parent is silent, by the same two conditions as above;
 - the parent's channel holds a line from this secondmate that the parent has not read, and that line is either:
   - a decision or blocker that is still open, as the parent's own open-decision list would count it, at least 15 minutes old counted from the latest wording, with no `[until=]` date on it still in the future; or
-  - a `failed:` line at least 15 minutes old.
+  - a `failed:` line at least 15 minutes old that no later resolution with its key has closed.
 
 Decisions come from the shared decision fold.
-A `failed:` line opens no decision, so it is pushed as an event of its own: no later line closes it, and it stops counting once the parent has read past it.
+A `failed:` line opens no decision, so it is pushed as an event of its own: only a later `resolved` line with its key closes it (a keyless failure has the key `default`), and it stops counting once the parent has read past it.
 
 The alert names both homes, since when the parent has been silent, and what to do, but never quotes the escalation, whose text is written for another agent.
 One stall is pushed once: a secondmate stays quiet when the parent's own alert was sent during that stall, or when another home in the same timer already reported it.

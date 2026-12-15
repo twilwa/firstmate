@@ -283,6 +283,8 @@ test_only_a_waiting_escalation_under_a_silent_parent_is_pushed() {
   escalate 1200 'blocked @AT@: no network'
   escalate 1100 'resolved @AT@: network is back'
   escalate 1200 'needs-decision [key=captain-hold-api-1] [until=2999-01-01] @AT@: captain hold api-1: deferred'
+  escalate 1200 'failed [key=export] @AT@: export crashed'
+  escalate 1100 'resolved [key=export] @AT@: rerun passed'
   escalate 60 'failed @AT@: build broke a minute ago'
   run_check "$MATE" || fail "the check failed without a waiting escalation"
   [ "$(pushes "$PUSH_LOG")" = 0 ] || fail "a line that is not a waiting escalation was pushed: $(cat "$PUSH_LOG")"
@@ -336,13 +338,13 @@ test_a_keyless_escalation_unread_by_a_silent_parent_is_pushed() {
   run_check "$MATE" || fail "the check failed on a failure after an answered decision"
   [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyless failure after an answered decision must be pushed"
 
-  # A failure opens no decision, so a resolution with its key closes nothing.
+  # Only a resolution with the failure's own key closes it.
   make_stalled_parent failed-keyed
   escalate 1200 'failed [key=export] @AT@: export crashed'
-  escalate 1100 'resolved [key=export] @AT@: rerun passed'
+  escalate 1100 'resolved [key=import] @AT@: rerun passed'
   run_check "$MATE" || fail "the check failed on an unread keyed failure"
   run_check "$MATE" || fail "the repeat run failed on an unread keyed failure"
-  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "an unread keyed failure must be pushed once as an event: $(pushes "$PUSH_LOG")"
+  [ "$(pushes "$PUSH_LOG")" = 1 ] || fail "a keyed failure resolved under another key must be pushed once: $(pushes "$PUSH_LOG")"
 
   make_stalled_parent lapsed
   escalate 1200 'needs-decision [key=captain-hold-api-2] [until=2000-01-01] @AT@: captain hold api-2: deferred'
