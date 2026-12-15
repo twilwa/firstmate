@@ -10,6 +10,10 @@
 # refresh the per-task row cache below; those observational cache writes are its
 # only fleet-state mutations.
 #
+# Every backend read in this process tree is non-starting
+# (FM_BACKEND_HERDR_NO_START=1), so a snapshot never starts or waits on a Herdr
+# server.
+#
 # Per-task row cache (producer-owned internal record; never hand-edit it):
 # state/fleet-snapshot-task-cache holds one <id>.entry per task. An entry stores
 # only the row parts derived from the task's metadata and status files: the last
@@ -317,6 +321,10 @@ EOF
 # from it neither reads nor writes the cache (contract in the header).
 SNAPSHOT_TASK_CACHE_CODE_START=$(snapshot_code_ident)
 
+# Every read below is observational, so no backend read in this process tree,
+# including fm-crew-state.sh's, may start or wait on a Herdr server.
+export FM_BACKEND_HERDR_NO_START=1
+
 # shellcheck source=bin/fm-backend.sh
 # shellcheck disable=SC1091
 . "$SCRIPT_DIR/fm-backend.sh"
@@ -419,19 +427,15 @@ meta_value() {  # <meta-file> <key>
 # A local read that hits the bound folds to state unknown.
 crew_state_json() {  # <id> [<captured-meta>] [<captured-status>]
   local id=$1 captured_meta=${2:-} captured_status=${3:-} raw rest state source detail sep
+  # Assignments before the function call reach the read's environment without
+  # an extra env process.
   raw=$(
-    fm_run_timed "$FM_SNAPSHOT_CREW_STATE_TIMEOUT" \
-      env FM_ROOT_OVERRIDE="$FM_ROOT" \
-      FM_HOME="$FM_HOME" \
-      FM_STATE_OVERRIDE="$STATE" \
-      FM_CREW_STATE_META_OVERRIDE="$captured_meta" \
-      FM_CREW_STATE_STATUS_OVERRIDE="$captured_status" \
-      FM_DATA_OVERRIDE="$DATA" \
-      FM_PROJECTS_OVERRIDE="$PROJECTS" \
-      FM_CONFIG_OVERRIDE="$CONFIG" \
-      "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null || true
+    FM_ROOT_OVERRIDE="$FM_ROOT" FM_HOME="$FM_HOME" FM_STATE_OVERRIDE="$STATE" \
+      FM_CREW_STATE_META_OVERRIDE="$captured_meta" FM_CREW_STATE_STATUS_OVERRIDE="$captured_status" \
+      FM_DATA_OVERRIDE="$DATA" FM_PROJECTS_OVERRIDE="$PROJECTS" FM_CONFIG_OVERRIDE="$CONFIG" \
+      fm_run_timed "$FM_SNAPSHOT_CREW_STATE_TIMEOUT" "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null || true
   )
-  raw=$(printf '%s\n' "$raw" | head -1)
+  raw=${raw%%$'\n'*}
   sep=' · '
   state=unknown
   source=none
@@ -711,13 +715,24 @@ snapshot_mark_optional_present() {  # <source> <destination>
   : > "$destination"
 }
 
+# fm_meta_get's last-value read into <var> without a command substitution.
+snapshot_meta_value_to() {  # <var> <meta-file> <key>
+  local line found=''
+  if [ -f "$2" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in "$3="*) found=${line#*=} ;; esac
+    done < "$2" 2>/dev/null || true
+  fi
+  printf -v "$1" '%s' "$found"
+}
+
 snapshot_task_generation_is_current() {  # <captured-meta> <id>
   local captured_meta=$1 id=$2 current_meta captured_gen current_gen captured_contents current_contents
   current_meta="$STATE/$id.meta"
   [ -f "$current_meta" ] || return 1
-  captured_gen=$(meta_value "$captured_meta" spawn_gen)
+  snapshot_meta_value_to captured_gen "$captured_meta" spawn_gen
   if [ -n "$captured_gen" ]; then
-    current_gen=$(meta_value "$current_meta" spawn_gen)
+    snapshot_meta_value_to current_gen "$current_meta" spawn_gen
     [ "$current_gen" = "$captured_gen" ]
   else
     # Legacy metadata has no generation token. Exact equality is the strongest
@@ -926,7 +941,6 @@ prefetch_task_observations() {  # <meta> <id> [<cache-key>]
   status_capture="$SNAPSHOT_TASK_DIR/$id.status"
   report_path="$DATA/$id/report.md"
   report_capture="$SNAPSHOT_TASK_DIR/$id.report"
-  kind=$(meta_value "$meta" kind)
   [ -n "$kind" ] || kind=ship
 
   snapshot_task_generation_is_current "$meta" "$id" || generation_current=0
@@ -1294,11 +1308,12 @@ task_json_row() {  # <captured-meta> <id>
 }
 
 task_json_lines() {
-  local index=0
+  local index=0 id
   local -a row_files=()
   [ "$SNAPSHOT_TASK_META_COUNT" -gt 0 ] || { jq -n '[]'; return; }
   while [ "$index" -lt "$SNAPSHOT_TASK_META_COUNT" ]; do
-    row_files[index]="$SNAPSHOT_TASK_DIR/$(basename "${SNAPSHOT_TASK_METAS[index]}" .meta).row"
+    id=${SNAPSHOT_TASK_METAS[index]##*/}
+    row_files[index]="$SNAPSHOT_TASK_DIR/${id%.meta}.row"
     index=$((index + 1))
   done
   jq -s 'sort_by(.id)' "${row_files[@]}"
