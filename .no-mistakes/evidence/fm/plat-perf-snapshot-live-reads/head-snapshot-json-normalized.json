@@ -1,0 +1,601 @@
+{
+  "backlog": {
+    "path": "<HOME>/data/backlog.md",
+    "present": true,
+    "records": [
+      {
+        "body_excerpt": null,
+        "body_lines": [],
+        "id": null,
+        "order": 1,
+        "raw": "- ship-a: parser",
+        "state": "in_flight",
+        "structured": false
+      },
+      {
+        "body_excerpt": null,
+        "body_lines": [],
+        "id": null,
+        "order": 2,
+        "raw": "- scout-b: survey",
+        "state": "in_flight",
+        "structured": false
+      },
+      {
+        "body_excerpt": null,
+        "body_lines": [],
+        "id": null,
+        "order": 3,
+        "raw": "- next thing",
+        "state": "queued",
+        "structured": false
+      },
+      {
+        "body_excerpt": null,
+        "body_lines": [],
+        "id": null,
+        "order": 4,
+        "raw": "- old thing",
+        "state": "done",
+        "structured": false
+      }
+    ]
+  },
+  "contributions": {
+    "captain": [],
+    "captain_omitted": 0,
+    "checked": 0,
+    "complete": true,
+    "counts": {
+      "captain": 0,
+      "fleet": 0,
+      "maintainer": 0,
+      "nobody": 0
+    },
+    "known": 0,
+    "missing_verdicts": 0,
+    "proven_clear": true,
+    "stale_verdicts": 0,
+    "unmeasured": 0,
+    "unreadable_records": 0,
+    "valid_until": 900
+  },
+  "fm_home": "<HOME>",
+  "generated": "2026-12-15T10:00:00Z",
+  "main_inventory": {
+    "orphan_in_flight": [],
+    "reason": "unstructured current backlog row",
+    "unstructured_current_count": 3,
+    "valid": false
+  },
+  "roots": {
+    "config": "<HOME>/config",
+    "data": "<HOME>/data",
+    "fm_root": "<ROOT>",
+    "projects": "<HOME>/projects",
+    "state": "<HOME>/state"
+  },
+  "schema": "fm-fleet-snapshot.v1",
+  "scout_reports": [
+    {
+      "id": "scout-b",
+      "kind": "scout",
+      "path": "<HOME>/data/scout-b/report.md"
+    }
+  ],
+  "secondmate_current": {
+    "records": [
+      {
+        "active_children": [],
+        "contradiction": false,
+        "counts": {
+          "active_children": 0,
+          "decisions_open": 0,
+          "endpoints": 0,
+          "holds": 0,
+          "landed": 0,
+          "queued": 0
+        },
+        "current": {
+          "reason": "secondmate metadata is not registered",
+          "state": "unknown"
+        },
+        "decisions_open": [],
+        "endpoints": [],
+        "freshness": {
+          "age_seconds": 0,
+          "observed_at": "2026-12-15T10:00:00Z",
+          "status": "historical-event"
+        },
+        "holds": [],
+        "home": null,
+        "host": null,
+        "id": "mate-c",
+        "invalidity": null,
+        "landed": [],
+        "omitted": [],
+        "parent_event": {
+          "activity_scan": {
+            "available": true,
+            "input_truncated": false,
+            "lines_in_window": 1,
+            "reasons": [],
+            "records": [
+              {
+                "key": "default",
+                "summary": "supervising",
+                "verb": "working"
+              }
+            ],
+            "records_in_window": 1,
+            "retained_truncated": false
+          },
+          "age_seconds": 908300,
+          "note": "supervising",
+          "open_activities": [
+            {
+              "key": "default",
+              "summary": "supervising",
+              "verb": "working"
+            }
+          ],
+          "open_decisions": [],
+          "raw": "working [at=1796420500]: supervising"
+        },
+        "provenance": {
+          "parent_event_role": "fallback-only-not-current",
+          "selected": "parent-event-fallback",
+          "structured_home": null
+        },
+        "queued": [],
+        "reconcile_inventory": null,
+        "registered": false,
+        "remote": false,
+        "spawn_gen": "g3",
+        "terminal_evidence": {
+          "bytes": 5,
+          "captured": true,
+          "contradiction": false,
+          "event_note_seen": false,
+          "freshness": "fresh",
+          "lines": 1,
+          "observed_at": "2026-12-15T10:00:00Z",
+          "provenance": "parent-direct-report-terminal",
+          "reason": null,
+          "trust": "untrusted-supplement"
+        }
+      }
+    ],
+    "registry": {
+      "available": true,
+      "complete": true,
+      "freshness": {
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "fresh"
+      },
+      "input_truncated": false,
+      "lines_in_window": 0,
+      "path": "<HOME>/data/secondmates.md",
+      "present": false,
+      "provenance": "registered-table",
+      "reason": null,
+      "reasons": [],
+      "records": [],
+      "records_in_window": 0,
+      "records_truncated": false
+    },
+    "shown": 1,
+    "total": 1,
+    "total_registered": 0,
+    "truncated": 0
+  },
+  "secondmate_guidance": {
+    "note": "For kind=secondmate, bearings selects validated structured state from that registered home; parent events and bounded terminal evidence are fallback-only supplements and never current-state authority."
+  },
+  "secondmate_landed": {
+    "partial": [],
+    "records": [],
+    "truncated": [],
+    "unreadable": [
+      "<mate-c: unavailable>"
+    ]
+  },
+  "tasks": [
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-gone-d '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-gone-d"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": null,
+      "current_state": {
+        "detail": "backend target gone: fmlab:w9",
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "raw": "state: unknown · source: none · backend target gone: fmlab:w9",
+        "source": "none",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": false,
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "absent",
+        "target": "fmlab:w9"
+      },
+      "harness": "codex",
+      "hints": {
+        "blocked_event": true,
+        "last_event_text": "blocked [at=1796420600]: needs captain input",
+        "open_decisions": [
+          {
+            "key": "default",
+            "summary": "needs captain input",
+            "verb": "blocked"
+          }
+        ],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "gone-d",
+      "kind": "ship",
+      "mode": "",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "<HOME>/state/gone-d.meta",
+          "present": true
+        },
+        "report": {
+          "path": "<HOME>/data/gone-d/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 908200,
+            "note": "needs captain input",
+            "raw": "blocked [at=1796420600]: needs captain input",
+            "state": "blocked"
+          },
+          "path": "<HOME>/state/gone-d.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fmsnap.iV5c8I/lab/projects/alpha",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": "g4",
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-legacy-f '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-legacy-f"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown codex-unverified)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown codex-unverified)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "unknown",
+        "target": "fmlab:w1"
+      },
+      "harness": "codex",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "needs-decision [at=1796420700]: choose A or B",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "legacy-f",
+      "kind": "ship",
+      "mode": "",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "<HOME>/state/legacy-f.meta",
+          "present": true
+        },
+        "report": {
+          "path": "<HOME>/data/legacy-f/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 908100,
+            "note": "choose A or B",
+            "raw": "needs-decision [at=1796420700]: choose A or B",
+            "state": "needs-decision"
+          },
+          "path": "<HOME>/state/legacy-f.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fmsnap.iV5c8I/lab/projects/alpha",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": null,
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": "Secondmate answers come back through status/doc paths after a marked fm-send request.",
+        "send": "bin/fm-send.sh fm-mate-c '<request>'",
+        "watch": "read status/doc return channel; do not routinely fm-peek a secondmate for answers"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": null,
+      "current_state": {
+        "detail": "supervising",
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "raw": "state: working · source: status-log · supervising",
+        "source": "status-log",
+        "state": "working"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "unknown",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "unknown",
+        "target": "fmlab:w3"
+      },
+      "harness": "codex",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796420500]: supervising",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "mate-c",
+      "kind": "secondmate",
+      "mode": "secondmate",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "<HOME>/state/mate-c.meta",
+          "present": true
+        },
+        "report": {
+          "path": "<HOME>/data/mate-c/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 908300,
+            "note": "supervising",
+            "raw": "working [at=1796420500]: supervising",
+            "state": "working"
+          },
+          "path": "<HOME>/state/mate-c.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fmsnap.iV5c8I/lab/projects/alpha",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": "g3",
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-scout-b '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-scout-b"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": null,
+      "current_state": {
+        "detail": "harness state unavailable (unknown missing)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown missing)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "unknown",
+        "target": "fmlab:w2"
+      },
+      "harness": "claude",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "done [at=1796421000]: report written",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": true
+      },
+      "id": "scout-b",
+      "kind": "scout",
+      "mode": "",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "<HOME>/state/scout-b.meta",
+          "present": true
+        },
+        "report": {
+          "path": "<HOME>/data/scout-b/report.md",
+          "present": true
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 907800,
+            "note": "report written",
+            "raw": "done [at=1796421000]: report written",
+            "state": "done"
+          },
+          "path": "<HOME>/state/scout-b.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fmsnap.iV5c8I/lab/projects/alpha",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": "g2",
+      "yolo": ""
+    },
+    {
+      "actions": {
+        "return_channel_note": null,
+        "steer": "bin/fm-send.sh fm-ship-a '<instruction>'",
+        "watch": "bin/fm-peek.sh fm-ship-a"
+      },
+      "backend": "tmux",
+      "backlog": null,
+      "branch": "fm/ship-a",
+      "current_state": {
+        "detail": "harness state unavailable (unknown codex-unverified)",
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "raw": "state: unknown · source: pane · harness state unavailable (unknown codex-unverified)",
+        "source": "pane",
+        "state": "unknown"
+      },
+      "effort": null,
+      "endpoint": {
+        "agent_alive": "not_checked",
+        "exists": true,
+        "freshness": "fresh",
+        "observed_at": "2026-12-15T10:00:00Z",
+        "status": "unknown",
+        "target": "fmlab:w1"
+      },
+      "harness": "codex",
+      "hints": {
+        "blocked_event": false,
+        "last_event_text": "working [at=1796420000]: implementing parser",
+        "open_decisions": [],
+        "pending_decision": false,
+        "scout_report_present": false
+      },
+      "id": "ship-a",
+      "kind": "ship",
+      "mode": "",
+      "model": null,
+      "paths": {
+        "home": {
+          "path": null,
+          "present": false
+        },
+        "meta": {
+          "path": "<HOME>/state/ship-a.meta",
+          "present": true
+        },
+        "report": {
+          "path": "<HOME>/data/ship-a/report.md",
+          "present": false
+        },
+        "status_log": {
+          "kind": "event_history",
+          "last_event": {
+            "age_seconds": 908800,
+            "note": "implementing parser",
+            "raw": "working [at=1796420000]: implementing parser",
+            "state": "working"
+          },
+          "path": "<HOME>/state/ship-a.status",
+          "present": true
+        },
+        "worktree": {
+          "path": "/tmp/fmsnap.iV5c8I/lab/projects/wt-a",
+          "present": true
+        }
+      },
+      "pr": {
+        "head": null,
+        "source": "absent",
+        "url": null
+      },
+      "project": "alpha",
+      "remote": null,
+      "secondmate_projects": [],
+      "spawn_gen": "g1",
+      "yolo": ""
+    }
+  ]
+}

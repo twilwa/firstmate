@@ -1,0 +1,17 @@
+# fm_backend_herdr_target_ready over a STOPPED session (synthetic herdr on PATH reporting running:false, logs every call), head 0ea3f3ff
+env FM_BACKEND_HERDR_NO_START=1:
+  target_ready rc=1
+  server-launch calls: 0  (total herdr calls: 1; first: )
+  elapsed: 1s
+env -u FM_BACKEND_HERDR_NO_START:
+  target_ready rc=1
+  server-launch calls: 1  (total herdr calls: 22; first: server --session fm-lab-probe)
+  elapsed: 10s
+env FM_BACKEND_HERDR_NO_START=0:
+  target_ready rc=1
+  server-launch calls: 1  (total herdr calls: 22; first: server --session fm-lab-probe)
+  elapsed: 11s
+env FM_BACKEND_HERDR_NO_START=yes:
+  target_ready rc=1
+  server-launch calls: 1  (total herdr calls: 22; first: server --session fm-lab-probe)
+  elapsed: 10s

@@ -1,0 +1,10 @@
+# --json output parity: base 4998d5ef vs head 0ea3f3ff on identical disposable FM_HOME (5 tmux tasks on private tmux server), FM_SNAPSHOT_NOW pinned, home/root paths normalized
+cold: IDENTICAL (16226 bytes, sha256 908847b06294cf44)
+warm: IDENTICAL (16226 bytes, sha256 908847b06294cf44)
+
+# head task rows (crew state / liveness fields):
+{"id":"gone-d","kind":"ship","current_state":"unknown"}
+{"id":"legacy-f","kind":"ship","current_state":"unknown"}
+{"id":"mate-c","kind":"secondmate","current_state":"working"}
+{"id":"scout-b","kind":"scout","current_state":"unknown"}
+{"id":"ship-a","kind":"ship","current_state":"unknown"}

@@ -1,0 +1,13 @@
+# head 0ea3f3ff: bash tests/fm-fleet-snapshot-live-reads.test.sh
+1..1
+ok - a snapshot observes a herdr task without starting a herdr server
+FM_TEST_COMPLETE
+rc=0
+
+# base 4998d5ef with the same test file (regression contrast; expected to FAIL)
+server --session fmtest
+status --json --session fmtest
+status --json --session fmtest
+status --json --session fmtest
+status --json --session fmtest
+rc=1

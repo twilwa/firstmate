@@ -1,0 +1,7 @@
+# process creation per --json run (strace -f), same disposable 5-task FM_HOME, private tmux server
+base cold rc=0 forks=813 execs=794
+head cold rc=0 forks=766 execs=779
+base warm rc=0 forks=813 execs=793
+head warm rc=0 forks=766 execs=778
+base warm2 rc=0 forks=813 execs=793
+head warm2 rc=0 forks=766 execs=778

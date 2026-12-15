@@ -1,0 +1,10 @@
+# Live Herdr lab: head snapshot over a herdr task on STOPPED lab session fm-lab-snapns-1254969-3157
+snapshot rc=0 wall=14.636731757s
+herdr execs during snapshot:
+      2 execve("~/.local/bin/herdr", ["herdr", "pane", "get", "p1", "--session", "fm-lab-snapns-1254969-3157"]
+      2 execve("~/.local/bin/herdr", ["herdr", "status", "--json", "--session", "fm-lab-snapns-1254969-3157"]
+herdr 'server' launch execs: 0
+lab session status after snapshot: {"status":"not_running","running":false}
+herd-e row:
+{"id":"herd-e","backend":"herdr","current_state":{"state":"unknown","source":"none","detail":"backend target gone: fm-lab-snapns-1254969-3157:p1"},"endpoint":{"target":"fm-lab-snapns-1254969-3157:p1","exists":false,"agent_alive":"not_checked","status":"absent"}}
+task ids: ["gone-d","herd-e","legacy-f","mate-c","scout-b","ship-a"]

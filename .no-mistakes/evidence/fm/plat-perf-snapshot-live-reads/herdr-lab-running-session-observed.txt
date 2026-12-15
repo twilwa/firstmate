@@ -1,0 +1,14 @@
+# Live Herdr lab: head snapshot over a herdr task on RUNNING lab session fm-lab-snaprun-1281384-32353 (pane w1:p1 shows LAB-MARKER-snapshot)
+snapshot rc=0; lab status before: {"status":"running","running":true}
+herdr execs during snapshot:
+      3 execve("~/.local/bin/herdr", ["herdr", "pane", "get", "w1:p1", "--session", "fm-lab-snaprun-1281384-32353"]
+      1 execve("~/.local/bin/herdr", ["herdr", "pane", "read", "w1:p1", "--source", "recent", "--lines", "1", "--session", "fm-lab-snaprun-1281384-32353"]
+      1 execve("~/.local/bin/herdr", ["herdr", "pane", "read", "w1:p1", "--source", "recent", "--lines", "40", "--session", "fm-lab-snaprun-1281384-32353"]
+      2 execve("~/.local/bin/herdr", ["herdr", "status", "--json", "--session", "fm-lab-snaprun-1281384-32353"]
+herdr 'server' launch execs: 0
+herd-r row:
+{"id":"herd-r","backend":"herdr","current_state":{"state":"unknown","source":"pane","detail":"harness state unavailable (unknown codex-unverified)"},"endpoint":{"target":"fm-lab-snaprun-1281384-32353:w1:p1","exists":true,"agent_alive":"not_checked","status":"unknown"}}
+LAB-MARKER present anywhere in snapshot json: 0
+
+# base vs head herd-r row (paths removed) on the same running lab session:
+IDENTICAL
