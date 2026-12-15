@@ -1,0 +1,4 @@
+worker_depth0_max1: {"PI_SUBAGENT_DEPTH":null,"PI_SUBAGENT_MAX_DEPTH":"1","subagent_registered":true,"subagent_active":true}
+child_depth1_max1: {"PI_SUBAGENT_DEPTH":"1","PI_SUBAGENT_MAX_DEPTH":"1","subagent_registered":false,"subagent_active":false}
+control_child_depth1_maxunset: {"PI_SUBAGENT_DEPTH":"1","PI_SUBAGENT_MAX_DEPTH":null,"subagent_registered":true,"subagent_active":true}
+control_worker_depth0_maxunset: {"PI_SUBAGENT_DEPTH":null,"PI_SUBAGENT_MAX_DEPTH":null,"subagent_registered":true,"subagent_active":true}

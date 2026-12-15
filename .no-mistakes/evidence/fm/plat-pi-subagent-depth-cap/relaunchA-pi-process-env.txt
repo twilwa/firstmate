@@ -1,0 +1,9 @@
+pane_pid=1586758
+--- pid=1654880 comm=pi
+cmdline: pi                                                                                                                                                                                                                                                                                                                                                                                                              
+env: FM_HOME=/tmp/fm-lab.PvUPh0/sm-depth PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=pi 
+has --subagent-max-depth flag: 0
+--- pid=1656228 comm=node-MainThread
+cmdline: ~/.local/share/mise/installs/node/lts/bin/node /tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/lib/fm-sessionstart-supervisor.mjs /tmp/fm-lab.PvUPh0/sm-depth/bin/fm-sessionstart-run.sh --source startup --pi-prerequisite 
+env: FM_HOME=/tmp/fm-lab.PvUPh0/sm-depth PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=pi 
+has --subagent-max-depth flag: 0

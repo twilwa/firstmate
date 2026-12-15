@@ -1,0 +1,12 @@
+3:export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+5:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+6:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ . '/tmp/fm-sm-depth+20c994cfa9db83ee18419718fddbea2debb6349dcedffe99b7839b2db61141ed/launch.s1797374197.1577547.9256.sh'
+7:Error: Failed to load extension "/tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/fm-primary-turnend-guard.ts": Extension path does not exist: /tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/fm-primary-turnend
+9:Error: Failed to load extension "/tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/fm-primary-pi-watch.ts": Extension path does not exist: /tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/fm-primary-pi-watch.ts
+13:export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+15:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+16:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ . '/tmp/fm-sm-depth+20c994cfa9db83ee18419718fddbea2debb6349dcedffe99b7839b2db61141ed/launch.s1797374243.1622773.6887.sh'
+17:Error: Failed to load extension "/tmp/fm-lab.PvUPh0/sm-depth/.pi/extensions/fm-calm.ts": Failed to load extension: Cannot find module './fm-calm-preservation.ts'
+23:export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+25:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ export FM_HOME='/tmp/fm-lab.PvUPh0/sm-depth'
+26:firstmate@vmi3582798:/tmp/fm-lab.PvUPh0/sm-depth$ . '/tmp/fm-sm-depth+20c994cfa9db83ee18419718fddbea2debb6349dcedffe99b7839b2db61141ed/launch.s1797374273.1645172.362.sh'

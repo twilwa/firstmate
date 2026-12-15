@@ -1,0 +1,9 @@
+== test_pi_launches_cap_subagent_depth
+ok - Pi and pi-signed ship, scout, and secondmate launches cap subagent depth at 1
+exit=0
+== test_pi_threads_model_and_max_effort
+ok - pi receives --model and --thinking max profile flags
+exit=0
+== test_pi_signed_persistent_secondmate_uses_pi_extensions_and_identity
+ok - pi-signed is a distinct persistent secondmate runtime with shared Pi supervision semantics
+exit=0
