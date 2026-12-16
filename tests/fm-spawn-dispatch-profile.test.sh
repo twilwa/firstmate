@@ -1575,7 +1575,7 @@ test_pi_extensions_ignore_subagents() {
   # Check the entry points Pi loads, without executing TypeScript. Only the
   # worker-identity check may precede the depth check at registration time.
   for file in "$HOME_DIR/state/$id.pi-ext.ts" \
-    "$ROOT"/.pi/extensions/{fm-primary-pi-watch,fm-primary-turnend-guard,fm-branch-supervision}.ts; do
+    "$ROOT"/.pi/extensions/{fm-primary-pi-watch,fm-branch-supervision}.ts; do
     awk '
       /^export default function / { entry = 1; next }
       !entry || /^[[:space:]]*(\/\/|$)/ || $0 == "  if (process.env.FM_TASK_ID) return;" { next }
@@ -1584,7 +1584,7 @@ test_pi_extensions_ignore_subagents() {
     ' "$file" || missing="$missing ${file##*/}"
   done
   [ -z "$missing" ] || fail "subagent can reach extension registration in:$missing"
-  pass "Pi subagents return before worker reporting and primary supervision registration"
+  pass "Pi subagents return before worker reporting, watcher, and branch supervision registration"
 }
 
 test_pi_refuses_unsafe_launch_args() {

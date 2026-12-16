@@ -212,6 +212,7 @@ It is converted to seconds for Pi's Bash tool (`5000` becomes `5` seconds), supp
 Explicit numeric timeouts at or below the cap are preserved.
 Unset or invalid values leave Bash calls unchanged.
 The cap applies to secondmates loading the same extension, but does not affect workers that do not load it.
+Pi subagent children of such a session (`PI_SUBAGENT_DEPTH` above `0`) keep this cap and the extension's cd-guard and watcher-arm Bash seatbelts, but skip its session-start digest, compaction delivery, and turn-end guard so they never act as the home's supervisor.
 
 ## Pi repeated-read containment
 
