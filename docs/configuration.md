@@ -212,6 +212,7 @@ It is converted to seconds for Pi's Bash tool (`5000` becomes `5` seconds), supp
 Explicit numeric timeouts at or below the cap are preserved.
 Unset or invalid values leave Bash calls unchanged.
 The cap applies to secondmates loading the same extension, but does not affect workers that do not load it.
+Pi subagent children of such a session (`PI_SUBAGENT_DEPTH` above `0`) keep this cap and the extension's cd-guard and watcher-arm Bash seatbelts, but skip its session-start digest, compaction delivery, and turn-end guard so they never act as the home's supervisor.
 
 ## Pi repeated-read containment
 
@@ -1780,7 +1781,7 @@ A Claude worker's launch brief is published as an operational record in the rece
 Other harnesses retain the typed operational-marker launch path.
 
 Pi-family launches adapt the regular-TUI safeguard to the installed CLI's capabilities; [`fm-spawn.sh --help`](../bin/fm-spawn.sh) owns the exact version-safe launch mechanics.
-Every Pi-family launch also sets `PI_SUBAGENT_MAX_DEPTH=1`, so when the Pi subagent extension is installed a worker's subagents cannot start subagents of their own.
+Pi and pi-signed start at `PI_SUBAGENT_DEPTH=0` with `PI_SUBAGENT_MAX_DEPTH=1` and require literal launch arguments so spawn can reject any `--api-key` option and any `--no-mcp` immediately before the brief.
 Enabled primary-session turn-end guard integrations are tracked as repo-level hook files and documented in [`docs/turnend-guard.md`](turnend-guard.md).
 
 Kimi remains outside the primary turn-end guard integrations; [`docs/turnend-guard.md`](turnend-guard.md#compatibility-limits) owns its separate captain-approved crew wake hook.

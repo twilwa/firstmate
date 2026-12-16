@@ -16,13 +16,19 @@ const testHome = mkdtempSync(resolve(tmpdir(), "fm-pi-bash-timeout-test-"));
 process.once("exit", () => rmSync(testHome, { recursive: true, force: true }));
 process.env.FM_HOME = testHome;
 process.env.FM_STATE_OVERRIDE = resolve(testHome, "state");
+async function load(depth) {
+  if (depth === undefined) delete process.env.PI_SUBAGENT_DEPTH;
+  else process.env.PI_SUBAGENT_DEPTH = depth;
+  const handlers = new Map();
+  const pi = { on(event, handler) { handlers.set(event, handler); }, sendMessage() {}, sendUserMessage() {} };
+  const mod = await import(`${pathToFileURL(extensionPath).href}?case=${Math.random()}`);
+  mod.default(pi);
+  return handlers;
+}
 async function run(setting, timeout) {
   if (setting === undefined) delete process.env.FM_PI_BASH_TIMEOUT_MAX_MS;
   else process.env.FM_PI_BASH_TIMEOUT_MAX_MS = setting;
-  const handlers = new Map();
-  const pi = { on(event, handler) { handlers.set(event, handler); }, sendMessage() {} };
-  const mod = await import(`${pathToFileURL(extensionPath).href}?case=${Math.random()}`);
-  mod.default(pi);
+  const handlers = await load(undefined);
   const input = timeout === undefined ? { command: "" } : { command: "", timeout };
   await handlers.get("tool_call")({ type: "tool_call", toolName: "bash", input });
   await handlers.get("session_shutdown")();
@@ -44,5 +50,22 @@ for (const setting of ["2147483648", "9007199254740991", "9007199254740992"]) {
   assert.equal((await run(setting, 60)).timeout, 60, `${setting} preserves an explicit timeout`);
 }
 assert.equal((await run("invalid")).timeout, undefined, "invalid setting leaves call unchanged");
+
+// pi-subagent marks the top session with PI_SUBAGENT_DEPTH 0 or unset and
+// every child with a depth above 0.
+const supervision = ["session_start", "before_agent_start", "session_compact", "session_shutdown", "agent_settled"];
+for (const depth of [undefined, "0"]) {
+  const registered = [...(await load(depth)).keys()];
+  for (const event of [...supervision, "tool_call"]) {
+    assert.ok(registered.includes(event), `top session at depth ${depth} registers ${event}`);
+  }
+}
+process.env.FM_PI_BASH_TIMEOUT_MAX_MS = "5000";
+const child = await load("1");
+assert.deepEqual([...child.keys()], ["tool_call"], "subagent child keeps only the tool_call seatbelts");
+const childInput = { command: "", timeout: 60 };
+await child.get("tool_call")({ type: "tool_call", toolName: "bash", input: childInput });
+assert.equal(childInput.timeout, 5, "subagent child keeps the bash timeout cap");
 JS
 pass "Pi Bash timeout cap is opt-in, bounded, and preserves shorter timeouts"
+pass "Pi subagent children keep the bash seatbelts and skip primary supervision"
