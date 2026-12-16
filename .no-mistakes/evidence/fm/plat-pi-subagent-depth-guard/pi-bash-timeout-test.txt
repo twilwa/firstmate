@@ -1,0 +1,6 @@
+(node:2618394) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file://{run-worktree}/.pi/extensions/fm-primary-turnend-guard.ts?case=0.16184781153213001 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to ~/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok - Pi Bash timeout cap is opt-in, bounded, and preserves shorter timeouts
+ok - Pi subagent children keep the bash seatbelts and skip primary supervision

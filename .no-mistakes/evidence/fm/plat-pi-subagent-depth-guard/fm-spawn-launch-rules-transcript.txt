@@ -1,0 +1,44 @@
+=== r-key: fm-spawn.sh ... pi --api-key fixture-secret "$(cat __BRIEF__)"
+exit=1
+  error: Pi refuses --api-key because subagents inherit launch arguments
+  meta published: no
+  launch delivered: no
+  secret echoed: no
+=== r-eq: fm-spawn.sh ... pi-signed --api-key=fixture-secret "$(cat __BRIEF__)"
+exit=1
+  error: Pi refuses --api-key because subagents inherit launch arguments
+  meta published: no
+  launch delivered: no
+  secret echoed: no
+=== r-mcpsub: fm-spawn.sh ... pi --no-mcp "$(cat __BRIEF__)"
+exit=1
+  error: Pi refuses --no-mcp immediately before the brief because it forwards the brief to subagents
+  meta published: no
+  launch delivered: no
+  secret echoed: no
+=== r-profile: fm-spawn.sh ... --harness pi --model=--api-key=fixture-secret
+exit=1
+  error: Pi refuses --api-key because subagents inherit launch arguments
+  meta published: no
+  launch delivered: no
+  secret echoed: no
+=== r-dyn: fm-spawn.sh ... pi $PI_OPTS "$(cat __BRIEF__)"
+exit=1
+  error: Pi requires literal launch arguments to check --api-key and --no-mcp before the brief
+  meta published: no
+  launch delivered: no
+  secret echoed: no
+=== r-safe: fm-spawn.sh ... pi --no-mcp --offline "$(cat __BRIEF__)"
+exit=0
+  spawned r-safe harness=pi kind=ship mode=no-mistakes yolo=off window=firstmate:fm-r-safe worktree=/tmp/fm-lab.H3JTt9/rules/rules/wt
+  meta published: yes
+  launch delivered: yes
+  launch: PI_SUBAGENT_DEPTH=0 PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=pi pi --no-mcp --offline "$(cat '<home>/data/r-safe/launch-brief.md')"
+  secret echoed: no
+=== r-builtin: fm-spawn.sh ... --harness pi
+exit=0
+  spawned r-builtin harness=pi kind=ship mode=no-mistakes yolo=off window=firstmate:fm-r-builtin worktree=/tmp/fm-lab.H3JTt9/rules/rules/wt
+  meta published: yes
+  launch delivered: yes
+  launch: PI_SUBAGENT_DEPTH=0 PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=pi '<fakebin>/pi' --tui-mode regular -e '<home>/state/r-builtin.pi-ext.ts' "$('{run-worktree}/bin/fm-operational-input.sh' encode launch-b
+  secret echoed: no

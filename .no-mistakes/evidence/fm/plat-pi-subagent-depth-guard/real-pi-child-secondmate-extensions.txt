@@ -1,0 +1,9 @@
+### S-C secondmate extensions in a real Pi subagent child (PI_SUBAGENT_DEPTH=1), FM_HOME=fm-lab-home lab
+bash done
+child with FM_PI_BASH_TIMEOUT_MAX_MS=2000, model asks bash 'sleep 20': wall=3.872s
+bash done
+control child with cap unset, same bash call: wall=20.94s
+--- files created in the lab home by the two child runs (supervision would write digest/watch state):
+(end)
+--- running watcher processes referencing the lab home:
+none

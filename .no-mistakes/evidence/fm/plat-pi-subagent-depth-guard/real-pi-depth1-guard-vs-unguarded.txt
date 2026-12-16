@@ -1,0 +1,11 @@
+### S-A2 depth 1 (subagent child), guarded worker extension
+before: v1 gen=g1797386893.2737503.3285 seq=4 state=busy source=test-parent event=parent-working ts=1797386971
+child or plain ok
+pi exit=0
+after:  v1 gen=g1797386893.2737503.3285 seq=4 state=busy source=test-parent event=parent-working ts=1797386971
+
+### S-A3 control: depth 1, same extension with only the guard line removed (base behaviour)
+before: v1 gen=g1797386893.2737503.3285 seq=5 state=busy source=test-parent event=parent-working ts=1797386973
+child or plain ok
+pi exit=0
+after:  v1 gen=g1797386893.2737503.3285 seq=7 state=idle source=pi-ext event=agent-settled ts=1797386974

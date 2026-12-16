@@ -1,0 +1,33 @@
+### S-B guarded: real top Pi (PI_SUBAGENT_DEPTH=0 PI_SUBAGENT_MAX_DEPTH=1) + real pi-subagent @063d5c1, two real children
+final answer
+pi exit=0
+--- fake model request log
+1797386991.329 respond top-delegate tools=['read', 'bash', 'edit', 'write', 'subagent']
+1797386992.338 respond plain tools=['read']
+1797386992.402 respond plain tools=['read']
+1797386992.495 request top-after-children tools=['read', 'bash', 'edit', 'write', 'subagent'] (sleeping 8.0s)
+1797387000.497 respond top-after-children tools=['read', 'bash', 'edit', 'write', 'subagent']
+--- distinct busy-record states observed (first time seen)
+1797386990.466 v1 gen=g1797386893.2737503.3285 seq=7 state=idle source=pi-ext event=agent-settled ts=1797386974
+1797386991.411 v1 gen=g1797386893.2737503.3285 seq=8 state=busy source=pi-ext event=agent-start ts=1797386991
+1797387000.792 v1 gen=g1797386893.2737503.3285 seq=9 state=idle source=pi-ext event=agent-settled ts=1797387000
+--- busy record sampled while parent awaited its post-children reply (children done at 1797386992.495, +2s..+6s)
+1797386994.537 v1 gen=g1797386893.2737503.3285 seq=8 state=busy source=pi-ext event=agent-start ts=1797386991
+
+### S-B control: identical run with guard line removed from the worker extension
+final answer
+pi exit=0
+--- fake model request log
+1797387002.911 respond top-delegate tools=['read', 'bash', 'edit', 'write', 'subagent']
+1797387004.157 respond plain tools=['read']
+1797387004.245 respond plain tools=['read']
+1797387004.455 request top-after-children tools=['read', 'bash', 'edit', 'write', 'subagent'] (sleeping 8.0s)
+1797387012.455 respond top-after-children tools=['read', 'bash', 'edit', 'write', 'subagent']
+--- distinct busy-record states observed (first time seen)
+1797387001.681 v1 gen=g1797386893.2737503.3285 seq=9 state=idle source=pi-ext event=agent-settled ts=1797387000
+1797387002.994 v1 gen=g1797386893.2737503.3285 seq=10 state=busy source=pi-ext event=agent-start ts=1797387002
+1797387004.265 v1 gen=g1797386893.2737503.3285 seq=12 state=busy source=pi-ext event=agent-start ts=1797387004
+1797387004.584 v1 gen=g1797386893.2737503.3285 seq=14 state=idle source=pi-ext event=agent-settled ts=1797387004
+1797387012.775 v1 gen=g1797386893.2737503.3285 seq=15 state=idle source=pi-ext event=agent-settled ts=1797387012
+--- busy record sampled while parent awaited its post-children reply (children done at 1797387004.455, +2s..+6s)
+1797387006.475 v1 gen=g1797386893.2737503.3285 seq=14 state=idle source=pi-ext event=agent-settled ts=1797387004

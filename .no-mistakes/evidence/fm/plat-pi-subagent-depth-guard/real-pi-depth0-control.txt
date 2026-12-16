@@ -1,0 +1,5 @@
+### S-A1 positive control: depth 0, guarded worker extension, plain prompt
+before: v1 gen=g1797386893.2737503.3285 seq=1 state=busy source=fm-spawn event=launch-brief ts=1797386893
+child or plain ok
+pi exit=0
+after:  v1 gen=g1797386893.2737503.3285 seq=3 state=idle source=pi-ext event=agent-settled ts=1797386961

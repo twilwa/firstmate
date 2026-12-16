@@ -1,0 +1,9 @@
+== test_pi_launches_cap_subagent_depth
+ok - Pi and pi-signed ship, scout, and secondmate launches cap subagent depth at 1
+exit=0
+== test_pi_extensions_ignore_subagents
+ok - Pi subagents return before worker reporting, watcher, and branch supervision registration
+exit=0
+== test_pi_refuses_unsafe_launch_args
+ok - Pi spawn refuses API-key arguments and --no-mcp immediately before a brief
+exit=0
