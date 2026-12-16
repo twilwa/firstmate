@@ -5077,7 +5077,6 @@ if [ "$KIND" != secondmate ]; then
 fi
 case "$HARNESS" in
 pi | pi-signed)
-  LAUNCH=${LAUNCH//__PIBIN__/"$(shell_quote "$PI_BIN")"}
   PI_APPROVE=
   if { [ "$KIND" = secondmate ] || pi_project_registered; } &&
     pi_supports_approve "$PI_BIN"; then
@@ -8355,6 +8354,8 @@ LAUNCH=${LAUNCH//__OMPEXT__/$sq_ompext}
 LAUNCH=${LAUNCH//__OMPWORKERCFG__/$sq_ompcfg}
 LAUNCH=${LAUNCH//__OPINPUT__/$sq_opinput}
 case "$HARNESS" in
+# Last, so no later placeholder substitution rewrites the executable path.
+pi | pi-signed) LAUNCH=${LAUNCH//__PIBIN__/"$(shell_quote "$PI_BIN")"} ;;
 cursor) LAUNCH=${LAUNCH//__CURSORBIN__/"$(shell_quote "$CURSOR_BIN")"} ;;
 gemini) LAUNCH=${LAUNCH//__GEMINISETTINGS__/"$(shell_quote "$STATE_REAL/$ID.gemini-settings.json")"} ;;
 omp)
