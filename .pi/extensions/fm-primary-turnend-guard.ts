@@ -546,6 +546,7 @@ function runCdCheck(command: string): Promise<{ code: number; stderr: string }> 
 
 export default function (pi: ExtensionAPI) {
   if (process.env.FM_TASK_ID) return;
+  if (Number(process.env.PI_SUBAGENT_DEPTH ?? 0) > 0) return;
   let sessionstartGeneration: SessionstartGeneration | null = null;
   let sessionstartExitListenerRegistered = false;
   const cleanupSessionstartOnProcessExit = (): void => {

@@ -602,6 +602,7 @@ function collectMainDialog(sessionManager: ReadonlyEntries, collection: MirrorCo
 
 export default function (pi: ExtensionAPI) {
   if (process.env.FM_TASK_ID) return;
+  if (Number(process.env.PI_SUBAGENT_DEPTH ?? 0) > 0) return;
   type BranchSession = {
     session: AgentSession;
     sessionManager: SessionManager;

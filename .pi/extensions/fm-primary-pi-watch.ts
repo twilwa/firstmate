@@ -674,6 +674,7 @@ process.once("exit", cleanupOnProcessExit);
 
 export default function (pi: ExtensionAPI) {
   if (process.env.FM_TASK_ID) return;
+  if (Number(process.env.PI_SUBAGENT_DEPTH ?? 0) > 0) return;
   let generation = createGeneration();
   activateGeneration(generation);
 

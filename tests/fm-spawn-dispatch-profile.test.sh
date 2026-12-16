@@ -1556,13 +1556,73 @@ test_pi_launches_cap_subagent_depth() {
       status=$?
       expect_code 0 "$status" "$harness $kind spawn should succeed: $out"
       launch=$(fm_test_launch_unframe "$(cat "$LAUNCH_LOG")")
-      assert_contains "$launch" "PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=$harness '$FAKEBIN_DIR/$harness'" \
-        "$harness $kind launch did not cap subagent delegation at depth 1 in the Pi process environment"
+      assert_contains "$launch" "PI_SUBAGENT_DEPTH=0 PI_SUBAGENT_MAX_DEPTH=1 FM_PI_HARNESS=$harness '$FAKEBIN_DIR/$harness'" \
+        "$harness $kind launch must start at depth 0 with one level of delegation"
       assert_contains "$launch" "-e '$HOME_DIR/state/$id.pi-ext.ts' \"\$(" \
         "$harness $kind launch no longer passes the brief directly after the -e extension path"
     done
   done
   pass "Pi and pi-signed ship, scout, and secondmate launches cap subagent depth at 1"
+}
+
+test_pi_extensions_ignore_subagents() {
+  local rec id=depth-extensions out file missing=
+  rec=$(make_spawn_case "$id" pi "$id")
+  read_case_record "$rec"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id" "$PROJ_DIR") ||
+    fail "could not generate the worker extension: $out"
+
+  # Check the entry points Pi loads, without executing TypeScript. Only the
+  # worker-identity check may precede the depth check at registration time.
+  for file in "$HOME_DIR/state/$id.pi-ext.ts" \
+    "$ROOT"/.pi/extensions/{fm-primary-pi-watch,fm-primary-turnend-guard,fm-branch-supervision}.ts; do
+    awk '
+      /^export default function / { entry = 1; next }
+      !entry || /^[[:space:]]*(\/\/|$)/ || $0 == "  if (process.env.FM_TASK_ID) return;" { next }
+      { guarded = ($0 == "  if (Number(process.env.PI_SUBAGENT_DEPTH ?? 0) > 0) return;"); exit }
+      END { exit !guarded }
+    ' "$file" || missing="$missing ${file##*/}"
+  done
+  [ -z "$missing" ] || fail "subagent can reach extension registration in:$missing"
+  pass "Pi subagents return before worker reporting and primary supervision registration"
+}
+
+test_pi_refuses_unsafe_launch_args() {
+  local rec id=pi-unsafe variant rule out status missed=
+  local -a args
+  rec=$(make_spawn_case "$id" pi "$id-key" "$id-equals" "$id-mcp" "$id-profile" "$id-dynamic" "$id-safe")
+  read_case_record "$rec"
+  for variant in key equals mcp profile dynamic; do
+    rule='refuses --api-key'
+    case "$variant" in
+    key) args=("pi --api-key fixture-secret brief") ;;
+    equals) args=("pi-signed '--api-key=fixture-secret' brief") ;;
+    profile) args=(--harness pi --model=--api-key=fixture-secret) ;;
+    mcp)
+      rule='refuses --no-mcp immediately before the brief'
+      args=("pi-signed --no-mcp 'two word brief' --offline")
+      ;;
+    dynamic)
+      rule='requires literal launch arguments'
+      args=("pi \"\$PI_OPTIONS\" brief")
+      ;;
+    esac
+    out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id-$variant" "$PROJ_DIR" "${args[@]}")
+    status=$?
+    if [ "$status" != 1 ] || [ -s "$LAUNCH_LOG" ]; then
+      missed="$missed $variant"
+      continue
+    fi
+    assert_contains "$out" "$rule" "Pi launch refusal must name the rule"
+    assert_not_contains "$out" fixture-secret "Pi launch refusal disclosed a flag value"
+    [ ! -e "$HOME_DIR/state/$id-$variant.meta" ] || fail "refused Pi launch published metadata"
+  done
+  [ -z "$missed" ] || fail "spawn did not refuse unsafe Pi launch arguments:$missed"
+  out=$(run_ship_spawn "$HOME_DIR" "$WT_DIR" "$FAKEBIN_DIR" "$LAUNCH_LOG" "$id-safe" "$PROJ_DIR" \
+    "pi --no-mcp -e 'extension with spaces.ts' 'brief mentioning --api-key'") ||
+    fail "spawn refused a safe Pi launch: $out"
+  [ -s "$LAUNCH_LOG" ] || fail "safe Pi launch was not delivered"
+  pass "Pi spawn refuses API-key arguments and --no-mcp immediately before a brief"
 }
 
 test_pi_threads_model_and_max_effort() {
@@ -3340,6 +3400,8 @@ test_native_pi_ultra_is_explicit_and_model_scoped
 test_batch_preserves_native_ultra
 test_pi_scout_launch_enters_recorded_worktree
 test_pi_launches_cap_subagent_depth
+test_pi_extensions_ignore_subagents
+test_pi_refuses_unsafe_launch_args
 test_pi_threads_model_and_max_effort
 test_pi_tui_mode_probe_is_safe_for_old_and_new_pi
 test_pi_signed_threads_shared_pi_profile_and_preserves_identity
