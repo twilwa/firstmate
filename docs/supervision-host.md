@@ -250,6 +250,8 @@ Each replacement is a handling successor, so it never announces again a recovery
 Main's next park stops the owner, then takes over the recorded cycle, and that fresh cycle surfaces whatever is still queued.
 A cycle stopped on purpose, such as by a secondmate sleep, stays stopped: the owner ends instead of replacing it.
 A kept cycle that dies without recording a wake is not replaced either; the [silence alert](silence-alert.md) reports the unwatched home.
+An in-place re-exec of the session, as Claude Code's `/restart` does, is still the same session to the owner, so it keeps replacing the cycle although no turn follows.
+The owner also serves a resumed session whose cycle nothing owns any more ([watcher continuity](watcher-continuity.md#claude-resume-without-a-turn)).
 The owner stands down, leaving the current cycle for the next park, when the session no longer owns the home, away mode begins, the home no longer needs supervision, another owner takes the cycle over, or replacements keep closing at once.
 Its header owns the records and the fast-close bound.
 

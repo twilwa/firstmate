@@ -254,6 +254,17 @@ fm_supervision_engine_bin() {
   printf '%s\n' "$bin"
 }
 
+# fm_claude_cycle_owned <state-dir> [grace]: 0 while something still owns this
+# Claude home's watcher cycle between turns: an open auto-arm generation claim
+# (fm_autoarm_claim_open, whose owner re-arms or hands back its close) or a live
+# hand-back owner (bin/fm-supervision-handoff.sh, which replaces it).
+fm_claude_cycle_owned() {
+  local pid='' identity=''
+  fm_autoarm_claim_open "$1" "${2:-}" && return 0
+  IFS="$(printf '\t')" read -r pid identity 2>/dev/null < "$1/.supervision-handoff-owner" || true
+  fm_pid_alive "$pid" && [ -n "$identity" ] && [ "$(_fm_engine_identity "$pid")" = "$identity" ]
+}
+
 # Print a process's identity (bin/fm-wake-lib.sh fm_pid_identity) on one
 # line, the form the descendant ledger records and compares.
 _fm_engine_identity() {  # <pid>

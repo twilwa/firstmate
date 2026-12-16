@@ -105,6 +105,13 @@ No `Stop` phase runs after an error end, so the guard's block budget never charg
 Unless `config/supervision-host-off` opts the home out, the hook foregrounds the supervision host instead, which also runs Claude's print mode as its headless engine; [`supervision-host.md`](../../../../../docs/supervision-host.md#engines) owns the verified engine facts.
 Claude's PreToolUse seatbelt blocks directly, and its deny is honored only with empty stdout; `../../../docs/arm-pretool-check.md` owns that contract.
 
+### Updating a primary
+
+While work is in flight, update or restart a primary by exiting the session and relaunching it, never with Claude Code's in-place `/restart`.
+`/restart` re-executes the same process: it drops a pending `asyncRewake`, opens no turn, and so leaves nothing to re-arm monitoring or read queued wakes, while a relaunch takes the full session start.
+`../../../../../docs/watcher-continuity.md` under "Claude resume without a turn" owns what still keeps the home watched after one and what it does not deliver.
+After an accidental `/restart`, send the session any message so a turn runs, and have it run `bin/fm-wake-drain.sh` first.
+
 ### Delegation guard
 
 Claude delegation, scheduling, and worktree tools can create work without `state/<id>.meta`, making guards unable to count it.

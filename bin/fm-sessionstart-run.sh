@@ -33,6 +33,9 @@
 #                           this process still holds the lock (the nudge stays
 #                           silent) and a plain instruction is enough when a new
 #                           process resumed an old session (the nudge fires).
+#                           On resume and reload, a Claude session that still
+#                           holds the lock first has a broken watcher cycle
+#                           restarted (bin/fm-claude-resume-rearm.sh).
 #
 # Every ordinary transport path exits 0, exactly like the nudge wrapper: a
 # Claude SessionStart exit 2 blocks session initialization, so a failed session
@@ -137,6 +140,9 @@ if [ -z "$SOURCE" ] && [ ! -t 0 ]; then
   ')
 fi
 
+case "$SOURCE" in
+  resume|reload) "$SCRIPT_DIR/fm-claude-resume-rearm.sh" || true ;;
+esac
 case "$SOURCE" in
   resume|reload|fork)
     exec "$SCRIPT_DIR/fm-sessionstart-nudge.sh"
