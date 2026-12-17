@@ -943,6 +943,40 @@ test_resume_rearms_a_broken_cycle() {
   pass "host+hook: a resume or reload that still holds the lock restarts a broken watcher cycle without a turn"
 }
 
+# The auto-arm micro-mutex is held only for a few ledger operations. A hold that
+# opens no claim and overlaps the recovery owner's first attempt must delay the
+# take-over, not abandon it. The hold's pid record is a FIFO, so its write
+# returns exactly when the owner reads it while contending, and the hold ends
+# right after.
+test_resume_rearms_through_a_brief_mutex_hold() {
+  local home lock holder hold
+  home=$(make_primary_home hook-resume-mutex)
+  : > "$home/hook.own-group"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "mutex: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  kill_parked_hook "$home"
+  lock="$home/state/.claude-autoarm.lock"
+  rm -rf "$lock"
+  sleep 120 &
+  holder=$!
+  mkdir "$lock"
+  mkfifo "$lock/pid"
+  { printf '%s\n' "$holder" > "$lock/pid"; rm -rf "$lock"; } &
+  hold=$!
+  session_opens "$home" resume
+  if kill -0 "$hold" 2>/dev/null; then
+    kill "$hold" "$holder" 2>/dev/null || true
+    fail "fixture: the recovery owner never contended for the held mutex: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  fi
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" "$hold" 2>/dev/null || true
+  watcher_live "$home" || fail "mutex: a brief mutex hold left the home unwatched: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  assert_grep 'it is running and kept again' "$home/sessionstart.out" "mutex: the session must be told the cycle was restarted"
+  stop_home_processes "$home"
+  pass "host+hook: a resume restarts a broken cycle through a brief hold of the auto-arm mutex"
+}
+
 # The park's own bound stops the watcher and rewakes main. When that rewake is
 # dropped nothing is left watching, with the claim finished rather than broken,
 # and the resume must restart the cycle without consuming the boundary record.
@@ -1459,6 +1493,7 @@ fm_test_run \
   test_keeper_outlives_an_in_place_re_exec_of_the_session \
   test_restart_under_a_parked_hook_keeps_the_home_watched \
   test_resume_rearms_a_broken_cycle \
+  test_resume_rearms_through_a_brief_mutex_hold \
   test_resume_rearms_after_a_dropped_boundary_rewake \
   test_resume_reports_an_owned_watcher_that_stopped_beating \
   test_resume_adopts_a_watcher_nothing_owns \

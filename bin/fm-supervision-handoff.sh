@@ -228,7 +228,12 @@ case "$MODE" in
   recover)
     # Serialized with the Stop hook's claim and with another session open, so
     # two participants never both find the cycle unowned.
-    fm_lock_try_acquire "$STATE/.claude-autoarm.lock" || leave 1 "already-owned: the auto-arm ledger is busy"
+    tries=0
+    while ! fm_lock_try_acquire "$STATE/.claude-autoarm.lock"; do
+      [ "$tries" -lt 20 ] || leave 1 "already-owned: the auto-arm ledger is busy"
+      sleep 0.02
+      tries=$((tries + 1))
+    done
     if fm_claude_cycle_owned "$STATE" "$GRACE"; then
       fm_lock_release "$STATE/.claude-autoarm.lock"
       leave 0 "already-owned"
