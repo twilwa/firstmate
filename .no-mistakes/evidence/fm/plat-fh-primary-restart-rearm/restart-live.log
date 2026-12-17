@@ -1,0 +1,106 @@
+=== BEFORE /restart 2026-12-17T01:33:50Z
+lock pid=4176641
+start=365116095 cmdline=claude  exe=~/.local/share/claude/versions/2.1.351
+epoch: epoch=1 owner_pid=50589 outcome=arming updated_at=1797471161 owner_session_id=c88501b3-23bb-4cb9-94db-bf38f94312b0 claude_session=c88501b3-23bb-4cb9-94db-bf38f94312b0
+watcher pid=97466
+    PID    PPID COMMAND
+  50589 4176641 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-claude-stop-autoarm.sh
+4185785 4176641 ~/.local/share/headroom/venv/bin/python ~/.local/bin/headroom mcp serve
+=== AFTER /restart 2026-12-17T01:34:11Z
+lock=4176641
+start=365116095 cmdline=~/.local/bin/claude --resume c88501b3-23bb-4cb9-94db-bf38f94312b0 --permission-mode auto  exe=~/.local/share/claude/versions/2.1.351
+epoch: epoch=1 owner_pid=50589 outcome=failed updated_at=1797471232 claude_session=c88501b3-23bb-4cb9-94db-bf38f94312b0
+watcher pid=149490
+firstma+ 4176641 4015665  3 17:31 pts/57   00:00:05  |   \_ ~/.local/bin/claude --resume c88501b3-23bb-4cb9-94db-bf38f94312b0 --permissi
+firstma+  143187 4176641 11 17:33 pts/57   00:00:01  |       \_ ~/.local/share/headroom/venv/bin/python ~/.local/bin/headr
+firstma+ 4017433    1236  0 17:29 ?        00:00:00  \_ bash ~/firstmate/bin/fm-procevent.sh _start lavish-ef44702e00790152
+firstma+ 4019061 4017433  0 17:29 ?        00:00:00  |   \_ bash ~/firstmate/bin/fm-procevent-lavish.sh poll ~/firstmate/d
+firstma+ 4020161 4019061  0 17:29 ?        00:00:00  |   |   \_ ~/.local/share/mise/installs/node/24.21.0/bin/node ~/.loca
+firstma+ 4020162 4019061  0 17:29 ?        00:00:00  |   |   \_ bash ~/firstmate/bin/fm-procevent-lavish.sh poll ~/firstma
+firstma+ 4020166 4020162  0 17:29 ?        00:00:00  |   |       \_ perl -e      use strict;     use warnings;     my ($stage) = @ARGV;     my $expect
+firstma+ 4019164 4017433  0 17:29 ?        00:00:00  |   \_ perl -e        use strict;       use warnings;       my $limit = shift;       my ($written
+firstma+ 4018220    1236  0 17:29 ?        00:00:00  \_ bash ~/firstmate/bin/fm-procevent.sh _owner-watchdog lavish-ef44702e00790152 401
+--- screen
+ ▐▛███▛█   Claude Code v2.1.351
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-lab.Skkj9d/checkout
+❯ Disposable lab test home: reply with just the word READY. Run no tools.
+● READY
+✻ Brewed for 4s · done 5:32 PM
+❯ /restart
+  ⎿  Session resumed
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent                                                tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and reattach for focus tracking
+--- host log tail
+1797471222	step-done	engine-turn	rc=0
+1797471222	step	settle-handling
+1797471222	step-done	settle-handling	rc=0
+1797471231	step	retire-arm
+1797471232	step-done	retire-arm	rc=0
+=== WHO OWNS THE NEW CYCLE 2026-12-17T01:34:18Z
+--- full host log
+1797471163	start	gen=host-54070-1797471161	primary=claude
+1797471198	close	stale: fm-demo
+1797471198	step	attended-acceptor
+1797471199	step-done	attended-acceptor	rc=0
+1797471200	step	start-successor
+1797471202	step-done	start-successor	rc=0
+1797471202	step	confirm-handling
+1797471203	step-done	confirm-handling	rc=0
+1797471203	step	engine-turn
+1797471222	handled	turn=host-54070-1797471161.1	posture=attended	rc=0	reports=1	error=0 cost=0.042298 conversation_cost=0.042298 input=14 cache_read=145460 cache_write=4351 output=1032 turns=7	stale: fm-demo
+1797471222	step-done	engine-turn	rc=0
+1797471222	step	settle-handling
+1797471222	step-done	settle-handling	rc=0
+1797471231	step	retire-arm
+1797471232	step-done	retire-arm	rc=0
+--- handoff owner
+146087	linux-starttime=365129857 cmdline-hex=62617368002f746d702f666d2d6c61622e536b6b6a39642f636865636b6f75742f62696e2f666d2d7375706572766973696f6e2d68616e646f66662e7368002d2d7265636f7665720031343332393600
+--- host-left
+149391	linux-starttime=365130042 cmdline-hex=62617368002f746d702f666d2d6c61622e536b6b6a39642f636865636b6f75742f62696e2f666d2d77617463682d61726d2e736800
+--- handoff log
+cat: /tmp/fm-lab.Skkj9d/state/.supervision-handoff.log: No such file or directory
+--- processes
+ 124351 1316582 Wed Dec 16 17:33:36 2026 bash ~/firstmate/bin/fm-sessionstart-run.sh
+ 143509 3573327 Wed Dec 16 17:33:52 2026 bash ~/firstmate/bin/fm-watch-arm.sh
+ 143662  143509 Wed Dec 16 17:33:53 2026 bash ~/firstmate/bin/fm-watch.sh
+ 146087    1236 Wed Dec 16 17:33:54 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-supervision-handoff.sh --recover 143296
+ 149391  146087 Wed Dec 16 17:33:56 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch-arm.sh
+ 149490  149391 Wed Dec 16 17:33:56 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch.sh
+ 175369 3752208 Wed Dec 16 17:34:17 2026 bash ~/secondmates/sm-platform/bin/fm-watch.sh
+ 175616  175369 Wed Dec 16 17:34:17 2026 bash ~/secondmates/sm-platform/bin/fm-watch.sh
+ 175619  175616 Wed Dec 16 17:34:17 2026 bash ~/secondmates/sm-platform/bin/fm-watch.sh
+ 175988  143662 Wed Dec 16 17:34:17 2026 bash ~/firstmate/bin/fm-watch.sh
+2038220 2037177 Wed Dec 16 11:42:44 2026 bash ~/secondmates/sm-trading/bin/fm-watch-arm.sh --take-over 2019761
+2039358 2038220 Wed Dec 16 11:42:45 2026 bash ~/secondmates/sm-trading/bin/fm-watch.sh
+2741182 2738399 Wed Dec 16 17:06:50 2026 bash ~/secondmates/sm-research/bin/fm-watch-arm.sh --take-over 2717630
+2742437 2741182 Wed Dec 16 17:06:52 2026 bash ~/secondmates/sm-research/bin/fm-watch.sh
+3041755 3038676 Wed Dec 16 15:52:19 2026 bash ~/.treehouse/firstmate-e3a38d/5/firstmate/bin/fm-watch-arm.sh --take-over 3004787
+3044212 3041755 Wed Dec 16 15:52:21 2026 bash ~/.treehouse/firstmate-e3a38d/5/firstmate/bin/fm-watch.sh
+3573327    1236 Wed Dec 16 17:21:36 2026 bash ~/firstmate/bin/fm-supervision-handoff.sh --keep 3571395
+3752091 3651686 Wed Dec 16 17:24:56 2026 bash ~/secondmates/sm-platform/bin/fm-watch-arm.sh
+3752208 3752091 Wed Dec 16 17:24:56 2026 bash ~/secondmates/sm-platform/bin/fm-watch.sh
+--- watch-cycle-exits
+arm_pid=56062	watcher_pid=56182	origin=started	started_at=1797471163	ended_at=1797471198	exit_code=0	signal=none	reason=actionable-stale	beacon_age=2	lock_before=pid:56182|identity:linux-starttime=365122624 cmdline-hex=62617368002f746d702f666d2d6c61622e536b6b6a39642f636865636b6f75742f62696e2f666d2d77617463682e736800	lock_after=pid:none|identity:none	successor=started:97466
+=== EVENT FOR MAIN after /restart, no primary turn 2026-12-17T01:34:39Z
+keeper=146087 watcher=149490
+old watcher gone after ~40s
+keeper alive: yes
+new watcher pid=224881 alive=yes
+beacon age=8s
+--- wake-queue
+1797471317	2	signal	demo.status	needs-decision: /tmp/fm-lab.Skkj9d/state/demo.status
+--- handoff log
+1797471319	replace	keep	149391
+--- last cycle exits
+arm_pid=56062	watcher_pid=56182	origin=started	started_at=1797471163	ended_at=1797471198	exit_code=0	signal=none	reason=actionable-stale	beacon_age=2	lock_before=pid:56182|identity:linux-starttime=365
+arm_pid=149391	watcher_pid=149490	origin=started	started_at=1797471237	ended_at=1797471318	exit_code=0	signal=none	reason=actionable-signal	beacon_age=1	lock_before=pid:149490|identity:linux-starttime
+--- screen (no turn expected)
+❯ /restart
+  ⎿  Session resumed
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent

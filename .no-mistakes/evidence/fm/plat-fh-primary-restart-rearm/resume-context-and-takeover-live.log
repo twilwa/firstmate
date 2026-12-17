@@ -1,0 +1,62 @@
+=== primary answer 2026-12-17T01:37:16Z
+  bin/fm-wake-drain.sh first on your next turn: wakes queued meanwhile were not delivered.
+✻ Cogitated for 7s · done 5:36 PM                                          
+● Stop hook feedback                                                                                                                                                                                    
+● Bash(bin/fm-wake-drain.sh)                     
+  ⎿  1797471317      2       signal  demo.status     needs-decision: /tmp/fm-lab.Skkj9d/state/demo.status                                                                                               
+     WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 2 --recovery-generation 300569.1797471398.tUUMU2
+     wake annotation: latest wake-EVENT observed at drain, not current state: demo.status: needs-decision [at=1797471279]: which export format?
+     … +6 lines (ctrl+o to expand)                                                                                                   
+● Bash(export FM_HOME=/tmp/fm-lab.Skkj9d; cat $FM_HOME/state/demo.status; echo ---; bin/fm-crew-state.sh demo 2>&1 | head -40; echo ---; ls $FM_HOME/state $FM_HOME/dat…)
+  ⎿  needs-decision [at=1797471279]: which export format?                                                                                                                                               
+     ---
+     state: unknown · source: none · worktree gone (torn down?)                                                                                                                                         
+     … +15 lines (ctrl+o to expand)                                                                                         
+  ⎿  Allowed by auto mode
+● Bash(export FM_HOME=/tmp/fm-lab.Skkj9d; cat $FM_HOME/state/demo.meta; echo; echo ---; cat $FM_HOME/state/branch-outcomes.jsonl; echo ---; ls -la $FM_HOME/data $FM_HO…)
+  ⎿  Waiting…                                                                                                                                                                                           
+✢ Beboppin'… (31s · ↓ 727 tokens)                                                                                                                                                                       
+  ⎿  Tip: Size a workflow in your prompt: try "use at most 5 agents", or set a default with Dynamic workflow size in /config
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent
+38-❯ /restart 
+39-  ⎿  Session resumed
+40:❯ Disposable lab test. Run no tools. Quote verbatim every SessionStart hook context line you received after the session was resumed (from /restart), or say NONE if there were none. Nothing else.      
+41-● SessionStart:resume hook success: FIRSTMATE_OP: v1 session-start: Nothing was keeping the watcher of this home running when this session resumed; it is running and kept again. Run                   
+42-  bin/fm-wake-drain.sh first on your next turn: wakes queued meanwhile were not delivered.
+43-✻ Cogitated for 7s · done 5:36 PM                                          
+44-● Stop hook feedback                                                                                                                                                                                    
+45-● Bash(bin/fm-wake-drain.sh)                     
+46-  ⎿  1797471317      2       signal  demo.status     needs-decision: /tmp/fm-lab.Skkj9d/state/demo.status                                                                                               
+=== AFTER the next turn end 2026-12-17T01:37:53Z
+✻ Sautéed for 50s · done 5:37 PM                            
+● Stop hook feedback                                                                                                                                                                                    
+  Bash(export FM_HOME=/tmp/fm-lab.Skkj9d; bin/fm-wake-drain.sh; echo "--- queue"; cat $FM_HOME/state/.wake-queue 2>/dev/null; echo "--- status"; cat $FM_HOME/state/dem…)
+  ⎿  Running…                                                                                                                                                                                           
+✢ Creating… (7s · ↓ 203 tokens)                                                                                                                                                                         
+  ⎿  Tip: Size a workflow in your prompt: try "use at most 5 agents", or set a default with Dynamic workflow size in /config
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent
+--- keeper 146087 alive: no
+owner record: 378766	linux-starttime=365152648 cmdline
+epoch: epoch=3 owner_pid=372715 outcome=rewake updated_at=1797471466 session_pid=4176641 recovery_generation=375291.1797471459.7ZHBai claude_session=c88501b3-23bb-4cb9-94db-bf38f94312b0
+--- handoff log
+1797471319	replace	keep	149391
+1797471396	exit	keep	owner=146087	rc=0	signal
+1797471451	replace	keep	304125
+1797471457	exit	keep	owner=306691	rc=0	signal
+--- host log tail
+1797471463	step-done	start-successor	rc=0
+1797471463	step	publish-downtime
+1797471463	step-done	publish-downtime	rc=0
+1797471463	step	keep-successor
+1797471465	keep	arm=377046	owner=378766
+1797471465	step-done	keep-successor	rc=0
+--- lab supervision processes
+ 377046    1236 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch-arm.sh
+ 377089  377046 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch.sh
+ 378766    1236 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-supervision-handoff.sh --keep 377046

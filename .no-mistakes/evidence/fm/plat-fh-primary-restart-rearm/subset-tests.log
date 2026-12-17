@@ -1,0 +1,15 @@
+1..12
+ok - host+hook: the keeper outlives an in-place re-exec and replaces a close without a primary turn
+ok - host+hook: a session re-executed under its parked hook stays watched through later closes without a turn
+ok - host+hook: a resume or reload that still holds the lock restarts a broken watcher cycle without a turn
+ok - host+hook: a resume restarts a broken cycle through a brief hold of the auto-arm mutex
+ok - host+hook: a resume restarts the cycle a dropped boundary rewake left unwatched and keeps its record
+ok - host+hook: a resume reports an owned watcher that stopped beating and starts no second cycle
+ok - host+hook: a resume adopts a live watcher whose owner is gone and replaces its next close
+ok - host+hook: a resume hands a dead keeper's live arm to a new keeper without a second arm
+ok - host+hook: a resume arms nothing in an idle home or beside the away daemon
+ok - host+hook: a resume arms nothing for another harness that holds the lock
+ok - host+hook: with the host off a resume restarts one plain cycle that the next turn end attaches to
+ok - host+hook: a resume or reload leaves a parked or kept watcher cycle untouched and says nothing
+FM_TEST_COMPLETE
+rc=0

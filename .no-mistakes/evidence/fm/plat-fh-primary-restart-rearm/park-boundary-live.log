@@ -1,0 +1,50 @@
+=== real park boundary with FM_SUPERVISION_HOST_PARK_SECONDS=90 2026-12-17T01:41:50Z
+--- host log since relaunch
+1797471562	start	gen=host-476147-1797471560	primary=claude
+1797471564	close	check: rearm-resurface
+1797471564	step	attended-acceptor
+1797471565	step-done	attended-acceptor	rc=1
+1797471565	pass-through	attended	main-only	check: rearm-resurface
+1797471565	step	publish-downtime
+1797471565	step-done	publish-downtime	rc=0
+1797471565	step	start-successor
+1797471566	step-done	start-successor	rc=0
+1797471566	step	publish-downtime
+1797471566	step-done	publish-downtime	rc=0
+1797471567	step	keep-successor
+1797471568	keep	arm=480908	owner=482368
+1797471568	step-done	keep-successor	rc=0
+1797471591	start	gen=host-499782-1797471589	primary=claude
+1797471591	take-over	arm=480908
+1797471679	boundary	after 90s
+1797471679	step	retire-arm
+1797471679	step-done	retire-arm	rc=0
+1797471680	step	stop-watcher
+1797471680	step-done	stop-watcher	rc=0
+1797471700	start	gen=host-600982-1797471698	primary=claude
+--- .supervision-boundary-pending
+cat: /tmp/fm-lab.Skkj9d/state/.supervision-boundary-pending: No such file or directory
+--- epoch
+epoch=6 owner_pid=598524 outcome=arming updated_at=1797471698 owner_session_id=be06a684-030d-4f94-9117-0cdd40aac88f claude_session=be06a684-030d-4f94-9117-0cdd40aac88f
+--- lab supervision processes
+ 598524  431947 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-claude-stop-autoarm.sh
+ 600982  598524 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-supervision-host.sh park
+ 601933  600982 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch-arm.sh
+ 601980  601933 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch.sh
+--- screen
+● Captain, shipshape.                                                                                                                                                                                   
+✻ Crunched for 17s · done 5:39 PM                         
+● Stop hook feedback                                                                                                                                                                                    
+● Bash(bin/fm-wake-drain.sh)  
+  ⎿  BOUNDARY PENDING (the supervision host ended its park at 2026-12-17 01:41 UTC; if its close below never reached you, this home may have gone unwatched since then):                                
+     supervision-host: cycle boundary - the host ended its park at its bound; drain, acknowledge, and end the turn, and the next park starts on its own
+     BOUNDARY PENDING: handle the queued wakes as usual and end the turn; presented once
+     WAKE_ACK_REQUIRED: after handling completes run bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 502286.1797471679.eAbDdt
+● Bash(bin/fm-wake-drain.sh --ack-through 0 --recovery-generation 502286.1797471679.eAbDdt)
+  ⎿  (No output)                                                                                                                                                                                        
+● Captain, shipshape.                                                                                                                                                                                   
+✻ Baked for 17s · done 5:41 PM                             
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯                                                                                                                                                                                                       
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent                                                                                                                                                      

@@ -1,0 +1,22 @@
+=== BEFORE second /restart (cycle owned by keeper) 2026-12-17T01:35:51Z
+lock=4176641 cmdline=~/.local/bin/claude --resume c88501b3-23bb-4cb9-94db-bf38f94312b0 --permission-mode auto  start=365116095
+keeper=146087 watcher=224881
+ 146087 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-supervision-handoff.sh --recover 143296
+=== AFTER second /restart 2026-12-17T01:36:17Z
+lock=4176641 cmdline=~/.local/bin/claude --resume c88501b3-23bb-4cb9-94db-bf38f94312b0 --model claude-fable-5-2 --permission-mode auto  start=365116095
+owner record: 146087
+keeper 146087 alive: yes
+watcher=224881 (before 224881)
+--- lab handoff/arm/watch processes
+ 146087    1236 Wed Dec 16 17:33:54 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-supervision-handoff.sh --recover 143296
+ 224851  146087 Wed Dec 16 17:35:18 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch-arm.sh
+ 224881  224851 Wed Dec 16 17:35:18 2026 bash /tmp/fm-lab.Skkj9d/checkout/bin/fm-watch.sh
+--- handoff log
+1797471319	replace	keep	149391
+--- screen
+❯ /restart
+  ⎿  Session resumed
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent                                                tmux focus-events off · add 'set -g focus-events on' to ~/.tmux.conf and reattach for focus tracking
