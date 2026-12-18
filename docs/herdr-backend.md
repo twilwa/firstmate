@@ -689,6 +689,8 @@ Typed-plane text is typed once; only Enter is retried.
 
 When native `agent get` identity is Claude, the adapter types only into an empty composer.
 A Claude composer that already holds text, or cannot be read, before the send is refused with nothing typed.
+The refusal names its cause on stderr: an unreadable pane, no recognised Claude composer shape, or a composer that already holds text.
+The steering doorbell's did-not-reach notice and the watcher's ring log carry that cause (`FM_TASK_INBOX_RING_REASON` in [`bin/fm-task-inbox-lib.sh`](../bin/fm-task-inbox-lib.sh)).
 Before that Enter, the adapter continues only when the selected composer shows the typed payload, or only Claude paste placeholders with no literal remainder.
 Every herdr adapter composer read (`fm_backend_herdr_composer_state`, `fm_backend_herdr_composer_content`) captures the full visible viewport, never a bounded tail.
 An overlay Claude renders between the composer and the pane bottom - the slash-command popup is the verified shape - pushes the composer outside a tail window, and the composer is by definition inside the viewport.
