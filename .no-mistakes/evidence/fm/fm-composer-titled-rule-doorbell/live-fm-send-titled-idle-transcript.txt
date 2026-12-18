@@ -1,0 +1,80 @@
+ ▝▝   ▝▝   /tmp/fm-titled-work.u3yjQh/project
+
+
+❯ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'titledlab.inbox'
+  steering inbox, read and act on each in numeric order, then mv each into its handled/.
+
+● Bash(echo "FM_TASK_INBOX=$FM_TASK_INBOX"; ls -la "$FM_TASK_INBOX"/ 2>&1; for f in $(ls
+      "$FM_TASK_INBOX"/*.msg 2>/dev/null | sort -V); do echo "=== $f ==="; cat "$f";…)
+  ⎿  FM_TASK_INBOX=
+     total 8390724
+     drwxr-xr-x   22 root root       4096 Sep 25 17:04 .
+     … +26 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+● FM_TASK_INBOX is unset in my shell, so I'll locate the titledlab.inbox directory directly.
+
+● Bash(env | grep -i -E '^FM_|firstmate|titled' ; echo ---; ls -la
+      /tmp/fm-titled-work.u3yjQh/ /tmp/fm-titled-work.u3yjQh/project 2>&1; echo ---; find
+      /tmp/fm-titled-w…)
+  ⎿  NM_HOME=~/.no-mistakes
+     SSH_AUTH_SOCK=~/.config/herdr/sessions/fm-lab-titled-410900-22805/her
+     dr.sock.agent
+     … +22 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+● Bash(cd /tmp/fm-titled-work.u3yjQh; cat ring.sh; echo ---README; cat README.md
+      project/README.md 2>/dev/null; echo ---; ls -laR state-base state-fixed project |
+      head…)
+  ⎿  #!/usr/bin/env bash
+     # usage: ring.sh <bin-root> <state> <target> <label>
+     set -u
+     … +19 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /tmp/fm-titled-work.u3yjQh/project
+  ⎿  Allowed by auto mode
+
+● Bash(cd /tmp/fm-titled-work.u3yjQh; find state-base state-fixed -type f -o -type d | sort |
+      xargs ls -ld --time-style=full-iso; for f in state-base/titledlab.inbox/*…)
+  ⎿  drwxrwxr-x 3 firstmate firstmate 4096 2026-12-18 15:22:26.366355225 -0800 state-bas
+     e
+     drwxrwxr-x 3 firstmate firstmate 4096 2026-12-18 15:22:26.493352439 -0800 state-bas
+     … +21 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /tmp/fm-titled-work.u3yjQh/project
+  ⎿  Allowed by auto mode
+
+∷ Interrupted · What should Claude do instead?
+
+❯ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'titledlab.inbox'
+  steering inbox, read and act on each in numeric order, then mv each into its handled/.
+
+● Bash(cd /tmp/fm-titled-work.u3yjQh; echo "FM_TASK_INBOX=[${FM_TASK_INBOX:-}]"; find
+      state-base state-fixed -type f | sort | xargs ls -l --time-style=full-iso)
+  ⎿  FM_TASK_INBOX=[]
+     -rw------- 1 firstmate firstmate 123 2026-12-18 15:22:26.444353514 -0800 state-base
+     /titledlab.inbox/001.msg
+     … +2 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /tmp/fm-titled-work.u3yjQh/project
+  ⎿  Allowed by auto mode
+
+● Bash(cd /tmp/fm-titled-work.u3yjQh; for s in state-base state-fixed; do mv -n
+      "$s/titledlab.inbox/001.msg" "$s/titledlab.inbox/handled/" && echo "moved $s"; done;
+      fi…)
+  ⎿  moved state-base
+     moved state-fixed
+     state-base/titledlab.inbox/handled/001.msg
+     state-fixed/titledlab.inbox/handled/001.msg
+  ⎿  Shell cwd was reset to /tmp/fm-titled-work.u3yjQh/project
+  ⎿  Allowed by auto mode
+
+● ok
+
+  FM_TASK_INBOX was unset in my shell, so I found the inbox by name. There were two
+  titledlab.inbox directories (under state-base and state-fixed), each holding one identical
+  001.msg doorbell test. I handled both and moved each into its own handled/.
+
+✻ Cogitated for 9s · done 3:24 PM
+
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent

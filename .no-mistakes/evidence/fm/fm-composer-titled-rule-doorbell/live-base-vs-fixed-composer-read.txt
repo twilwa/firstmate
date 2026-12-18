@@ -1,0 +1,6 @@
+== base (/tmp/fm-titled-work.u3yjQh/base)
+composer_state=unknown
+content_rc=1 content=[]
+== fixed ({run-worktree})
+composer_state=empty
+content_rc=0 content=[]

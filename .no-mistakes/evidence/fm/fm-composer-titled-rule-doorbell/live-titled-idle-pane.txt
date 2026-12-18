@@ -1,0 +1,11 @@
+firstmate@vmi3582798:/tmp/fm-titled-work.u3yjQh/project$ claude -n ': Firstmate instruction w
+aiting: … (Branch)'
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-titled-work.u3yjQh/project
+
+
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯ Try "how does <filepath> work?"
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent

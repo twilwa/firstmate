@@ -1,0 +1,18 @@
+--- pane (Claude /help dialog open, no composer row)
+                          backslash (\) then enter to add a  ctrl+g to edit in $EDITOR
+                          line                               /keybindings to customize
+  For more help: https://code.claude.com/docs/en/overview
+  ←/→ to switch · esc to close
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+--- fm-send.sh (fixed code)
+fm-send: doorbell did not reach fm-lab-titled-410900-22805:w1:p1 (nothing typed into fm-lab-titled-410900-22805:w1:p1: composer state unknown - no Claude composer shape was recognised on the screen (a rule row above the prompt that did not classify, a dialog, or no prompt row)); the steer is durably recorded at /tmp/fm-lab.sDt0Jz/state/titledlab.inbox/003.msg and the watcher will re-ring
+exit=0
+--- fm-send.sh (base code)
+fm-send: doorbell did not reach fm-lab-titled-410900-22805:w1:p1; the steer is durably recorded at /tmp/fm-lab.sDt0Jz/state/titledlab.inbox/004.msg and the watcher will re-ring
+exit=0
+--- pane after (unchanged: nothing typed)
+                          backslash (\) then enter to add a  ctrl+g to edit in $EDITOR
+                          line                               /keybindings to customize
+  For more help: https://code.claude.com/docs/en/overview
+  ←/→ to switch · esc to close
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─

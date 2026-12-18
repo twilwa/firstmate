@@ -1,0 +1,17 @@
+== fixed ring
+record=/tmp/fm-titled-work.u3yjQh/state-fixed/titledlab.inbox/001.msg
+ring_rc=0 reason=[]
+  ⎿  775  ring.sh  380B
+     664  README.md  13B
+     ... (2 filtered)
+     [+2 hidden: rtk recall eedf8d427f3e35c1]
+     ---
+     … +18 lines (5s)
+     (ctrl+b to run in background)
+
+· Reticulating… (12s · ↓ 521 tokens)
+
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent

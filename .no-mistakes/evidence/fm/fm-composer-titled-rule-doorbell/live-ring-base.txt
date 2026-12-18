@@ -1,0 +1,8 @@
+== base ring
+record=/tmp/fm-titled-work.u3yjQh/state-base/titledlab.inbox/001.msg
+ring_rc=2 reason=[]
+
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯ Try "how does <filepath> work?"
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent

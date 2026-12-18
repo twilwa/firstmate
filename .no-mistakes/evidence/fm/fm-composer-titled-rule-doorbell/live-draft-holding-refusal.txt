@@ -1,0 +1,18 @@
+--- pane before
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯ my own draft do not submit
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+--- fm_backend_herdr_send_text_submit (fixed) on a draft-holding titled composer
+error: nothing typed into fm-lab-titled-410900-22805:w1:p1: its Claude composer already holds text
+verdict=send-failed
+--- fm-send.sh titledlab (fixed) on the same pane
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.sDt0Jz
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+fm-send: doorbell skipped (composer visibly holds pending text); the steer is durably recorded at /tmp/fm-lab.sDt0Jz/state/titledlab.inbox/002.msg and the watcher will re-ring
+exit=0
+--- pane after
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯ my own draft do not submit
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

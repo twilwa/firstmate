@@ -1,0 +1,22 @@
+$ fm-send.sh titledlab "Reply with just the word ok."   # live titled Claude pane, idle composer
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.sDt0Jz
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the requested message WILL still be sent.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+exit=0
+     /titledlab.inbox/001.msg
+     … +2 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /tmp/fm-titled-work.u3yjQh/project
+  ⎿  Allowed by auto mode
+
+* Caramelizing… (6s · ↓ 511 tokens · thinking)
+  ⎿  Tip: Use /statusline to add your own status line below the prompt
+
+─────────────────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent
