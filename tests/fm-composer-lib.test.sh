@@ -295,6 +295,8 @@ test_matrix_claude_titled_rule_any_title() {
   local rule entry title cols top idle typed out claude_idle
   claude_idle=$(printf 'claude\tidle')
   rule='────────────────────────────────────────────────────────────────────────────────'
+  # The title text holds a literal $FM_TASK_INBOX that must not expand.
+  # shellcheck disable=SC2016
   for entry in \
     '43|: Firstmate instruction waiting: … (Branch)' \
     '66|: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*… (Branch)' \
