@@ -70,6 +70,7 @@ Do not skip the ledger entry.
 
 For a browser-facing change, read the forge's actual merged commit SHA and compare it with a build marker, version endpoint, or equivalent observation from the running URL.
 Do not assume that a squash or merge commit has the pull-request head SHA.
+A passing record may name a later running commit only when `post-merge` itself proves from the forge that it contains the merge commit, which is how a dev site that redeploys on every merge gets a truthful pass; a checker's own containment claim is never proof.
 Drive the critical journeys in a real browser and inspect the resulting data and API responses, console errors, and network errors.
 Cover desktop and mobile when mobile is relevant, or record why mobile is not relevant.
 An HTTP 200 response, a healthy landing page, or a worker done line is not a QA pass.

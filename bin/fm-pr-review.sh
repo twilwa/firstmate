@@ -59,8 +59,17 @@
 # ledger task, and must set personal cookie import, paid Browser Use, and Jev
 # cloud use to false.
 # `destructive_production_actions` must also be false.
-# A passing record requires the running and merged SHAs to match, every journey
-# and data/API check to pass, no console or network errors, and no bug record.
+# A passing record requires the running SHA to equal the merged SHA, or to be
+# proved by the tool itself to contain it, plus every journey and data/API
+# check to pass, no console or network errors, and no bug record.
+# The containment proof is GitHub's compare of merged...running, read with gh:
+# status `ahead` or `identical`, `behind_by` 0, and the merge commit as the
+# merge base. A forge error, `behind`, `diverged`, or an unknown commit
+# refuses. No evidence field counts as proof: a checker's claim such as
+# `running_contains_merged` is ignored, and a supplied `running_containment`
+# is dropped. A proved record keeps the proof as `running_containment` with
+# `relation`, `merge_sha`, `running_sha`, `merge_base_sha`, `ahead_by`, and
+# `source:"github-compare"`; an equal-SHA record has none.
 # A failed record requires a failed observation or SHA mismatch plus a bug URL
 # whose action is `created` or `reopened`.
 # `ready-for-qa` allows only the latest passing browser record or an evidenced
@@ -321,8 +330,25 @@ read_forge_merge_sha() {
     || die 'post-merge verification requires a forge-confirmed base branch'
 }
 
+# Prove from the forge, never from the evidence, that the running commit
+# contains the merge commit: GitHub's compare of merge...running must report
+# `ahead` or `identical`, nothing behind, and the merge commit itself as the
+# merge base. Sets RUNNING_CONTAINMENT to the proof recorded in the ledger.
+prove_running_contains_merge() {
+  local merge_sha=$1 running_sha=$2 result
+  result=$(gh api "/repos/$FM_PR_PATH/compare/$merge_sha...$running_sha") \
+    || die 'could not read the forge comparison of the merge commit with the running commit'
+  RUNNING_CONTAINMENT=$(printf '%s\n' "$result" | jq -ce --arg merge "$merge_sha" --arg running "$running_sha" '
+    select((.status == "ahead" or .status == "identical") and .behind_by == 0
+      and (.ahead_by | type == "number" and . >= 0)
+      and (.merge_base_commit.sha | type == "string" and ascii_downcase == ($merge | ascii_downcase)))
+    | {relation:.status, merge_sha:$merge, running_sha:$running,
+        merge_base_sha:.merge_base_commit.sha, ahead_by:.ahead_by, source:"github-compare"}
+  ') || die 'the forge does not prove that the running commit contains the merge commit'
+}
+
 validate_post_merge_evidence() {
-  local file=$1 head=$2 task=$3 forge_merge_sha=$4 normalized=$5
+  local file=$1 head=$2 task=$3 forge_merge_sha=$4 normalized=$5 contained_running_sha=
   [ -f "$file" ] && [ ! -L "$file" ] || die 'post-merge evidence is unavailable'
   jq -cse '
     if length == 1 and (.[0] | type == "object") then .[0]
@@ -330,8 +356,16 @@ validate_post_merge_evidence() {
     end
   ' "$file" > "$normalized" \
     || die 'post-merge evidence must contain exactly one JSON object'
+  RUNNING_CONTAINMENT=null
+  contained_running_sha=$(jq -r --arg forge_merge_sha "$forge_merge_sha" '
+    select(.applicability == "browser" and .outcome == "passed" and .merged_sha == $forge_merge_sha
+      and (.running_sha | type == "string" and test("^[0-9a-fA-F]{40}$"))
+      and .running_sha != .merged_sha)
+    | .running_sha' "$normalized") || die 'post-merge evidence is unreadable'
+  # The predicate admits that running commit provisionally, so invalid evidence
+  # refuses offline; the forge proof below must then confirm it.
   jq -e --arg head "$head" --arg url "$URL" --arg task "$task" \
-    --arg forge_merge_sha "$forge_merge_sha" '
+    --arg forge_merge_sha "$forge_merge_sha" --arg contained_running_sha "$contained_running_sha" '
     def text: type == "string" and length > 0;
     def sha: type == "string" and test("^[0-9a-fA-F]{40}$");
     def web_url: text and (startswith("https://") or startswith("http://"));
@@ -371,7 +405,7 @@ validate_post_merge_evidence() {
        else .mobile.checked == false and (.mobile.reason | text) end) and
       (.screenshot_url | web_url) and (.posted_evidence_url | posted_url) and
       if .outcome == "passed" then
-        .running_sha == .merged_sha and
+        (.running_sha == .merged_sha or .running_sha == $contained_running_sha) and
         all(.journeys[]; .result == "passed") and
         all(.data_checks[]; .result == "passed") and
         all(.api_checks[]; .result == "passed") and
@@ -387,6 +421,9 @@ validate_post_merge_evidence() {
     else false
     end
   ' "$normalized" >/dev/null || die 'post-merge evidence is incomplete, unsafe, or does not match the reviewed head'
+  if [ -n "$contained_running_sha" ]; then
+    prove_running_contains_merge "$forge_merge_sha" "$contained_running_sha"
+  fi
 }
 
 ready_for_qa_check() {
@@ -654,9 +691,11 @@ case "$cmd" in
     WORK=$(mktemp "${TMPDIR:-/tmp}/fm-pr-review-ledger.XXXXXX")
     jq --arg at "$(now_iso)" --argjson epoch "$(now_epoch)" \
       --arg forge_merge_sha "$FORGE_MERGE_SHA" --arg forge_base_ref "${FORGE_BASE_REF:-}" \
-      --slurpfile evidence "$EVIDENCE" '
-      ($evidence[0] + {forge_merge_sha:$forge_merge_sha,base_ref:$forge_base_ref,recorded_at:$at,recorded_epoch:$epoch,
-        ready_for_qa:(if $evidence[0].applicability == "not-applicable" or $evidence[0].outcome == "passed"
+      --argjson containment "$RUNNING_CONTAINMENT" --slurpfile evidence "$EVIDENCE" '
+      ($evidence[0] | del(.running_containment)) as $observed
+      | ($observed + (if $containment == null then {} else {running_containment:$containment} end)
+        + {forge_merge_sha:$forge_merge_sha,base_ref:$forge_base_ref,recorded_at:$at,recorded_epoch:$epoch,
+        ready_for_qa:(if $observed.applicability == "not-applicable" or $observed.outcome == "passed"
           then "allowed" else "blocked" end)}) as $record
       | .generations[-1].post_merge_verifications = ((.generations[-1].post_merge_verifications // []) + [$record])
     ' "$LEDGER" > "$WORK"
