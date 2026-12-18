@@ -428,6 +428,58 @@ test_required_tool_check_uses_the_adapter_resolver() {
   pass "hc: the bootstrap tool check resolves hc exactly as the adapter does"
 }
 
+test_composer_state_proves_an_idle_pi_through_its_process() {
+  local tag out rule idle typed working claude wrapper
+  setup_case pi-composer
+  tag=$(hometag_of)
+  # Pi's idle composer is a blank row between two solid rules over its status
+  # footer (the shape fm-composer-lib.test.sh pins). hc reports no cursor, so
+  # only a live, idle Pi in the terminal's foreground proves the blank row.
+  rule='────────────────────────'
+  idle="transcript"$'\n'"$rule"$'\n\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+  typed="transcript"$'\n'"$rule"$'\nfix the flaky test\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+  working="Working..."$'\n'"$rule"$'\n\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+  printf '%s\n' "$idle" > "$D/screen"
+  write_terminal "$D" t1 live fm-a1 "$tag" pi pi
+  assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" empty "an idle Pi proves its blank composer"
+  jq '.status = {state: "idle"}' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+  assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" empty "a natively idle Pi proves its blank composer"
+  for state in working blocked; do
+    jq --arg s "$state" '.status = {state: $s}' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+    assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown "a $state Pi cannot prove its composer empty"
+  done
+  write_terminal "$D" t1 live fm-a1 "$tag" pi pi
+  printf '%s\n' "$working" > "$D/screen"
+  assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown "a Pi showing its busy row cannot prove its composer empty"
+  printf '%s\n' "$typed" > "$D/screen"
+  assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" pending "a Pi draft stays pending"
+  # The same blank row with no Pi in the foreground is the strict rule's
+  # unidentifiable blank row: a shell between stale rules, or another agent.
+  printf '%s\n' "$idle" > "$D/screen"
+  for fg in bash claude; do
+    write_terminal "$D" t1 live fm-a1 "$tag" "$fg" "$fg"
+    assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown "a blank pair under $fg stays unknown"
+  done
+  # A launcher shell in the foreground proves Pi through its process group.
+  set -m
+  bash -c '(exec -a pi sleep 30); :' &
+  wrapper=$!
+  set +m
+  write_terminal "$D" t1 live fm-a1 "$tag" bash bash
+  jq --argjson p "$wrapper" '.foreground.pid = $p' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -g "$wrapper" -f '^pi ' >/dev/null && break; sleep 0.1; done
+  out=$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')
+  kill -- "-$wrapper" 2>/dev/null || true
+  wait "$wrapper" 2>/dev/null || true
+  assert_equals "$out" empty "a Pi child of the foreground launcher proves the composer"
+  # Another harness's self-proving shape keeps its verdict on hc.
+  claude="transcript"$'\n'"$rule"$'\n❯\u00a0\n'"$rule"
+  printf '%b\n' "$claude" > "$D/screen"
+  write_terminal "$D" t1 live fm-a1 "$tag" claude claude
+  assert_equals "$(hc_shell 'fm_backend_composer_state hc fmtest:t1 fm-a1')" empty "claude's glyph-proven composer stays empty"
+  pass "hc: Pi's blank composer is proven only by a live, idle Pi in the terminal's foreground group"
+}
+
 fm_test_run \
   test_hc_is_spawn_capable_and_needs_app_signals \
   test_required_tool_check_uses_the_adapter_resolver \
@@ -449,4 +501,5 @@ fm_test_run \
   test_endpoint_validation_binds_hc_meta \
   test_container_ensure_gates_binary_version_and_generation \
   test_send_text_submit_confirms_through_send_wait \
+  test_composer_state_proves_an_idle_pi_through_its_process \
   test_send_delimiters_and_binary_socket_pins

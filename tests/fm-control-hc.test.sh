@@ -150,8 +150,56 @@ test_exit_refuses_without_safe_composer_or_process_proof() {
   pass "hc: pending, unknown, ambiguous, unreadable, and foreign refuse before input"
 }
 
+test_exit_passes_on_a_proven_idle_agy_or_pi_composer() {
+  local tag out rc harness rule screen id=hcidle1
+  setup_case exit-idle-proof
+  tag=$(hometag_of)
+  rule='──────────────────────────────────────────────────'
+  for harness in agy pi; do
+    seed_task "$id" scout "$D" "$D"
+    sed "s/^harness=claude$/harness=$harness/" "$HOMEDIR/state/$id.meta" > "$D/meta.tmp" \
+      && mv "$D/meta.tmp" "$HOMEDIR/state/$id.meta"
+    write_terminal "$D" t2 live "fm-$id" "$tag" "$harness" "$harness"
+    if [ "$harness" = agy ]; then
+      screen="  ⎿  Interrupted · What should Antigravity CLI do instead?"$'\n'"$rule"$'\n>\n'"$rule"$'\n? for shortcuts                       Gemini 3.8 Flash · low'
+    else
+      screen="transcript"$'\n'"$rule"$'\n\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+    fi
+    printf '%s\n' "$screen" > "$D/screen"
+    touch "$D/exit-stops-agent"
+    : > "$D/log"
+    rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+    expect_code 0 "$rc" "an idle $harness composer must pass the exit precondition"$'\n'"$out"
+    assert_contains "$(grep $'send\x1f' "$D/log")" $'\x1f--\x1f/quit' "$harness exit must submit /quit"
+    # A draft in the same composer still refuses before any input.
+    write_terminal "$D" t2 live "fm-$id" "$tag" "$harness" "$harness"
+    if [ "$harness" = agy ]; then
+      screen="$rule"$'\n> keep this draft\n'"$rule"$'\n? for shortcuts                       Gemini 3.8 Flash · low'
+    else
+      screen="transcript"$'\n'"$rule"$'\nkeep this draft\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+    fi
+    printf '%s\n' "$screen" > "$D/screen"
+    : > "$D/log"
+    rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+    expect_code 1 "$rc" "a $harness draft must refuse"$'\n'"$out"
+    assert_not_contains "$(cat "$D/log")" $'\x1fsend\x1f' "a $harness draft must get no exit text"
+  done
+  # The agy-shaped idle screen proves nothing for another harness.
+  seed_task "$id" scout "$D" "$D"
+  write_terminal "$D" t2 live "fm-$id" "$tag" claude claude
+  printf '%s\n' "$rule" '>' "$rule" '? for shortcuts' > "$D/screen"
+  : > "$D/log"
+  rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+  expect_code 1 "$rc" "an agy-shaped screen under claude must refuse"$'\n'"$out"
+  assert_contains "$out" "composer state is 'unknown'" "the refusal names the unproven composer"
+  assert_not_contains "$(cat "$D/log")" $'\x1fsend\x1f' "an unproven composer must get no exit text"
+  rm -f "$D/exit-stops-agent"
+  pass "hc: exit passes on a proven idle agy or Pi composer; drafts and other harnesses still refuse"
+}
+
 fm_test_run \
   test_exit_proves_stopped_and_preserves_terminal \
+  test_exit_passes_on_a_proven_idle_agy_or_pi_composer \
   test_relaunch_reuses_identity_and_preserves_work \
   test_relaunch_refuses_missing_finished_and_unreadable \
   test_exit_refuses_without_safe_composer_or_process_proof

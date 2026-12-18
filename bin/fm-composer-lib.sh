@@ -31,8 +31,8 @@
 #   cursor=1    a cursor row is supplied (tmux #{cursor_y} only). The cursor
 #               anchors shape selection: the shape containing the cursor is the
 #               composer. Without it, the bottom-most shape wins.
-#   identity=1  a native agent identity/state probe exists (herdr `agent get`;
-#               the tmux pi foreground-process probe). Identity is what makes
+#   identity=1  an agent identity/state probe exists (herdr `agent get`;
+#               the tmux, Rex, and hc foreground-process probes). Identity is what makes
 #               Pi's blank separated composer provable; with identity=0 that
 #               shape stays `unknown`.
 #   cortex=1    the caller proved the pane's foreground process is Cortex Code
@@ -131,8 +131,8 @@
 # glyph deliberately outside the agent set, so no opencode shape recorded here
 # can prove a left-bar envelope and open a zone under it.
 #
-# KIMI'S FOOTER is the one rule that moves a cursorless verdict toward `empty`,
-# so it carries its own proof instead of the footer zone's: Kimi 2.3.x draws a
+# KIMI'S FOOTER moves a cursorless verdict toward `empty`, so it carries its
+# own proof instead of the footer zone's: Kimi 2.3.x draws a
 # mode/model row and a context-usage row directly under its composer box, and
 # the staleness probe read that as activity below a stale box, so every idle
 # Kimi read `unknown` on every backend without a cursor (Herdr launches never
@@ -141,11 +141,22 @@
 # (_fm_composer_kimi_footer_after); any other row there, or anything non-blank
 # below the usage row, still makes the box stale.
 #
+# AGY'S BORDERLESS COMPOSER is the one bare shell-glyph row that can read
+# `empty`, and only in agy's scope (FM_COMPOSER_HARNESS=agy, set by every
+# caller that knows the pane's recorded harness, as for kiro): agy draws its
+# idle composer as a lone `>` over a solid rule with its pinned
+# `? for shortcuts` status row as the last non-blank row
+# (_fm_composer_agy_idle_prompt_row). That whole conjunction is the proof; a
+# draft after `>`, the busy `esc to cancel` row, anything below the footer,
+# a cursor off the `>` row, or a supplied identity other than an idle agy
+# falls through to the rules below unchanged, so the same screen under any
+# other harness keeps the dead-shell `unknown`.
+#
 # THE SAFETY RULE for glyphs: a bare shell prompt glyph (`>` `$` `%` `#`) -
 # what a pane shows once its agent has exited to a plain login shell - is a
 # genuine empty agent composer ONLY inside a bordered container. On a bare row
 # it is a dead-shell prompt and classifies `unknown` (never a safe injection
-# target). A `$` followed immediately by a digit is Pi's cost footer, not this
+# target), apart from agy's scoped idle shape above. A `$` followed immediately by a digit is Pi's cost footer, not this
 # prompt (`FM_COMPOSER_PI_STATUS_RE_DEFAULT`).
 # The AGENT glyphs `❯` (claude), `›` (codex), `⟩` (U+27E9, muse),
 # `→` (U+2192, cursor), and `❭` (U+276D, devin) are a genuine empty agent
@@ -2556,6 +2567,15 @@ EOF
   if [ -n "$cy" ]; then
     case "$cy" in *[!0-9]*) printf 'unknown'; return 0 ;; esac
   fi
+  # agy's borderless idle composer, proven in agy's scope only (see AGY'S
+  # BORDERLESS COMPOSER in the header); any other screen falls through to the
+  # shared rules unchanged.
+  if [ "${FM_COMPOSER_HARNESS:-}" = agy ] && _fm_composer_agy_idle_prompt_row "$plain" \
+     && { [ -z "$cy" ] || [ "$cy" = "$FM_COMPOSER_AGY_PROMPT_ROW" ]; } \
+     && _fm_composer_agy_identity_allows "$has_identity" "$identity"; then
+    printf 'empty'
+    return 0
+  fi
   if [ "$has_identity" = 1 ] && [ "${identity%%$'\t'*}" = hermes ]; then
     _fm_composer_hermes_state "$screen" "$styled"
     return
@@ -2747,6 +2767,58 @@ _fm_composer_classify_bare_pi_overlap() {  # <screen> <styled> <has-identity> <i
   else
     _fm_composer_classify_bare_row "$screen" "$styled" "$row"
   fi
+}
+
+# _fm_composer_agy_idle_prompt_row: 0 when the bottom of <plain-screen> is
+# agy's idle composer, setting FM_COMPOSER_AGY_PROMPT_ROW to the zero-based
+# row of its prompt. The shape is three rows ending the screen: a row holding
+# only `>`, a solid rule directly below it, and agy's pinned `? for shortcuts`
+# status row directly below that as the last non-blank row (verified on agy
+# 1.2.0, docs/verification/agy.md). The footer must be last so a stale agy
+# frame above a shell that replaced it never matches; `esc to cancel` there
+# is a running turn, and any text after `>` is a draft. Consulted only in
+# agy's scope (see AGY'S BORDERLESS COMPOSER in the header).
+_fm_composer_agy_idle_prompt_row() {  # <plain-screen>
+  local line trimmed n=0 last=-1 footer rule prompt
+  local -a rows
+  FM_COMPOSER_AGY_PROMPT_ROW=-1
+  while IFS= read -r line || [ -n "$line" ]; do
+    rows[n]=$line
+    trimmed=$line
+    fm_composer_normalize_trim_var trimmed
+    [ -z "$trimmed" ] || last=$n
+    n=$((n + 1))
+  done <<EOF
+$1
+EOF
+  [ "$last" -ge 2 ] || return 1
+  footer=${rows[last]}
+  fm_composer_normalize_trim_var footer
+  case "$footer" in
+    '? for shortcuts'|'? for shortcuts '*) ;;
+    *) return 1 ;;
+  esac
+  rule=${rows[last - 1]}
+  fm_composer_normalize_trim_var rule
+  _fm_composer_pi_separator_row "$rule" || return 1
+  prompt=${rows[last - 2]}
+  fm_composer_normalize_trim_var prompt
+  [ "$prompt" = '>' ] || return 1
+  FM_COMPOSER_AGY_PROMPT_ROW=$((last - 2))
+}
+
+# _fm_composer_agy_identity_allows: 0 unless a supplied native identity
+# disproves an idle agy. No identity (a backend without the probe, or one
+# that has not run it) leaves the shape proof standing; an identity naming
+# another agent, a non-idle agy, or an absent probe result vetoes it.
+_fm_composer_agy_identity_allows() {  # <has-identity> <identity>
+  [ "$1" = 1 ] && [ -n "$2" ] || return 0
+  [ "$2" != probe-absent ] || return 1
+  [ "${2%%$'\t'*}" = agy ] || return 1
+  case "${2#*$'\t'}" in
+    idle|done) return 0 ;;
+  esac
+  return 1
 }
 
 # The pi separated-shape verdict: identity + structure conjunction (herdr's
