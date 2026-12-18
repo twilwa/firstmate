@@ -280,6 +280,53 @@ test_doorbell_rejects_terminal_controls() {
   pass "inbox: terminal-control inbox names are rejected without typing"
 }
 
+# A failed ring names its cause: the backend's own refusal on stderr, with its
+# error prefix dropped, or the ring's own reason when it never reached the
+# backend. The ring still refuses with 2 and types nothing.
+test_ring_failure_names_its_cause() {
+  local dir state rec out
+  dir="$TMP_ROOT/ring-reason"
+  state="$dir/state"
+  mkdir -p "$state"
+  rec=$(inbox_lib "$state" fm_task_inbox_write "$state" t1 "please continue")
+  out=$(FM_STATE_OVERRIDE="$state" bash -c '
+    . "$1"
+    fm_backend_agent_state() { printf alive; }
+    fm_backend_composer_state() { printf unknown; }
+    fm_backend_send_text_submit() {
+      echo "error: nothing typed into $2: composer state unknown - no Claude composer shape was recognised" >&2
+      printf send-failed
+    }
+    rc=0
+    fm_task_inbox_ring herdr default:w1:p2 "$2" fm-t1 || rc=$?
+    printf "%s|%s" "$rc" "$FM_TASK_INBOX_RING_REASON"
+  ' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec")
+  [ "$out" = "2|nothing typed into default:w1:p2: composer state unknown - no Claude composer shape was recognised" ] \
+    || fail "a backend refusal should return 2 and carry its stderr cause, got '$out'"
+  out=$(FM_STATE_OVERRIDE="$state" bash -c '
+    . "$1"
+    fm_backend_agent_state() { printf alive; }
+    fm_backend_composer_state() { printf unknown; }
+    fm_backend_send_text_submit() { printf send-failed; }
+    rc=0
+    fm_task_inbox_ring herdr default:w1:p2 "$2" fm-t1 || rc=$?
+    printf "%s|%s" "$rc" "$FM_TASK_INBOX_RING_REASON"
+  ' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec")
+  [ "$out" = "2|the backend reported send-failed with no cause printed" ] \
+    || fail "a silent send-failed should still name itself, got '$out'"
+  out=$(FM_STATE_OVERRIDE="$state" bash -c '
+    . "$1"
+    fm_backend_agent_state() { printf alive; }
+    fm_backend_composer_state() { printf empty; }
+    fm_backend_send_text_submit() { printf empty; }
+    rc=0
+    fm_task_inbox_ring herdr default:w1:p2 "$2" fm-t1 || rc=$?
+    printf "%s|%s" "$rc" "$FM_TASK_INBOX_RING_REASON"
+  ' _ "$ROOT/bin/fm-task-inbox-lib.sh" "$rec")
+  [ "$out" = "0|" ] || fail "a rung doorbell should carry no failure cause, got '$out'"
+  pass "inbox: a failed ring names the backend's refusal, or says it printed none"
+}
+
 # fm_task_inbox_ring against an hc terminal that refuses input because its
 # program's status is blocked: nothing is typed, the refusal is never forced,
 # and the distinct return code 4 keeps it from reading as rung.
@@ -1721,6 +1768,7 @@ test_doorbell_is_a_shell_noop
 test_doorbell_rejects_terminal_controls
 test_ring_skips_dead_agent
 test_ring_reports_a_blocked_refusal
+test_ring_failure_names_its_cause
 test_ring_submits_its_own_stuck_doorbell
 test_ring_stuck_doorbell_needs_native_and_recorded_busy
 test_idempotent_write_dedups_exact_body

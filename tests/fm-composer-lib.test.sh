@@ -187,9 +187,10 @@ test_devin_captured_idle_titled_composer() {
   assert_screen "derived Devin typed input" pending "$CAPS_STYLED" "$pending"
   pending=${screen/"$placeholder"/Ask Devin to build features, fix bugs, or work on your code}
   assert_screen "typed placeholder words are still pending" pending "$CAPS_STYLED" "$pending"
-  # The title exception belongs to Devin's glyph, not every bare composer.
-  screen=${screen//❭/❯}
-  assert_screen "non-Devin Unicode title remains unproven" unknown "$CAPS_STYLED" "$screen"
+  # The Unicode title belongs to Devin's glyph and Claude's
+  # (test_matrix_claude_titled_rule_any_title), not every bare composer.
+  screen=${screen//❭/›}
+  assert_screen "a Unicode title over another glyph remains unproven" unknown "$CAPS_STYLED" "$screen"
   pass "captured Devin titled idle is empty only with styling; plain hc stays unknown"
 }
 
@@ -272,6 +273,84 @@ test_matrix_claude_named_session_titled_rule() {
   assert_screen "titled pair over a blank row is not pi" unknown "$CAPS_STYLED" \
     "transcript"$'\n'"$titled"$'\n\n'"$rule"$'\n footer' '' "$pi_idle"
   pass "matrix: a named claude session's titled top rule proves its composer; pi stays unchanged"
+}
+
+# claude_titled_rule <width> <title> <title-columns>: Claude's titled composer
+# top rule at <width> columns, the title right-aligned as `───…─── <title> ─`.
+# The column count is given, not measured, because a non-ASCII title's
+# rendered width is the fixture's own fact.
+claude_titled_rule() {
+  local width=$1 title=$2 cols=$3 dashes='' i
+  for ((i = 0; i < width - cols - 3; i++)); do dashes+='─'; done
+  printf '%s %s ─' "$dashes" "$title"
+}
+
+test_matrix_claude_titled_rule_any_title() {
+  # A Claude session titled from its own first prompt and then branched draws
+  # `───…─── : Firstmate instruction waiting: … (Branch) ─` above its empty
+  # composer on Herdr: the title is cut short with U+2026. The ASCII-only title
+  # proof left that ellipsis as residue, so the idle composer read `unknown`,
+  # the pre-type payload proof read no composer, and every doorbell to the
+  # pane was refused before typing.
+  local rule entry title cols top idle typed out claude_idle
+  claude_idle=$(printf 'claude\tidle')
+  rule='────────────────────────────────────────────────────────────────────────────────'
+  for entry in \
+    '43|: Firstmate instruction waiting: … (Branch)' \
+    '66|: Firstmate instruction waiting: list "$FM_TASK_INBOX"/*… (Branch)' \
+    '37|✳ Fix: the (login) bug · "quoted" v2…' \
+    '26|Andrew • 2026-12-18 … done' \
+    "30|$(printf '\342\201\243')FIRSTMATE_OP: v1 launch-brief…"; do
+    cols=${entry%%|*}
+    title=${entry#*|}
+    top=$(claude_titled_rule 80 "$title" "$cols")
+    idle="transcript line"$'\n'"$top"$'\n'"❯$NBSP"$'\n'"$rule"$'\n  ⏵⏵ bypass permissions on (shift+tab to cycle)'
+    assert_screen "titled claude idle on herdr [$title]" empty "$CAPS_STYLED" "$idle" '' "$claude_idle"
+    assert_screen "titled claude idle on zellij [$title]" empty "$CAPS_STYLED_NOID" "$idle"
+    assert_screen "titled claude idle on cmux/orca [$title]" empty "$CAPS_PLAIN" "$idle"
+    # The seam that refused the doorbell: the payload proof's composer read.
+    out=$(fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$idle") \
+      || fail "titled claude idle [$title]: the composer read found no composer"
+    [ -z "$out" ] || fail "titled claude idle [$title]: the composer read should be empty, got '$out'"
+    out=$(LC_ALL=C fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$idle") \
+      || fail "titled claude idle [$title] under LC_ALL=C: the composer read found no composer"
+    [ -z "$out" ] || fail "titled claude idle [$title] under LC_ALL=C: should read empty, got '$out'"
+    # Typed text under the same rule is still typed text.
+    typed="transcript line"$'\n'"$top"$'\n'"❯ fix the login bug"$'\n'"$rule"
+    assert_screen "titled claude typed on herdr [$title]" pending "$CAPS_STYLED" "$typed" '' "$claude_idle"
+    assert_screen "titled claude typed on zellij [$title]" pending "$CAPS_STYLED_NOID" "$typed"
+    out=$(LC_ALL=C fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$typed")
+    [ "$out" = 'fix the login bug' ] \
+      || fail "titled claude typed [$title]: the composer read should return the draft, got '$out'"
+  done
+  # A double-width title renders two columns per character.
+  top=$(claude_titled_rule 80 '修复登录错误 (Branch)' 21)
+  assert_screen "titled claude idle with a wide title" empty "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$top"$'\n'"❯$NBSP"$'\n'"$rule"
+  # The proof is still structural. A rule too wide or too narrow for any
+  # rendering of its title, a title that does not close with ` ─`, a title
+  # over a blank row, and the same rule over another harness's glyph or read
+  # for another named harness stay unknown.
+  top=$(claude_titled_rule 80 ': Firstmate instruction waiting: … (Branch)' 43)
+  assert_screen "a non-ASCII titled rule narrower than any rendering" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$top"$'\n'"❯$NBSP"$'\n'"$rule────"
+  assert_screen "a non-ASCII titled rule wider than any rendering" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"──────$top"$'\n'"❯$NBSP"$'\n'"$rule"
+  assert_screen "a non-ASCII title that does not close the rule" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"${top% ─}──"$'\n'"❯$NBSP"$'\n'"$rule"
+  assert_screen "a non-ASCII titled rule over a blank row" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$top"$'\n\n'"$rule"
+  assert_screen "a non-ASCII titled rule over a codex glyph" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$top"$'\n'"› "$'\n'"$rule"
+  out=$(FM_COMPOSER_HARNESS=codex fm_composer_classify_screen "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$top"$'\n'"❯$NBSP"$'\n'"$rule")
+  [ "$out" = unknown ] || fail "a non-ASCII titled rule read for a named non-Claude harness should stay unknown, got '$out'"
+  # The ASCII title keeps its exact width proof.
+  assert_screen "an ASCII titled rule one column short" unknown "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$(claude_titled_rule 80 ': Firstmate instruction waiting: ... (Branch)' 46)"$'\n'"❯$NBSP"$'\n'"$rule"
+  assert_screen "an ASCII titled rule" empty "$CAPS_STYLED_NOID" \
+    "transcript line"$'\n'"$(claude_titled_rule 80 ': Firstmate instruction waiting: ... (Branch)' 45)"$'\n'"❯$NBSP"$'\n'"$rule"
+  pass "matrix: claude's titled top rule proves its composer whatever the title text, and typed or unproven shapes stay safe"
 }
 
 test_matrix_claude_arrow_statusline_footer() {
@@ -1292,7 +1371,8 @@ test_matrix_claude_titled_top_rule() {
   # is not that composer's top edge.
   short="${rule}${title}─"$'\n❯'"$NBSP"$'\n'"$bottom"
   assert_screen "mismatched titled rule width" unknown "$CAPS_STYLED_NOID" "$short"
-  # A non-ASCII title leaves residue and refuses rather than guessing width.
+  # A non-ASCII title must still fit its closing rule: this one is a column
+  # wider than any rendering of it (test_matrix_claude_titled_rule_any_title).
   nonascii="${rule}─── ✳ Firstmate operational input 179054604 ─"$'\n❯'"$NBSP"$'\n'"$bottom"
   assert_screen "non-ASCII titled rule" unknown "$CAPS_STYLED_NOID" "$nonascii"
   # The rule must open with the strict separator's dash run.
@@ -1818,6 +1898,7 @@ test_idle_placeholder_case_mode_is_explicit
 test_real_text_is_pending
 test_matrix_claude_bare_nbsp_row
 test_matrix_claude_named_session_titled_rule
+test_matrix_claude_titled_rule_any_title
 test_matrix_claude_arrow_statusline_footer
 test_composer_footer_demotion_needs_a_proven_pair
 test_composer_footer_zone_is_shape_independent

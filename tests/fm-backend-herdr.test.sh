@@ -5066,6 +5066,62 @@ test_send_text_submit_replays_literal_send_stderr() {
   pass "fm_backend_herdr_send_text_submit: a failed literal send reports send-failed and replays the transport's stderr"
 }
 
+# A Claude pane titled from its first prompt and then branched draws its title
+# into the rule above an empty composer, cut short with U+2026. The payload
+# proof read no composer there and refused every doorbell before typing.
+herdr_claude_titled_screen() {  # <composer-row>
+  local rule='────────────────────────────────────────────────────────────────────────────────'
+  printf '%s\n' 'transcript line' \
+    '────────────────────────────────── : Firstmate instruction waiting: … (Branch) ─' \
+    "$1" "$rule" '  ⏵⏵ bypass permissions on (shift+tab to cycle)'
+}
+
+test_send_text_submit_claude_titled_rule_composer_is_proven_and_submitted() {
+  local dir log resp fb out enter_count text
+  dir="$TMP_ROOT/submit-claude-titled-rule"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+  text='please continue'
+  herdr_submit_claude_prefix "$resp" "$text"
+  herdr_claude_titled_screen "$(printf '\xe2\x9d\xaf\xc2\xa0')" > "$resp/2.out"
+  herdr_claude_titled_screen "$(printf '\xe2\x9d\xaf\xc2\xa0%s' "$text")" > "$resp/4.out"
+  printf '{"result":{"agent":{"agent":"claude","agent_status":"idle"}}}\n' > "$resp/5.out"
+  printf '{"result":{"agent":{"agent_status":"working"}}}\n' > "$resp/7.out"
+  fb=$(make_herdr_fakebin "$dir")
+  out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
+    bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "$1" 3 0.01 0.01' "$ROOT" "$text" )
+  [ "$out" = empty ] || fail "an idle composer under a titled rule should be typed into and submitted, got '$out'"
+  assert_contains "$(cat "$log")" $'\x1f''pane'$'\x1f''send-text'$'\x1f''w1:p2'$'\x1f'"$text" "the text was not typed under the titled rule"
+  enter_count=$(grep -c $'\x1f''pane'$'\x1f''send-keys'$'\x1f''w1:p2'$'\x1f''enter' "$log")
+  [ "$enter_count" -eq 1 ] || fail "the proven payload should be submitted once, sent $enter_count Enter(s)"
+  pass "fm_backend_herdr_send_text_submit: an idle Claude composer under a titled rule with any title text is typed into and submitted"
+}
+
+# The pre-type refusal keeps refusing, and says which refusal it made on
+# stderr so a failed doorbell can name its cause.
+test_send_text_submit_claude_pretype_refusal_says_why() {
+  local dir log resp fb out err
+  for kind in unknown holds; do
+    dir="$TMP_ROOT/submit-claude-refusal-$kind"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+    err="$dir/stderr"
+    printf '{"result":{"agent":{"agent":"claude","agent_status":"idle"}}}\n' > "$resp/1.out"
+    case "$kind" in
+      unknown) printf '%s\n' 'transcript line' 'more transcript' > "$resp/2.out" ;;
+      holds) herdr_claude_titled_screen "$(printf '\xe2\x9d\xaf\xc2\xa0my own draft')" > "$resp/2.out" ;;
+    esac
+    fb=$(make_herdr_fakebin "$dir")
+    out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
+      bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "please continue" 3 0.01 0.01' "$ROOT" 2>"$err" )
+    [ "$out" = send-failed ] || fail "$kind: a refused Claude composer should report send-failed, got '$out'"
+    [ "$(grep -c $'\x1f''pane'$'\x1f''send-text' "$log")" -eq 0 ] || fail "$kind: nothing may be typed into a refused composer"
+    case "$kind" in
+      unknown) grep -F 'composer state unknown' "$err" >/dev/null \
+        || fail "an unrecognised composer refusal should say the composer state is unknown: $(cat "$err")" ;;
+      holds) grep -F 'already holds text' "$err" >/dev/null \
+        || fail "a draft-holding composer refusal should say it holds text: $(cat "$err")" ;;
+    esac
+  done
+  pass "fm_backend_herdr_send_text_submit: a refused Claude composer types nothing and names an unknown composer or a held draft"
+}
+
 # Regression coverage for the 2026-07-03 incident using the NEW mechanism: a
 # slash command's first Enter can close a completion popup and fill an
 # argument-hint placeholder WITHOUT submitting. In the idle-baseline path,
@@ -6992,6 +7048,8 @@ test_wait_for_working_treats_blocked_as_submit_active
 test_send_text_submit_detects_landed_send
 test_send_text_submit_detects_swallowed_enter
 test_send_text_submit_replays_literal_send_stderr
+test_send_text_submit_claude_titled_rule_composer_is_proven_and_submitted
+test_send_text_submit_claude_pretype_refusal_says_why
 test_send_text_submit_popup_autocomplete_requires_second_enter
 test_send_text_submit_refuses_confirming_enter_on_exit_picker
 test_blocked_submit_leaves_the_exit_picker_to_the_next_composer_read

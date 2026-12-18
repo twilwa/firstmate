@@ -77,6 +77,11 @@
 #                directly below its composer - omp's status row and
 #                braille-only animation rows (declared once below, next to
 #                the idle placeholders) - none of which is ever typed input.
+#                A bare glyph under a session-TITLED top rule, closed by a
+#                solid rule, is that rule's composer
+#                (_fm_composer_bare_rule_sandwich); over claude's `❯` the
+#                title may hold any text, proven by the rule's structure and
+#                width (_fm_composer_claude_titled_rule_row).
 #   left-bar   - opencode: rows prefixed by a heavy left bar `┃` with no
 #                closing border, holding the idle hint, blank rows, and a
 #                mode/model footer line.
@@ -1050,6 +1055,81 @@ _fm_composer_titled_rule_row() {  # <trimmed-row> <plain-rule-spaces>
     *[![:space:]]*) return 1 ;;
   esac
   [ "$spaces" = "$expected" ]
+}
+
+# Default-ignorable code points a renderer draws at zero columns, as UTF-8
+# byte sequences, built from octal escapes for the same reviewability reason
+# as FM_COMPOSER_UNICODE_SPACES. A title copied from a first prompt can carry
+# them: Firstmate's operational inputs open with U+2063.
+#   U+200B..U+200F ZERO WIDTH SPACE..RIGHT-TO-LEFT MARK
+#   U+2060..U+2064 WORD JOINER..INVISIBLE PLUS
+#   U+FE0E U+FE0F  VARIATION SELECTORS 15 and 16
+#   U+FEFF         ZERO WIDTH NO-BREAK SPACE
+FM_COMPOSER_ZERO_WIDTH=()
+for _fm_composer_zw_octal in \
+  '\0342\0200\0213' '\0342\0200\0214' '\0342\0200\0215' '\0342\0200\0216' '\0342\0200\0217' \
+  '\0342\0201\0240' '\0342\0201\0241' '\0342\0201\0242' '\0342\0201\0243' '\0342\0201\0244' \
+  '\0357\0270\0216' '\0357\0270\0217' '\0357\0273\0277'; do
+  printf -v _fm_composer_zw_utf8 '%b' "$_fm_composer_zw_octal"
+  FM_COMPOSER_ZERO_WIDTH+=("$_fm_composer_zw_utf8")
+done
+unset -v _fm_composer_zw_octal _fm_composer_zw_utf8
+
+# _fm_composer_claude_titled_rule_row: 0 when a trimmed row is Claude's titled
+# composer rule whatever its title text, proven by structure rather than
+# words. Claude titles a session from its first prompt, cuts a long title
+# short with U+2026, and a branched session appends ` (Branch)`, so the title
+# can hold any character (live on Herdr: `───…─── : Firstmate instruction
+# waiting: … (Branch) ─`, which _fm_composer_titled_rule_row leaves as residue).
+# The structure: the strict separator's 8-column opening dash run, one space,
+# a title that does not start or end with a space, one space, and exactly the
+# one closing `─`. Width is still proven against <plain-rule-spaces>, in
+# byte-exact LC_ALL=C arithmetic: dashes and printable ASCII are one column
+# each, a zero-width code point (FM_COMPOSER_ZERO_WIDTH) is none, and any
+# other code point is one or two columns, so the closing rule's width must lie
+# between the row's narrowest and widest rendering. With no non-ASCII title
+# character that is exact equality. A control byte or an invalid UTF-8 lead
+# byte leaves residue and refuses.
+# Its one caller, _fm_composer_bare_rule_sandwich, consults it only over
+# Claude's `❯` glyph and only when FM_COMPOSER_HARNESS names no harness or
+# names claude, so every other harness keeps _fm_composer_titled_rule_row.
+_fm_composer_claude_titled_rule_row() {  # <trimmed-row> <plain-rule-spaces>
+  local row=$1 expected=$2 rest title zw cells fixed wide width
+  case "$row" in
+    ────────*) ;;
+    *) return 1 ;;
+  esac
+  rest=${row#────────}
+  while :; do
+    case "$rest" in
+      ─*) rest=${rest#─} ;;
+      *) break ;;
+    esac
+  done
+  case "$rest" in
+    ' '?*' ─') ;;
+    *) return 1 ;;
+  esac
+  title=${rest# }
+  title=${title% ─}
+  case "$title" in
+    ' '*|*' '|*─) return 1 ;;
+  esac
+  for zw in "${FM_COMPOSER_ZERO_WIDTH[@]}"; do
+    row=${row//"$zw"/}
+  done
+  cells=${row//─/ }
+  cells=$(printf '%s' "$cells" | LC_ALL=C sed 's/[!-~]/ /g' \
+    | LC_ALL=C tr -d '\200-\277' | LC_ALL=C tr '\300-\367' 'w')
+  case "$cells" in
+    *[!' 'w]*) return 1 ;;
+  esac
+  fixed=${cells//w/}
+  wide=${cells//' '/}
+  fixed=${#fixed}
+  wide=${#wide}
+  width=${#expected}
+  [ "$((fixed + wide))" -le "$width" ] && [ "$width" -le "$((fixed + 2 * wide))" ]
 }
 
 # Row-scan results are returned through FM_COMPOSER_SCAN_* globals (bash 3.2
@@ -2108,7 +2188,12 @@ _fm_composer_bare_rule_sandwich() {  # <plain-screen> <row>
   prompt=$(_fm_composer_screen_row "$row" "$plain")
   fm_composer_normalize_trim_var prompt
   case "$prompt" in '❭'|'❭ '*) above=${above//…/x} ;; esac
-  _fm_composer_titled_rule_row "$above" "${below//─/ }"
+  _fm_composer_titled_rule_row "$above" "${below//─/ }" && return 0
+  # Claude's own titled rule may hold any title text
+  # (_fm_composer_claude_titled_rule_row).
+  case "$prompt" in '❯'|'❯ '*) ;; *) return 1 ;; esac
+  case "${FM_COMPOSER_HARNESS:-}" in ''|claude) ;; *) return 1 ;; esac
+  _fm_composer_claude_titled_rule_row "$above" "${below//─/ }"
 }
 
 _fm_composer_select_cursorless() {  # <plain-screen> <screen> <styled>
