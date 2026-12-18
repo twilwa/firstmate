@@ -1,0 +1,183 @@
+# Round 2 live lab: agy 1.6.0 / Pi 1.10.0 on hc 0.1.18, hc lab session fm-hclab-agyexit2-3396195-21912, FM_HOME lab /tmp/fm-lab.1YyxGn
+# BASE=9fd89fa1 bin/, HEAD=87c185bd
+
+## classify (real idle screens)
+BASE harness=agy t=t1 real idle agy composer=unknown
+BASE harness=pi  t=t2 real idle pi  composer=unknown
+BASE harness=claude t=t1 real idle agy composer=unknown
+HEAD harness=agy t=t1 real idle agy composer=empty
+HEAD harness=pi  t=t2 real idle pi  composer=empty
+HEAD harness=claude t=t1 real idle agy composer=unknown
+
+## adversarial: typed draft 'keep draft' in each composer
+--- agy screen tail
+> keep draft
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                                                                                                      Gemini Neon · high
+--- pi screen tail
+keep draft
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/projects/demo (main)
+$0.000 (sub) 0.0%/1.0M (auto)                                                                                                                                       (anthropic) claude-opus-5-5 • medium
+HEAD harness=agy draft composer=unknown
+HEAD harness=pi draft composer=pending
+=== fm-control.sh labagy1 exit (draft present)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+error: task labagy1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+=== fm-control.sh labpi1 exit (draft present)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+error: task labpi1's composer visibly holds pending text; refusing to type the /quit exit command because it would concatenate onto that text. Clear or submit the pending text, then retry 'exit'
+rc=1
+--- 'keep draft' rows still on screen after refusal (agy, pi):
+1
+1
+--- foreground after refusal: agy / pi
+
+## adversarial scope guard: real idle agy screen, task recorded as harness=claude
+--- agy screen tail
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                                       Gemini Neon · high
+=== fm-control.sh labagy1 exit (recorded harness=claude)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+error: task labagy1's composer state is 'unknown', not proven empty; refusing to type the /exit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+--- foreground still: agy
+
+## agy: busy turn -> interrupt -> exit
+native while busy: working
+--- busy screen tail
+esc to cancel                                                                                                                                                                         Gemini Neon · high
+[hc] incomplete: older output may be missing
+composer read while busy: unknown
+=== fm-control.sh labagy1 interrupt
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+interrupt-delivered labagy1 harness=agy backend=hc verified=agent-alive cancel=unconfirmed
+rc=0
+--- screen tail after interrupt
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                                       Gemini Neon · high
+[hc] incomplete: older output may be missing
+native: idle  composer read after interrupt: empty
+=== fm-control.sh labagy1 exit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+stopped labagy1 harness=agy backend=hc endpoint=fm-hclab-agyexit2-3396195-21912:t1 worktree=/tmp/fm-lab.1YyxGn/projects/demo
+rc=0
+foreground now: bash
+
+## Pi on hc (no cursor): relaunch over a live idle Pi, then exit the replacement
+--- pi screen tail before
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/projects/demo (main)
+$0.000 (sub) 0.0%/1.0M (auto)                                                                                                                                       (anthropic) claude-opus-5-5 • medium
+native: idle  composer=empty
+=== fm-control.sh labpi1 relaunch
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  2 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+error: task labpi1's recorded worktree '/tmp/fm-lab.1YyxGn/projects/demo' is the primary home or checkout (the recorded project repository's primary checkout), not an isolated task worktree; refusing to relaunch a worker there
+error: the replacement agent for labpi1 could not be launched on pi
+error: labpi1's agent was stopped but the replacement did not launch; no agent is running, and its work plus the recorded progress note are preserved at /tmp/fm-lab.1YyxGn/projects/demo
+rc=1
+foreground after relaunch: ["bash","/bin/bash",null]
+--- pi screen tail after relaunch
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/projects/demo (main)
+$0.000 (sub) 0.0%/1.0M (auto)                                                                                                                                       (anthropic) claude-opus-5-5 • medium
+user@host:/tmp/fm-lab.1YyxGn/projects/demo$
+composer after relaunch: unknown
+
+(fixture fix: first relaunch refused because the lab record pointed at the project's primary checkout; recorded worktree moved to a real git worktree /tmp/fm-lab.1YyxGn/wt and Pi restarted there)
+native: idle  fg=pi  composer=empty
+=== fm-control.sh labpi1 relaunch
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+error: the replacement agent for labpi1 did not come up within 90s (endpoint reads 'dead')
+error: labpi1 was relaunched on pi but no running agent could be confirmed; its work is preserved at /tmp/fm-lab.1YyxGn/wt
+rc=1
+foreground after relaunch: ["bash","/bin/bash",null]
+--- pi screen tail after relaunch
+mise use -g node@26.13.0
+mise ERROR Version: 2026.11.0 linux-x64 (2026-11-03)
+mise ERROR Run with --verbose or MISE_VERBOSE=1 for more information
+user@host:/tmp/fm-lab.1YyxGn/wt$
+composer after relaunch: unknown
+
+(env fix: the relaunched Pi hit 'mise ERROR No version is set for shim: node' because the worker shell inherited the hc lab's scratch XDG dirs; those were unset in the worker shell and Pi restarted)
+native: idle  fg=pi  composer=empty
+=== fm-control.sh labpi1 relaunch
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+relaunched labpi1 harness=pi from=pi model=default effort=default backend=hc endpoint=fm-hclab-agyexit2-3396195-21912:t2 worktree=/tmp/fm-lab.1YyxGn/wt
+rc=0
+foreground after relaunch: ["pi","pi","error"]
+--- pi screen tail after relaunch
+────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/wt (fm/labpi1)
+$0.000 (sub) 0.5%/1.0M (auto)                                                                                           
+[hc] incomplete: older output may be missing
+composer after relaunch: unknown
+
+## Pi on hc whose native state is 'error' (the relaunched worker's first turn failed)
+--- pi screen tail
+     at async file://~/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/chunk-SZMATOSV.js:3:37598
+     at async FileAuthStorageBackend.withLockAsync (file://~/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/dist/b
+     at async _AuthStorage.modify (file://~/.pi/agent/install/releases/1.10.0/node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/chun
+ If this looks like a pi bug, use /bug to send a report to the developers.
+─────────────────────────────────────────────────────
+─────────────────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/wt (fm/labpi1)
+$0.000 (sub) 0.5%/1.0M (auto)                                                                                                                                   
+[hc] incomplete: older output may be missing
+native: error  composer=unknown
+=== fm-control.sh labpi1 exit (native error, blank composer)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+error: task labpi1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+foreground now: pi
+=== fm-control.sh labpi1 interrupt (errored Pi)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+interrupt-delivered labpi1 harness=pi backend=hc verified=agent-alive cancel=unconfirmed
+rc=0
+native after interrupt: error  composer=unknown
+=== fm-control.sh labpi1 exit (after interrupt)
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+error: task labpi1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+foreground now: pi
+
+## Pi on hc: exit an idle Pi (manually /quit the errored one, restarted a fresh idle Pi in the same terminal)
+native: idle  fg=pi  composer=empty
+--- pi screen tail
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-lab.1YyxGn/wt (fm/labpi1)
+$0.000 (sub) 0.0%/1.0M (auto)                                                                                           
+=== fm-control.sh labpi1 exit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.1YyxGn
+stopped labpi1 harness=pi backend=hc endpoint=fm-hclab-agyexit2-3396195-21912:t2 worktree=/tmp/fm-lab.1YyxGn/wt
+rc=0
+foreground now: bash
+
+(first tmux attempt discarded: agy's trust-folder dialog was still on screen)
+
+## tmux backend (lab socket fm-lab): real idle agy, cursor-bearing backend
+--- screen tail
+>
+────────────────────────────────────────
+? for shortcuts                                                                                                         
+BASE tmux harness=agy composer=unknown
+BASE tmux harness=claude composer=unknown
+HEAD tmux harness=agy composer=empty
+HEAD tmux harness=claude composer=unknown

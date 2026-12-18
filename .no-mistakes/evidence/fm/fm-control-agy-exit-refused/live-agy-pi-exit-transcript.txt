@@ -1,0 +1,103 @@
+# Live lab transcript: agy 1.6.0 / Pi 1.10.0 on hc 0.1.18 (session fm-lab-agyexit), tmux lab socket, Herdr lab fm-lab-agyx-3221443-23939
+# BASE = 9fd89fa1 bin/, HEAD = 87c185bd
+
+## classify
+BASE harness-scope=agy terminal=t1 (real agy-1.6.0 idle) composer=unknown
+BASE harness-scope=pi terminal=t2 (real pi-1.10.0 idle) composer=unknown
+BASE harness-scope=claude terminal=t1 (real agy-1.6.0 idle) composer=unknown
+BASE harness-scope=claude terminal=t2 (real pi-1.10.0 idle) composer=unknown
+HEAD harness-scope=agy terminal=t1 (real agy-1.6.0 idle) composer=empty
+HEAD harness-scope=pi terminal=t2 (real pi-1.10.0 idle) composer=empty
+HEAD harness-scope=claude terminal=t1 (real agy-1.6.0 idle) composer=unknown
+HEAD harness-scope=claude terminal=t2 (real pi-1.10.0 idle) composer=empty
+
+## draft
+--- agy screen tail with draft
+────────────────────
+> keep draft
+────────────────────
+                                                            
+--- pi screen tail with draft
+────────────────────
+keep draft
+────────────────────
+/tmp/fm-lab.85aNtH
+$0.000 (sub) 0.0%/1.0M (auto)                               
+HEAD harness-scope=agy terminal=t1 with typed draft 'keep draft' composer=unknown
+HEAD harness-scope=pi terminal=t2 with typed draft 'keep draft' composer=pending
+
+## exit-draft
+=== HEAD exit labagy1 (draft present)
+error: task labagy1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+=== HEAD exit labpi1 (draft present)
+error: task labpi1's composer visibly holds pending text; refusing to type the /quit exit command because it would concatenate onto that text. Clear or submit the pending text, then retry 'exit'
+rc=1
+
+## exit-head
+=== HEAD exit labagy1 (idle, empty composer)
+error: exit-delivered labagy1 interrupt=not-needed exit-command=delivered agent-state=missing exit=unconfirmed; the agent did not stop within 30s
+rc=1
+=== HEAD exit labpi1 (idle, empty composer)
+error: exit-delivered labpi1 interrupt=not-needed exit-command=delivered agent-state=missing exit=unconfirmed; the agent did not stop within 30s
+rc=1
+
+## exit-scope-guard
+=== HEAD exit labagy1 recorded harness=claude over a real idle agy screen (scope guard)
+error: task labagy1's composer state is 'unknown', not proven empty; refusing to type the /exit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+
+## exit-head-shell
+=== HEAD exit labagy1 (real idle agent under bash in hc terminal)
+stopped labagy1 harness=agy backend=hc endpoint=fm-lab-agyexit:t3 worktree=/tmp/fm-lab.85aNtH/wt
+rc=0
+=== HEAD exit labpi1 (real idle agent under bash in hc terminal)
+stopped labpi1 harness=pi backend=hc endpoint=fm-lab-agyexit:t4 worktree=/tmp/fm-lab.85aNtH/wt
+rc=0
+
+## relaunch-pi
+=== HEAD relaunch labpi1 over a live idle Pi (hc, no cursor)
+warning: /tmp/fm-lab.85aNtH/data/labpi1/launch-brief.md records no ship branch; defaulting to legacy branch fm/labpi1
+warning: /tmp/fm-lab.85aNtH/data/labpi1/launch-brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+relaunched labpi1 harness=pi from=pi model=default effort=default backend=hc endpoint=fm-lab-agyexit:t4 worktree=/tmp/fm-lab.85aNtH/wt2
+rc=0
+
+## exit-pi-error
+=== HEAD exit labpi1 while hc reports Pi native state=error (auth failure), composer blank
+error: task labpi1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+
+## agy-busy
+=== HEAD exit labagy1 while agy is busy (esc to cancel footer) - expect refusal
+error: unexpected argument '--no-interrupt'
+
+composer read while busy: unknown
+
+## agy-interrupt-exit
+=== HEAD interrupt labagy1 (busy turn)
+interrupt-delivered labagy1 harness=agy backend=hc verified=agent-alive cancel=unconfirmed
+rc=0
+--- screen tail after interrupt
+  ⎿  Interrupted · What should Antigravity CLI do instead?
+──────────────────────────────
+>
+──────────────────────────────
+? for shortcuts                                                                           
+native: "idle"
+composer read after interrupt: empty
+=== HEAD exit labagy1 after interrupt
+stopped labagy1 harness=agy backend=hc endpoint=fm-lab-agyexit:t3 worktree=/tmp/fm-lab.85aNtH/wt
+rc=0
+fg now: bash
+
+## tmux-agy
+BASE tmux harness-scope=agy real idle agy-1.6.0 composer=unknown
+BASE tmux harness-scope=claude real idle agy-1.6.0 composer=unknown
+HEAD tmux harness-scope=agy real idle agy-1.6.0 composer=empty
+HEAD tmux harness-scope=claude real idle agy-1.6.0 composer=unknown
+
+## herdr-agy
+BASE herdr(lab fm-lab-agyx-3221443-23939) harness-scope=agy real idle agy-1.6.0 composer=unknown
+BASE herdr(lab fm-lab-agyx-3221443-23939) harness-scope=claude real idle agy-1.6.0 composer=unknown
+HEAD herdr(lab fm-lab-agyx-3221443-23939) harness-scope=agy real idle agy-1.6.0 composer=empty
+HEAD herdr(lab fm-lab-agyx-3221443-23939) harness-scope=claude real idle agy-1.6.0 composer=unknown
