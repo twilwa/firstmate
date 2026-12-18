@@ -1,0 +1,68 @@
+Ledger: /tmp/fm-pm-live.PJl4su/home/data/pr-review-ledger/github--twilwa--firstmate--157.json (disposable FM_HOME); forge: real GitHub via gh; PR #157 head=9348402e4c61d110ca2339232ae0ece0c825b288 merge=41b4fd73751283031a9f2c8402ae9dbf89822ded
+
+=== S1 later build that contains the merge (main after #158)
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-later.json   # running_sha=9fd89fa1add9a29e1d7a3d34aab2bf04ee834658
+post-merge: https://github.com/twilwa/firstmate/pull/157 head=9348402e4c61d110ca2339232ae0ece0c825b288 applicability=browser outcome=passed ready_for_qa=allowed
+exit=0 ledger_records: 0 -> 1
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+  gh api /repos/twilwa/firstmate/compare/41b4fd73751283031a9f2c8402ae9dbf89822ded...9fd89fa1add9a29e1d7a3d34aab2bf04ee834658
+recorded: {"outcome":"passed","merged_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"9fd89fa1add9a29e1d7a3d34aab2bf04ee834658","forge_merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ready_for_qa":"allowed","running_containment":{"relation":"ahead","merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"9fd89fa1add9a29e1d7a3d34aab2bf04ee834658","merge_base_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ahead_by":1,"source":"github-compare"},"running_contains_merged":"ABSENT"}
+
+$ fm-pr-review.sh ready-for-qa https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288
+ready-for-qa: https://github.com/twilwa/firstmate/pull/157 head=9348402e4c61d110ca2339232ae0ece0c825b288 applicability=browser outcome=passed
+exit=0
+
+=== S2 running equals merge commit, with a forged running_containment supplied
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-equal.json   # running_sha=41b4fd73751283031a9f2c8402ae9dbf89822ded (supplied running_containment)
+post-merge: https://github.com/twilwa/firstmate/pull/157 head=9348402e4c61d110ca2339232ae0ece0c825b288 applicability=browser outcome=passed ready_for_qa=allowed
+exit=0 ledger_records: 1 -> 2
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+recorded: {"outcome":"passed","merged_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","forge_merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ready_for_qa":"allowed","running_containment":"ABSENT","running_contains_merged":"ABSENT"}
+
+=== S3 identical commit spelled in upper case
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-upper.json   # running_sha=41B4FD73751283031A9F2C8402AE9DBF89822DED
+post-merge: https://github.com/twilwa/firstmate/pull/157 head=9348402e4c61d110ca2339232ae0ece0c825b288 applicability=browser outcome=passed ready_for_qa=allowed
+exit=0 ledger_records: 2 -> 3
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+  gh api /repos/twilwa/firstmate/compare/41b4fd73751283031a9f2c8402ae9dbf89822ded...41B4FD73751283031A9F2C8402AE9DBF89822DED
+recorded: {"outcome":"passed","merged_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"41B4FD73751283031A9F2C8402AE9DBF89822DED","forge_merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ready_for_qa":"allowed","running_containment":{"relation":"identical","merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"41B4FD73751283031A9F2C8402AE9DBF89822DED","merge_base_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ahead_by":0,"source":"github-compare"},"running_contains_merged":"ABSENT"}
+
+=== S4 older build from before the merge (behind)
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-older.json   # running_sha=9344d219376c2255c0b2ff9ed01d52c15710df2a
+fm-pr-review: the forge does not prove that the running commit contains the merge commit
+exit=1 ledger_records: 3 -> 3
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+  gh api /repos/twilwa/firstmate/compare/41b4fd73751283031a9f2c8402ae9dbf89822ded...9344d219376c2255c0b2ff9ed01d52c15710df2a
+
+=== S5 diverged commit (PR branch head, squash-merged) with checker claim running_contains_merged=true
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-div.json   # running_sha=9348402e4c61d110ca2339232ae0ece0c825b288 running_contains_merged=true
+fm-pr-review: the forge does not prove that the running commit contains the merge commit
+exit=1 ledger_records: 3 -> 3
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+  gh api /repos/twilwa/firstmate/compare/41b4fd73751283031a9f2c8402ae9dbf89822ded...9348402e4c61d110ca2339232ae0ece0c825b288
+
+=== S6 commit the forge does not know, with checker claim
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-unk.json   # running_sha=ed472e048604a9a6ee7a03870e0bfe2644da2242 running_contains_merged=true
+gh: Not Found (HTTP 404)
+fm-pr-review: could not read the forge comparison of the merge commit with the running commit
+exit=1 ledger_records: 3 -> 3
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+  gh api /repos/twilwa/firstmate/compare/41b4fd73751283031a9f2c8402ae9dbf89822ded...ed472e048604a9a6ee7a03870e0bfe2644da2242
+
+=== S7 failed record on a mismatched SHA (unchanged rule)
+$ fm-pr-review.sh post-merge https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288 e-fail.json   # running_sha=9344d219376c2255c0b2ff9ed01d52c15710df2a
+post-merge: https://github.com/twilwa/firstmate/pull/157 head=9348402e4c61d110ca2339232ae0ece0c825b288 applicability=browser outcome=failed ready_for_qa=blocked
+exit=0 ledger_records: 3 -> 4
+forge calls:
+  gh api /repos/twilwa/firstmate/pulls/157
+recorded: {"outcome":"failed","merged_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","running_sha":"9344d219376c2255c0b2ff9ed01d52c15710df2a","forge_merge_sha":"41b4fd73751283031a9f2c8402ae9dbf89822ded","ready_for_qa":"blocked","running_containment":"ABSENT","running_contains_merged":"ABSENT"}
+
+$ fm-pr-review.sh ready-for-qa https://github.com/twilwa/firstmate/pull/157 9348402e4c61d110ca2339232ae0ece0c825b288   # after the failed record
+Ready for QA gate: post-merge smoke failed; owning bug: https://github.com/twilwa/firstmate/issues/1
+exit=1

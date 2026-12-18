@@ -1,0 +1,353 @@
+{
+  "schema": "firstmate-pr-review-ledger.v1",
+  "task": "task-live-157",
+  "url": "https://github.com/twilwa/firstmate/pull/157",
+  "current_head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+  "generations": [
+    {
+      "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+      "created_at": "2026-12-18T00:00:00Z",
+      "created_epoch": 8000,
+      "risk": {
+        "level": "low",
+        "reason": "small reversible docs/tests change: 1 files and 12 changed lines"
+      },
+      "not_before_epoch": 8600,
+      "next_checkpoint_epoch": null,
+      "retry_index": 0,
+      "checkpoints": [
+        {
+          "at": "2026-12-18T00:00:00Z",
+          "at_epoch": 8600,
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "pending_reviews": [],
+          "checks": [
+            {
+              "name": "ci",
+              "state": "SUCCESS",
+              "bucket": "pass",
+              "status": "COMPLETED",
+              "conclusion": "pass",
+              "required": true,
+              "url": "https://example.test/ci"
+            }
+          ],
+          "comment_ids": []
+        },
+        {
+          "at": "2026-12-18T00:00:00Z",
+          "at_epoch": 999999,
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "pending_reviews": [],
+          "checks": [
+            {
+              "name": "ci",
+              "state": "SUCCESS",
+              "bucket": "pass",
+              "status": "COMPLETED",
+              "conclusion": "pass",
+              "required": true,
+              "url": "https://example.test/ci"
+            }
+          ],
+          "comment_ids": []
+        },
+        {
+          "at": "2026-12-18T00:00:00Z",
+          "at_epoch": 999999,
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "pending_reviews": [],
+          "checks": [
+            {
+              "name": "ci",
+              "state": "SUCCESS",
+              "bucket": "pass",
+              "status": "COMPLETED",
+              "conclusion": "pass",
+              "required": true,
+              "url": "https://example.test/ci"
+            }
+          ],
+          "comment_ids": []
+        }
+      ],
+      "review_items": [],
+      "attestations": [],
+      "final_disposition": {
+        "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+        "evidence": "https://github.com/twilwa/firstmate/pull/157#issuecomment-109",
+        "posted_at": "2026-12-18T00:00:00Z",
+        "observed_in_latest_snapshot": true,
+        "state_digest": "{\"pending\":[],\"checks\":[{\"name\":\"ci\",\"state\":\"SUCCESS\",\"bucket\":\"pass\",\"url\":\"https://example.test/ci\",\"status\":\"COMPLETED\",\"conclusion\":\"pass\",\"required\":true}],\"attestations\":[],\"items\":[]}"
+      },
+      "merge_decision": {
+        "decision": "merge",
+        "reviewed_head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+        "verified_head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+        "verified_at": "2026-12-18T00:00:00Z",
+        "verified_epoch": 999999,
+        "allowed_red_check": null,
+        "allowed_red_checks": []
+      },
+      "post_merge_verifications": [
+        {
+          "schema": "firstmate-post-merge-verification.v1",
+          "applicability": "browser",
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "outcome": "passed",
+          "merged_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "running_sha": "9fd89fa1add9a29e1d7a3d34aab2bf04ee834658",
+          "running_url": "https://dev.example.test/",
+          "browser": {
+            "mode": "local",
+            "profile_scope": "task-live-157",
+            "fresh_profile": true,
+            "personal_cookies_imported": false,
+            "paid_browser_use": false,
+            "jev_cloud": false
+          },
+          "destructive_production_actions": false,
+          "journeys": [
+            {
+              "name": "open dashboard",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/j"
+            }
+          ],
+          "data_checks": [
+            {
+              "name": "row",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/d"
+            }
+          ],
+          "api_checks": [
+            {
+              "name": "api",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/a"
+            }
+          ],
+          "console_errors": [],
+          "network_errors": [],
+          "desktop": {
+            "checked": true,
+            "evidence": "https://evidence.example.test/desk"
+          },
+          "mobile": {
+            "relevant": true,
+            "checked": true,
+            "reason": "",
+            "evidence": "https://evidence.example.test/mob"
+          },
+          "screenshot_url": "https://evidence.example.test/s.png",
+          "posted_evidence_url": "https://github.com/twilwa/firstmate/pull/157#issuecomment-100",
+          "bug": null,
+          "running_containment": {
+            "relation": "ahead",
+            "merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+            "running_sha": "9fd89fa1add9a29e1d7a3d34aab2bf04ee834658",
+            "merge_base_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+            "ahead_by": 1,
+            "source": "github-compare"
+          },
+          "forge_merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "base_ref": "main",
+          "recorded_at": "2026-12-18T00:00:00Z",
+          "recorded_epoch": 1000,
+          "ready_for_qa": "allowed"
+        },
+        {
+          "schema": "firstmate-post-merge-verification.v1",
+          "applicability": "browser",
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "outcome": "passed",
+          "merged_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "running_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "running_url": "https://dev.example.test/",
+          "browser": {
+            "mode": "local",
+            "profile_scope": "task-live-157",
+            "fresh_profile": true,
+            "personal_cookies_imported": false,
+            "paid_browser_use": false,
+            "jev_cloud": false
+          },
+          "destructive_production_actions": false,
+          "journeys": [
+            {
+              "name": "open dashboard",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/j"
+            }
+          ],
+          "data_checks": [
+            {
+              "name": "row",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/d"
+            }
+          ],
+          "api_checks": [
+            {
+              "name": "api",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/a"
+            }
+          ],
+          "console_errors": [],
+          "network_errors": [],
+          "desktop": {
+            "checked": true,
+            "evidence": "https://evidence.example.test/desk"
+          },
+          "mobile": {
+            "relevant": true,
+            "checked": true,
+            "reason": "",
+            "evidence": "https://evidence.example.test/mob"
+          },
+          "screenshot_url": "https://evidence.example.test/s.png",
+          "posted_evidence_url": "https://github.com/twilwa/firstmate/pull/157#issuecomment-100",
+          "bug": null,
+          "forge_merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "base_ref": "main",
+          "recorded_at": "2026-12-18T00:00:00Z",
+          "recorded_epoch": 1000,
+          "ready_for_qa": "allowed"
+        },
+        {
+          "schema": "firstmate-post-merge-verification.v1",
+          "applicability": "browser",
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "outcome": "passed",
+          "merged_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "running_sha": "41B4FD73751283031A9F2C8402AE9DBF89822DED",
+          "running_url": "https://dev.example.test/",
+          "browser": {
+            "mode": "local",
+            "profile_scope": "task-live-157",
+            "fresh_profile": true,
+            "personal_cookies_imported": false,
+            "paid_browser_use": false,
+            "jev_cloud": false
+          },
+          "destructive_production_actions": false,
+          "journeys": [
+            {
+              "name": "open dashboard",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/j"
+            }
+          ],
+          "data_checks": [
+            {
+              "name": "row",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/d"
+            }
+          ],
+          "api_checks": [
+            {
+              "name": "api",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/a"
+            }
+          ],
+          "console_errors": [],
+          "network_errors": [],
+          "desktop": {
+            "checked": true,
+            "evidence": "https://evidence.example.test/desk"
+          },
+          "mobile": {
+            "relevant": true,
+            "checked": true,
+            "reason": "",
+            "evidence": "https://evidence.example.test/mob"
+          },
+          "screenshot_url": "https://evidence.example.test/s.png",
+          "posted_evidence_url": "https://github.com/twilwa/firstmate/pull/157#issuecomment-100",
+          "bug": null,
+          "running_containment": {
+            "relation": "identical",
+            "merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+            "running_sha": "41B4FD73751283031A9F2C8402AE9DBF89822DED",
+            "merge_base_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+            "ahead_by": 0,
+            "source": "github-compare"
+          },
+          "forge_merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "base_ref": "main",
+          "recorded_at": "2026-12-18T00:00:00Z",
+          "recorded_epoch": 1000,
+          "ready_for_qa": "allowed"
+        },
+        {
+          "schema": "firstmate-post-merge-verification.v1",
+          "applicability": "browser",
+          "head": "9348402e4c61d110ca2339232ae0ece0c825b288",
+          "outcome": "failed",
+          "merged_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "running_sha": "9344d219376c2255c0b2ff9ed01d52c15710df2a",
+          "running_url": "https://dev.example.test/",
+          "browser": {
+            "mode": "local",
+            "profile_scope": "task-live-157",
+            "fresh_profile": true,
+            "personal_cookies_imported": false,
+            "paid_browser_use": false,
+            "jev_cloud": false
+          },
+          "destructive_production_actions": false,
+          "journeys": [
+            {
+              "name": "open dashboard",
+              "result": "failed",
+              "evidence": "https://evidence.example.test/j"
+            }
+          ],
+          "data_checks": [
+            {
+              "name": "row",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/d"
+            }
+          ],
+          "api_checks": [
+            {
+              "name": "api",
+              "result": "passed",
+              "evidence": "https://evidence.example.test/a"
+            }
+          ],
+          "console_errors": [
+            "Uncaught error"
+          ],
+          "network_errors": [],
+          "desktop": {
+            "checked": true,
+            "evidence": "https://evidence.example.test/desk"
+          },
+          "mobile": {
+            "relevant": true,
+            "checked": true,
+            "reason": "",
+            "evidence": "https://evidence.example.test/mob"
+          },
+          "screenshot_url": "https://evidence.example.test/s.png",
+          "posted_evidence_url": "https://github.com/twilwa/firstmate/pull/157#issuecomment-100",
+          "bug": {
+            "url": "https://github.com/twilwa/firstmate/issues/1",
+            "action": "created"
+          },
+          "forge_merge_sha": "41b4fd73751283031a9f2c8402ae9dbf89822ded",
+          "base_ref": "main",
+          "recorded_at": "2026-12-18T00:00:00Z",
+          "recorded_epoch": 1000,
+          "ready_for_qa": "blocked"
+        }
+      ]
+    }
+  ]
+}
