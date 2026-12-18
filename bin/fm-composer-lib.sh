@@ -148,9 +148,8 @@
 # `? for shortcuts` status row as the last non-blank row
 # (_fm_composer_agy_idle_prompt_row). That whole conjunction is the proof; a
 # draft after `>`, the busy `esc to cancel` row, anything below the footer,
-# a cursor off the `>` row, or a supplied identity other than an idle agy
-# falls through to the rules below unchanged, so the same screen under any
-# other harness keeps the dead-shell `unknown`.
+# or a cursor off the `>` row falls through to the rules below unchanged, so
+# the same screen under any other harness keeps the dead-shell `unknown`.
 #
 # THE SAFETY RULE for glyphs: a bare shell prompt glyph (`>` `$` `%` `#`) -
 # what a pane shows once its agent has exited to a plain login shell - is a
@@ -2571,8 +2570,7 @@ EOF
   # BORDERLESS COMPOSER in the header); any other screen falls through to the
   # shared rules unchanged.
   if [ "${FM_COMPOSER_HARNESS:-}" = agy ] && _fm_composer_agy_idle_prompt_row "$plain" \
-     && { [ -z "$cy" ] || [ "$cy" = "$FM_COMPOSER_AGY_PROMPT_ROW" ]; } \
-     && _fm_composer_agy_identity_allows "$has_identity" "$identity"; then
+     && { [ -z "$cy" ] || [ "$cy" = "$FM_COMPOSER_AGY_PROMPT_ROW" ]; }; then
     printf 'empty'
     return 0
   fi
@@ -2805,20 +2803,6 @@ EOF
   fm_composer_normalize_trim_var prompt
   [ "$prompt" = '>' ] || return 1
   FM_COMPOSER_AGY_PROMPT_ROW=$((last - 2))
-}
-
-# _fm_composer_agy_identity_allows: 0 unless a supplied native identity
-# disproves an idle agy. No identity (a backend without the probe, or one
-# that has not run it) leaves the shape proof standing; an identity naming
-# another agent, a non-idle agy, or an absent probe result vetoes it.
-_fm_composer_agy_identity_allows() {  # <has-identity> <identity>
-  [ "$1" = 1 ] && [ -n "$2" ] || return 0
-  [ "$2" != probe-absent ] || return 1
-  [ "${2%%$'\t'*}" = agy ] || return 1
-  case "${2#*$'\t'}" in
-    idle|done) return 0 ;;
-  esac
-  return 1
 }
 
 # The pi separated-shape verdict: identity + structure conjunction (herdr's

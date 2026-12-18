@@ -1838,13 +1838,6 @@ test_matrix_agy_idle_composer_proven_only_for_agy() {
   # A cursor anchors the composer: only a cursor on the `>` row proves it.
   FM_COMPOSER_HARNESS=agy assert_screen "agy idle on tmux" empty "$CAPS_TMUX" "$idle" 1
   FM_COMPOSER_HARNESS=agy assert_screen "agy cursor off the prompt row" unknown "$CAPS_TMUX" "$idle" 3
-  # A native identity naming another agent, or a busy agy, vetoes the shape.
-  FM_COMPOSER_HARNESS=agy assert_screen "agy shape under a working agy identity" unknown \
-    "$CAPS_STYLED" "$framed" '' "$(printf 'agy\tworking')"
-  FM_COMPOSER_HARNESS=agy assert_screen "agy shape under a foreign identity" unknown \
-    "$CAPS_STYLED" "$framed" '' "$(printf 'claude\tidle')"
-  FM_COMPOSER_HARNESS=agy assert_screen "agy shape under an idle agy identity" empty \
-    "$CAPS_STYLED" "$framed" '' "$(printf 'agy\tidle')"
   # Every other scope keeps today's dead-shell verdict for the same screen.
   for h in '' claude grok pi; do
     FM_COMPOSER_HARNESS=$h assert_screen "agy-shaped screen, harness '${h:-none}'" unknown "$CAPS_PLAIN" "$idle"
