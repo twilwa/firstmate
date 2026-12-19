@@ -32,6 +32,15 @@ case "${1:-} ${2:-}" in
       printf '{"merged":false,"merge_commit_sha":null,"head":{"sha":"%s"}%s}\n' "$head" "$base_json"
     fi
     ;;
+  "api /repos/o/r/compare/"*)
+    [ -z "${FM_TEST_GH_LOG:-}" ] || printf '%s\n' "$*" >> "$FM_TEST_GH_LOG"
+    [ -n "${FM_TEST_COMPARE_STATUS:-}" ] || { printf 'unexpected gh call: %s\n' "$*" >&2; exit 91; }
+    [ "$FM_TEST_COMPARE_STATUS" != error ] || { printf 'gh: Not Found (HTTP 404)\n' >&2; exit 1; }
+    printf '{"status":"%s","ahead_by":%s,"behind_by":%s,"base_commit":{"sha":"cccccccccccccccccccccccccccccccccccccccc"},"merge_base_commit":{"sha":"%s"}}\n' \
+      "$FM_TEST_COMPARE_STATUS" "${FM_TEST_COMPARE_AHEAD_BY:-3}" \
+      "${FM_TEST_COMPARE_BEHIND_BY:-$(case "$FM_TEST_COMPARE_STATUS" in behind|diverged) echo 2 ;; *) echo 0 ;; esac)}" \
+      "${FM_TEST_COMPARE_MERGE_BASE:-cccccccccccccccccccccccccccccccccccccccc}"
+    ;;
   *) printf 'unexpected gh call: %s\n' "$*" >&2; exit 91 ;;
 esac
 SH
@@ -1090,6 +1099,77 @@ test_poll_scales_and_preserves_checkpoint_output() {
   pass "poll preserves ordered checkpoint output for 600 ledgers (${elapsed}s)"
 }
 
+test_post_merge_pass_accepts_running_commit_the_forge_proves_contains_the_merge() {
+  local evidence path log running=dddddddddddddddddddddddddddddddddddddddd
+  prepare_post_merge_ledger
+  path=$(ledger)
+  log="$TMP_ROOT/post-merge-contains.gh"
+  : > "$log"
+  evidence="$TMP_ROOT/post-merge-contains.json"
+  browser_evidence "$evidence" passed "$running" null
+  FM_TEST_GH_LOG="$log" FM_TEST_COMPARE_STATUS=ahead \
+    post_merge_review post-merge "$URL" "$HEAD_A" "$evidence" >/dev/null \
+    || fail 'a passing record on a later build that the forge proves contains the merge was refused'
+  assert_grep "api /repos/o/r/compare/$MERGED_SHA...$running" "$log" \
+    'post-merge did not ask the forge to compare the merge commit with the running commit'
+  [ "$(jq -r '.generations[-1].post_merge_verifications[-1].running_containment
+      | [.relation, .merge_sha, .running_sha, .merge_base_sha, .source] | join(" ")' "$path")" \
+    = "ahead $MERGED_SHA $running $MERGED_SHA github-compare" ] \
+    || fail 'the passing record did not keep the forge containment proof'
+  [ "$(jq -r '.generations[-1].post_merge_verifications[-1].ready_for_qa' "$path")" = allowed ] \
+    || fail 'a proven-containing passing record did not allow Ready for QA'
+  review ready-for-qa "$URL" "$HEAD_A" >/dev/null \
+    || fail 'a proven-containing passing record did not satisfy the Ready for QA gate'
+
+  browser_evidence "$evidence" passed "${MERGED_SHA^^}" null
+  FM_TEST_COMPARE_STATUS=identical FM_TEST_COMPARE_AHEAD_BY=0 \
+    post_merge_review post-merge "$URL" "$HEAD_A" "$evidence" >/dev/null \
+    || fail 'a passing record on a running commit the forge reports identical to the merge was refused'
+  [ "$(jq -r '.generations[-1].post_merge_verifications[-1].running_containment.relation' "$path")" = identical ] \
+    || fail 'an identical forge relation was not recorded as the containment proof'
+
+  : > "$log"
+  browser_evidence "$evidence" passed "$MERGED_SHA" null
+  jq '.running_containment={relation:"ahead",source:"checker"}' "$evidence" > "$evidence.tmp"
+  mv "$evidence.tmp" "$evidence"
+  FM_TEST_GH_LOG="$log" post_merge_review post-merge "$URL" "$HEAD_A" "$evidence" >/dev/null \
+    || fail 'a passing record whose running commit equals the merge commit was refused'
+  [ ! -s "$log" ] || fail 'an equal running commit still asked the forge for a containment proof'
+  [ "$(jq -r '.generations[-1].post_merge_verifications[-1].running_containment // "absent"' "$path")" = absent ] \
+    || fail 'an equal running commit kept a containment proof the forge never gave'
+  pass 'post-merge accepts a passing record whose running commit the forge proves contains the merge'
+}
+
+test_post_merge_pass_refuses_running_commit_the_forge_does_not_prove_contains_the_merge() {
+  local evidence claimed path case status running=dddddddddddddddddddddddddddddddddddddddd
+  prepare_post_merge_ledger
+  path=$(ledger)
+  evidence="$TMP_ROOT/post-merge-not-contained.json"
+  browser_evidence "$evidence" passed "$running" null
+  claimed="$TMP_ROOT/post-merge-claimed-contained.json"
+  jq '.running_contains_merged=true' "$evidence" > "$claimed"
+  for case in behind diverged error unproved-merge-base claimed-but-diverged claimed-without-forge; do
+    status=0
+    case "$case" in
+      behind|diverged|error)
+        FM_TEST_COMPARE_STATUS=$case post_merge_review post-merge "$URL" "$HEAD_A" "$evidence" \
+          >/dev/null 2>&1 || status=$? ;;
+      unproved-merge-base)
+        FM_TEST_COMPARE_STATUS=ahead FM_TEST_COMPARE_MERGE_BASE="$HEAD_B" \
+          post_merge_review post-merge "$URL" "$HEAD_A" "$evidence" >/dev/null 2>&1 || status=$? ;;
+      claimed-but-diverged)
+        FM_TEST_COMPARE_STATUS=diverged post_merge_review post-merge "$URL" "$HEAD_A" "$claimed" \
+          >/dev/null 2>&1 || status=$? ;;
+      claimed-without-forge)
+        post_merge_review post-merge "$URL" "$HEAD_A" "$claimed" >/dev/null 2>&1 || status=$? ;;
+    esac
+    [ "$status" -ne 0 ] || fail "a passing record whose running commit the forge did not prove contains the merge was accepted: $case"
+    [ "$(jq '.generations[-1].post_merge_verifications | length' "$path")" -eq 0 ] \
+      || fail "an unproved running commit was written to the ledger: $case"
+  done
+  pass 'post-merge refuses a passing record on a behind, diverged, unknown, or only checker-claimed running commit'
+}
+
 test_poll_scales_and_preserves_checkpoint_output
 test_pending_review_retries_and_every_review_surface_needs_disposition
 test_new_head_invalidates_old_checks_and_review_coverage
@@ -1119,3 +1199,5 @@ test_post_merge_validates_the_immutable_staged_evidence
 test_post_merge_browser_pass_requires_full_local_evidence
 test_post_merge_rejects_superficial_or_unsafe_browser_evidence
 test_failed_post_merge_smoke_requires_bug_and_blocks_ready_for_qa
+test_post_merge_pass_accepts_running_commit_the_forge_proves_contains_the_merge
+test_post_merge_pass_refuses_running_commit_the_forge_does_not_prove_contains_the_merge
