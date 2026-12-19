@@ -25,6 +25,12 @@ The four supervision-host scripts, `tests/fm-watch-triage-pause.test.sh`, `tests
 Replace them with fork timing-artifact maxima at the next refresh.
 Upstream later moved part of `tests/fm-captain-hold-lifecycle.test.sh` into `tests/fm-captain-hold-teardown.test.sh` (shared fixtures in `tests/captain-hold-helpers.sh`) and part of `tests/fm-watch-triage.test.sh` into `tests/fm-watch-triage-busy.test.sh`.
 Until fork CI measures the four files, their hints split the parent hints by upstream's provisional shares: the fork's measured 671795 ms for the captain-hold parent and the inherited upstream 592950 ms for the watch-triage parent, giving 374540 ms and 297254 ms for the captain-hold pair, 395300 ms and 197650 ms for the watch-triage pair.
+The `tests/fm-pr-merge.test.sh` cases run as five pool members on the shared fixture in `tests/pr-merge-helpers.sh`: `tests/fm-pr-merge.test.sh` (GitHub merge, outcome reads, merge queue, arguments, durable outcome reports, backlog gate, squash summary), `tests/fm-pr-merge-checks.test.sh` (required and red checks, their waivers, check-run supersession), `tests/fm-pr-merge-heads.test.sh` (base-modified recovery, behind-branch updates, expected head), `tests/fm-pr-merge-forges.test.sh` (GitLab and Forgejo), and `tests/fm-pr-merge-away.test.sh` (away posture).
+Until fork CI measures the five files, their hints split the parent's hints by each file's share of the parent's per-case time: the pool parent is the slowest completed contended sample, 1393885 ms in fork main run [49724005383](https://github.com/twilwa/firstmate/actions/runs/49724005383), and the serial parent is the table's 461524 ms.
+The shares, 24.2, 23.8, 18.4, 17.5, and 16.1 percent in the order above, come from the per-case output timestamps of the parent's serial CI lane in run [40796972623](https://github.com/twilwa/firstmate/actions/runs/40796972623); the 34 cases with no sample in that run are estimated from their merge-entrypoint calls at that run's mean time per call.
+`tests/fm-test-run.test.sh` now runs on a serial shard (see [Portable pool lane](#portable-pool-lane)), and its 938020 ms serial hint is provisional: its 340925 ms serial sample scaled by the growth of its contended pool sample from the proof's 537700 ms to the slowest completed 1479426 ms, in fork main run [50415628896](https://github.com/twilwa/firstmate/actions/runs/50415628896).
+Adding it moved the largest serial shard above the packing target, so the lane gained a fifteenth shard.
+Replace these six provisional hints with fork timing-artifact maxima at the next refresh.
 The native-Windows-only `tests/fm-pi-windows-shell-invocation.test.sh` retains its separate 5121 ms Git Bash measurement instead of a portable capability skip.
 
 The upstream additions retain their provisional local serial measurements until a fork CI refresh replaces them with Ubuntu timing-artifact maxima:
@@ -59,7 +65,9 @@ The coverage-guard test owns modeled real-hint headroom under that budget.
 The `portable-pool` lane is the complete proven-isolated set on one CI job,
 run by the production runner under `--jobs 4` bounded concurrency.
 The runner refuses `--lane portable-pool` with `--jobs` above `PORTABLE_POOL_WORKERS`, so the CI command cannot run the pool above the proven worker count.
-`tests/fm-captain-hold-lifecycle.test.sh` is isolated but runs on a serial shard, because under four-worker contention it used about 81 percent of the 1500-second per-file bound. The hosted 25-file proof measured the slowest pool member, `tests/fm-pr-merge.test.sh`, at 599407 ms, so every pool member keeps about 2.5x headroom or more under that bound at four workers.
+`tests/fm-captain-hold-lifecycle.test.sh` and `tests/fm-test-run.test.sh` are isolated but run on serial shards, because under four-worker contention they used about 81 percent and up to 99 percent of the 1500-second per-file bound.
+`tests/fm-test-run.test.sh` spends most of its time in a few cases that walk the whole runner, so a split would not spread its load evenly.
+Fork main runs [50415628896](https://github.com/twilwa/firstmate/actions/runs/50415628896) and [50443368946](https://github.com/twilwa/firstmate/actions/runs/50443368946) killed `tests/fm-pr-merge.test.sh` at that bound after 150 and 156 of its 170 cases, so those cases run as five pool members, none above about a quarter of the parent's time ([Verification inputs](#verification-inputs)).
 [`tests/fm-pi-primary-types.test.sh`](../tests/fm-pi-primary-types.test.sh) owns its typecheck dependencies independently of the lane's installed Pi runtime.
 [`bin/fm-test-run.sh`](../bin/fm-test-run.sh) holds the duration values in `portable_pool_weight_hints`, which schedule the pool's workers longest-first, and the worker bound in `PORTABLE_POOL_WORKERS`.
 Read the derived packing estimates with that runner's `--check-coverage`; its header and `--help` own the output fields and the selection-specific `--list-scheduled` weight rules.
@@ -69,7 +77,7 @@ The CI cap is the dedicated portable tier in [Timeouts](#timeouts) below.
 ### Pool budget guard
 
 `portable_pool_weight_hints` holds durations measured under four-worker contention, so the guard's makespan models the pool job's wall time rather than a serial floor.
-The original 25 values are the per-script `duration_ms` of the hosted four-worker proof run [40843566303](https://github.com/twilwa/firstmate/actions/runs/40843566303) ([fm-test-isolation-proof.md](fm-test-isolation-proof.md)).
+The original 25 values are the per-script `duration_ms` of the hosted four-worker proof run [40843566303](https://github.com/twilwa/firstmate/actions/runs/40843566303) ([fm-test-isolation-proof.md](fm-test-isolation-proof.md)); the five `tests/fm-pr-merge*.test.sh` values are the provisional splits [Verification inputs](#verification-inputs) describes.
 The added `tests/fm-park.test.sh` carries upstream's 70085 ms successful Ubuntu parallel-lane sample from run [42730709201](https://github.com/kunchenguid/firstmate/actions/runs/42730709201). Its four-worker isolation proof is recorded separately in `fm-test-isolation-proof.md`. That timing is not a fork four-worker pool measurement; refresh it from the pool's next successful CI artifacts.
 `--check-coverage` models the pool as the four-worker makespan of those hints, packed longest-first, and refuses a makespan above `PORTABLE_POOL_MAX_WEIGHT_MS` (`pool_budget_ms`, 1400000 ms).
 It also refuses the ceiling itself unless the 60-second setup allowance plus the ceiling plus the 1500-second per-file bound stays below the pool job timeout (`pool_timeout_min`), so any pool it accepts leaves a hung file room to fail by name.
@@ -181,7 +189,7 @@ No fast mode or paid runner provisioning is part of this layout.
 
 The longer-term performance objective remains a complete green run under fifteen minutes including start delay, but the four watch-triage members still sum to about 26 minutes of CI test time.
 The immediate packing target is the runner's modeled script budget, not a claim that more shards alone can make an indivisible script faster.
-The layout uses twenty-one long-lived Linux jobs (fourteen serial, one pool, Herdr, hc, four lint) plus macOS and the short timing aggregate and Full suite verdict jobs; insufficient shared account capacity can erase the packing gain.
+The layout uses twenty-two long-lived Linux jobs (fifteen serial, one pool, Herdr, hc, four lint) plus macOS and the short timing aggregate and Full suite verdict jobs; insufficient shared account capacity can erase the packing gain.
 Compare complete before/after runs, preserve cancelled and partial-run evidence, and measure a representative normal-run sample before claiming a P95 improvement.
 The workflow retains per-PR supersession and keeps only the newest of close main pushes' runs, without changing the compliance workflow's event semantics.
 

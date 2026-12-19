@@ -103,6 +103,9 @@ exclusion_reason() {
     fm-captain-hold-lifecycle.test.sh)
       printf '%s\n' 'isolated, but used about 81 percent of the 1500 s per-file bound under four-worker contention; keep on a serial shard'
       ;;
+    fm-test-run.test.sh)
+      printf '%s\n' 'isolated, but used up to 99 percent of the 1500 s per-file bound under four-worker contention; keep on a serial shard'
+      ;;
     fm-backend-tmux-smoke.test.sh)
       printf '%s\n' 'real tmux on a private socket; keep exclusive of default-server contention class'
       ;;
@@ -185,6 +188,10 @@ tests/fm-herdr-lab.test.sh
 tests/fm-lint.test.sh
 tests/fm-park.test.sh
 tests/fm-pi-primary-types.test.sh
+tests/fm-pr-merge-away.test.sh
+tests/fm-pr-merge-checks.test.sh
+tests/fm-pr-merge-forges.test.sh
+tests/fm-pr-merge-heads.test.sh
 tests/fm-pr-merge.test.sh
 tests/fm-review-diff.test.sh
 tests/fm-send-popup-settle.test.sh
@@ -193,7 +200,6 @@ tests/fm-send-strict.test.sh
 tests/fm-spawn-batch.test.sh
 tests/fm-supervision-instructions.test.sh
 tests/fm-t3-mcp.test.sh
-tests/fm-test-run.test.sh
 tests/fm-tmux-submit-busy.test.sh
 tests/fm-transition-lib.test.sh
 tests/fm-x-mode.test.sh
@@ -211,6 +217,7 @@ list_exclusions_for_report() {
   done <<'EOF'
 fm-test-isolation-proof.test.sh
 fm-captain-hold-lifecycle.test.sh
+fm-test-run.test.sh
 fm-backend-tmux-smoke.test.sh
 fm-backend.test.sh
 fm-spawn-dispatch-profile.test.sh
