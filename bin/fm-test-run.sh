@@ -225,8 +225,9 @@ PER_SCRIPT_TIMEOUT_SECS=0
 # serial script is tests/fm-remote-secondmate-lifecycle-e2e.test.sh at about
 # 559s under CI load (the hint table below records that loaded figure). 1500s
 # keeps every measured script under the bound with roughly 2.7x headroom over
-# the slowest loaded serial measurement, and the pool's slowest four-worker
-# contended hint (tests/fm-pr-merge.test.sh, about 599s) keeps about 2.5x.
+# the slowest loaded serial measurement. A pool member whose four-worker
+# contended CI samples approach the bound is split or moved to a serial shard
+# (docs/fm-test-portable-shards.md "Portable pool lane").
 # The portable CI jobs apply the same bound under a job cap sized to cover setup,
 # the lane's packing ceiling (PORTABLE_SERIAL_MAX_WEIGHT_MS for serial shards,
 # PORTABLE_POOL_MAX_WEIGHT_MS for the pool lane), and this bound
@@ -239,7 +240,7 @@ CHANGED_DEFAULT_TIMEOUT_SECS=1500
 
 # How many separate-runner shards the portable serial remainder splits into.
 # One owner: CI lane names carry this count and are refused when they disagree.
-PORTABLE_SERIAL_SHARDS=14
+PORTABLE_SERIAL_SHARDS=15
 
 # Worker bound of the portable-pool CI lane, matching the hosted-Linux
 # isolation proof recorded in docs/fm-test-isolation-proof.md. Raise it only
@@ -477,6 +478,7 @@ family_for_basename() {
       ;;
     fm-check-unregister.test.sh|fm-park.test.sh|fm-pipeline-spend.test.sh|fm-pr-check-security.test.sh|\
     fm-night-ledger.test.sh|fm-pr-follow.test.sh|fm-pr-health.test.sh|fm-pr-merge.test.sh|fm-pr-review.test.sh|fm-pr-reviewers.test.sh|fm-pr-state.test.sh|\
+    fm-pr-merge-away.test.sh|fm-pr-merge-checks.test.sh|fm-pr-merge-forges.test.sh|fm-pr-merge-heads.test.sh|\
     fm-review-diff.test.sh|fm-teardown.test.sh|fm-x-mode.test.sh)
       printf '%s\n' pr-forge
       ;;
@@ -602,6 +604,10 @@ tests/fm-herdr-lab.test.sh
 tests/fm-lint.test.sh
 tests/fm-park.test.sh
 tests/fm-pi-primary-types.test.sh
+tests/fm-pr-merge-away.test.sh
+tests/fm-pr-merge-checks.test.sh
+tests/fm-pr-merge-forges.test.sh
+tests/fm-pr-merge-heads.test.sh
 tests/fm-pr-merge.test.sh
 tests/fm-review-diff.test.sh
 tests/fm-send-popup-settle.test.sh
@@ -610,7 +616,6 @@ tests/fm-send-strict.test.sh
 tests/fm-spawn-batch.test.sh
 tests/fm-supervision-instructions.test.sh
 tests/fm-t3-mcp.test.sh
-tests/fm-test-run.test.sh
 tests/fm-tmux-submit-busy.test.sh
 tests/fm-transition-lib.test.sh
 tests/fm-x-mode.test.sh
@@ -638,7 +643,11 @@ tests/fm-herdr-lab.test.sh 21816
 tests/fm-lint.test.sh 419965
 tests/fm-park.test.sh 70085
 tests/fm-pi-primary-types.test.sh 31250
-tests/fm-pr-merge.test.sh 599407
+tests/fm-pr-merge-away.test.sh 224422
+tests/fm-pr-merge-checks.test.sh 332152
+tests/fm-pr-merge-forges.test.sh 244261
+tests/fm-pr-merge-heads.test.sh 256421
+tests/fm-pr-merge.test.sh 336632
 tests/fm-review-diff.test.sh 5999
 tests/fm-send-popup-settle.test.sh 7143
 tests/fm-send-settle.test.sh 2586
@@ -646,7 +655,6 @@ tests/fm-send-strict.test.sh 10583
 tests/fm-spawn-batch.test.sh 4051
 tests/fm-supervision-instructions.test.sh 1041
 tests/fm-t3-mcp.test.sh 38342
-tests/fm-test-run.test.sh 537700
 tests/fm-tmux-submit-busy.test.sh 3104
 tests/fm-transition-lib.test.sh 274
 tests/fm-x-mode.test.sh 53255
@@ -973,7 +981,11 @@ tests/fm-pr-check-security.test.sh 287375
 tests/fm-pr-follow-live-e2e.test.sh 10469
 tests/fm-pr-follow.test.sh 6252
 tests/fm-pr-health.test.sh 37185
-tests/fm-pr-merge.test.sh 461524
+tests/fm-pr-merge-away.test.sh 74308
+tests/fm-pr-merge-checks.test.sh 109978
+tests/fm-pr-merge-forges.test.sh 80877
+tests/fm-pr-merge-heads.test.sh 84903
+tests/fm-pr-merge.test.sh 111461
 tests/fm-pr-review.test.sh 15548
 tests/fm-pr-reviewers.test.sh 280
 tests/fm-pr-state-live-e2e.test.sh 77
@@ -1084,7 +1096,7 @@ tests/fm-test-fixture-cleanup.test.sh 2180
 tests/fm-test-fixtures.test.sh 9468
 tests/fm-test-isolation-proof.test.sh 3566
 tests/fm-test-linux.test.sh 1500
-tests/fm-test-run.test.sh 340925
+tests/fm-test-run.test.sh 938020
 tests/fm-test-tap-verify.test.sh 1000
 tests/fm-timeout-lib.test.sh 12436
 tests/fm-tmux-agent-liveness.test.sh 6639

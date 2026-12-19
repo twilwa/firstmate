@@ -35,7 +35,7 @@ The archived August run (`fm-isolation-1787273044622-10250`, `total=24 failed=0 
 
 ## Candidate set
 
-`tests/fm-captain-hold-lifecycle.test.sh` is isolated but stays on a serial shard: under four-worker contention it used about 81 percent of the 1500-second per-file bound, and `--list-exclusions` records why.
+`tests/fm-captain-hold-lifecycle.test.sh` and `tests/fm-test-run.test.sh` are isolated but stay on serial shards: under four-worker contention they used about 81 percent and up to 99 percent of the 1500-second per-file bound, and `--list-exclusions` records why.
 
 - `tests/fm-arm-pretool-check.test.sh`
 - `tests/fm-backend-herdr.test.sh`
@@ -51,6 +51,10 @@ The archived August run (`fm-isolation-1787273044622-10250`, `total=24 failed=0 
 - `tests/fm-lint.test.sh`
 - `tests/fm-park.test.sh`
 - `tests/fm-pi-primary-types.test.sh`
+- `tests/fm-pr-merge-away.test.sh`
+- `tests/fm-pr-merge-checks.test.sh`
+- `tests/fm-pr-merge-forges.test.sh`
+- `tests/fm-pr-merge-heads.test.sh`
 - `tests/fm-pr-merge.test.sh`
 - `tests/fm-review-diff.test.sh`
 - `tests/fm-send-popup-settle.test.sh`
@@ -59,7 +63,6 @@ The archived August run (`fm-isolation-1787273044622-10250`, `total=24 failed=0 
 - `tests/fm-spawn-batch.test.sh`
 - `tests/fm-supervision-instructions.test.sh`
 - `tests/fm-t3-mcp.test.sh`
-- `tests/fm-test-run.test.sh`
 - `tests/fm-tmux-submit-busy.test.sh`
 - `tests/fm-transition-lib.test.sh`
 - `tests/fm-x-mode.test.sh`
@@ -116,6 +119,13 @@ This measurement is upstream's, taken in [kunchenguid/firstmate](https://github.
 - Command (upstream): `bin/fm-test-isolation-proof.sh --jobs 4 --json <path>` on macOS arm64 with Bash 5.3 and tmux, run under `caffeinate -i`
 - Result (upstream): `FM_ISOLATION_SUMMARY total=27 failed=0 concurrency=4 duration_ms=1372646`
 - `tests/fm-park.test.sh` exit 0 (188248 ms).
+
+## 2026-12-19: pr-merge suite split, runner suite moved to a serial shard
+
+`tests/fm-pr-merge.test.sh` reached the 1500-second per-file bound in the pool, so its 170 proven cases now run as five files on the shared fixture in `tests/pr-merge-helpers.sh`: `tests/fm-pr-merge.test.sh`, `tests/fm-pr-merge-away.test.sh`, `tests/fm-pr-merge-checks.test.sh`, `tests/fm-pr-merge-forges.test.sh`, and `tests/fm-pr-merge-heads.test.sh`.
+The four new paths hold only cases this record already proved concurrently, unchanged; each file keeps every case's state under its own `fm_test_tmproot` root and forge mocks, so the files share no state with each other or with other members.
+No new concurrent proof archive was run for the split; the portable-pool CI lane runs the five files under the same four-worker bound.
+`tests/fm-test-run.test.sh` left the candidate set for a serial shard, as `--list-exclusions` records.
 
 ## Family concurrency proofs
 

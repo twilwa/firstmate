@@ -1077,8 +1077,9 @@ test_list_scheduled_proven_isolated_uses_pool_weights() {
   first=$("$RUNNER" --list-scheduled --proven-isolated | head -n 2 | paste -sd ' ' -) \
     || fail "--list-scheduled --proven-isolated failed"
   # The proven set shares the pool lane's hint table, so its schedule must lead
-  # with that table's heaviest members; serial hints would put fm-lint second.
-  [ "$first" = "tests/fm-pr-merge.test.sh tests/fm-test-run.test.sh" ] \
+  # with that table's heaviest members; serial hints would put
+  # fm-backend-t3code second.
+  [ "$first" = "tests/fm-lint.test.sh tests/fm-pr-merge.test.sh" ] \
     || fail "proven-isolated scheduling must order by pool hints, got $first"
   pass "proven-isolated scheduling orders by pool hints"
 }
@@ -1108,12 +1109,13 @@ test_list_scheduled_non_lane_selections_use_serial_weights() {
   for script in "${scripts[@]}"; do
     printf '\n' >>"$repo/$script"
   done
-  # fm-lint outweighs fm-test-run serially, but not in the contended pool
-  # table, so this order holds only when pool hints are ignored.
+  # fm-captain-hold-lifecycle outweighs fm-lint serially, but fm-lint's
+  # contended pool hint outweighs both, so this order holds only when pool hints
+  # are ignored.
   printf '%s\n' \
+    tests/fm-test-run.test.sh \
     tests/fm-captain-hold-lifecycle.test.sh \
     tests/fm-lint.test.sh \
-    tests/fm-test-run.test.sh \
     tests/fm-kimi-harness.test.sh \
     tests/fm-muse-harness.test.sh \
     tests/fm-brief.test.sh \
