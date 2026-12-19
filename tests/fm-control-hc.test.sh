@@ -202,10 +202,13 @@ test_exit_passes_on_a_proven_idle_agy_or_pi_composer() {
 # under a blank composer between two rules.
 PI_RULE='──────────────────────────────────────────────────'
 PI_FOOTER='$0.000 (sub) 5.4%/272k (auto)'
-pi_error_screen() {  # idle|busy|draft
+pi_error_screen() {  # idle|busy|running|draft
   case "$1" in
     idle) printf '%s\n' 'Error: authentication refresh failed' "$PI_RULE" '' "$PI_RULE" "$PI_FOOTER" ;;
     busy) printf '%s\n' 'Working...' "$PI_RULE" '' "$PI_RULE" "$PI_FOOTER" ;;
+    # Pi's loader for a user `!command` it is still running: hc keeps the
+    # error state and the composer stays blank while the command runs.
+    running) printf '%s\n' 'Error: authentication refresh failed' "$PI_RULE" ' $ sleep 40' ' ⠧ Running... (escape to cancel)' "$PI_RULE" '' "$PI_RULE" "$PI_FOOTER" ;;
     draft) printf '%s\n' 'Error: authentication refresh failed' "$PI_RULE" 'keep this draft' "$PI_RULE" "$PI_FOOTER" ;;
   esac
 }
@@ -238,14 +241,15 @@ test_exit_stops_an_error_state_pi_only_on_two_idle_readings() {
   # Each refusal changes exactly one signal of the proceeding case, in the
   # first reading or only in the second.
   set_meta_harness "$id" pi
-  for reading in busy draft unreadable busy-later draft-later unreadable-later; do
+  for reading in busy running draft unreadable busy-later running-later draft-later unreadable-later; do
     rm -f "$D/read.exit" "$D/read.exit.next" "$D/screen.next"
     pi_error_terminal "$id" "$tag"
     pi_error_screen idle > "$D/screen"
     case "$reading" in
-      busy|draft) pi_error_screen "$reading" > "$D/screen" ;;
+      busy|running|draft) pi_error_screen "$reading" > "$D/screen" ;;
       unreadable) printf '1\n' > "$D/read.exit" ;;
       busy-later) pi_error_screen busy > "$D/screen.next" ;;
+      running-later) pi_error_screen running > "$D/screen.next" ;;
       draft-later) pi_error_screen draft > "$D/screen.next" ;;
       unreadable-later) printf '1\n' > "$D/read.exit.next" ;;
     esac

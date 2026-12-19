@@ -457,7 +457,9 @@ EOF
 # below - <capture>, or a fresh one when omitted, and a fresh `hc get`.
 # Succeeds only when the composer classifies `empty` through a live Pi
 # identity that hc reports in native `error` and whose own footer shows no
-# busy row.
+# busy row. Pi's cancellable loaders (`Running... (escape to cancel)` for a
+# user `!command`) are busy too, though the shared Pi busy pattern used by
+# delivery and steering knows only `Working...`.
 _fm_backend_hc_pi_error_reading() {  # <target> <expected-label> <caps> [capture]
   local cap identity
   if [ "$#" -ge 4 ]; then
@@ -468,6 +470,9 @@ _fm_backend_hc_pi_error_reading() {  # <target> <expected-label> <caps> [capture
   [ "$(fm_composer_classify_screen "$3" "$cap")" = need-identity ] || return 1
   identity=$(_fm_backend_hc_pi_identity "$1" "$cap" 2>/dev/null) || return 1
   [ "$identity" = "pi"$'\t'"idle"$'\t'"error" ] || return 1
+  case $(printf '%s\n' "$cap" | grep -v '^[[:space:]]*$' | tail -12) in
+    *'(escape to cancel)'*) return 1 ;;
+  esac
   [ "$(fm_composer_classify_screen "$3" "$cap" '' "${identity%$'\t'*}")" = empty ]
 }
 
