@@ -277,6 +277,10 @@ test_exit_stops_an_error_state_pi_only_on_two_idle_readings() {
 test_relaunch_recovers_an_error_state_pi_and_preserves_work() {
   local out rc=0 id="hcpierr-$$-$RANDOM" before launchdir tag
   seed_relaunch "$id" relaunch-pi-error
+  # The replacement launch resolves a Pi executable on PATH; the fake hc
+  # never runs it, so a stub keeps the case independent of an installed Pi.
+  printf '#!/usr/bin/env bash\nprintf "Options: --tui-mode\\n"\n' > "$FB/pi"
+  chmod +x "$FB/pi"
   tag=$(hometag_of)
   set_meta_harness "$id" pi
   pi_error_terminal "$id" "$tag"
