@@ -25,8 +25,8 @@ This record owns concurrent isolation evidence for the portable parallel candida
 
 Resource telemetry was sampled every five seconds across the whole runner during the proof (`resources.tsv` in the run's `fm-isolation-proof-jobs4` artifact).
 Peak RSS stayed near 5.0 GiB of the runner's 16 GiB, so four workers leave comfortable memory headroom; the CPU was the saturated resource, which is the intended trade.
-The heaviest members inflate under real contention, and the pool's production schedule starts them first, so the pool hints in `bin/fm-test-run.sh` are this run's contended durations, not serial samples ([fm-test-portable-shards.md](fm-test-portable-shards.md#pool-budget-guard)).
-The slowest member, `tests/fm-pr-merge.test.sh`, ran 599407 ms, so every pooled file keeps well over the roughly 1.6x headroom the unchanged 1500-second per-file bound was sized for: the worst is about 2.5x.
+The heaviest members inflate under real contention, and the pool's production schedule starts them first, so the pool hints in `bin/fm-test-run.sh` are contended durations, not serial samples: this run supplied the original hints, and the current values come from fork CI pool artifacts ([fm-test-portable-shards.md](fm-test-portable-shards.md#pool-budget-guard)).
+The slowest member, `tests/fm-pr-merge.test.sh`, ran 599407 ms, so in this run every pooled file kept well over the roughly 1.6x headroom the unchanged 1500-second per-file bound was sized for: the worst is about 2.5x.
 The JSON artifact's `fm_test_run_jobs_enabled` reads `false` because that flag describes family-pool admission; the portable pool's admission is the CI lane's own proven worker bound in `bin/fm-test-run.sh`.
 
 The same run's two-worker control (`--jobs 2`) also completed clean at 25 candidates, 0 failures, 1149894 ms, peak RSS 3947092 KiB, mean CPU 67%: the makespan is bounded by the heaviest member under contention, so four workers is the right production bound.
