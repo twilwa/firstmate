@@ -1828,14 +1828,6 @@ tests/fm-backend-herdr.test.sh
 
 These three are before-and-after regressions: each fails against the previous classifier and passes against this one.
 
-#### Under Claude's session-titled rule
-
-Not verified live.
-A named Claude session titles its composer's top rule (`──…── demo-titled ─`), and a titled rule opens no separator pair, so no envelope is glyph-proven above the marked popup row.
-`_fm_composer_bare_is_popup_selection` therefore takes, when no envelope was proven, Claude's `❯` row standing in its own titled rules (`_fm_composer_titled_glyph_row`, the proof `_fm_composer_bare_rule_sandwich` gives an idle titled composer) as that envelope, in Claude's scope only, with every demotion condition above unchanged.
-The portable regressions in the same two test files reuse the real 2.1.291 captures with only their top rule rewritten into the titled shape at the same width, plus `exit-typed-titled-rule.ansi`, which composes a 119-column titled idle screen with a typed `/exit` and the `exit-typed` popup rows.
-`tests/fm-herdr-submit-confirm-live-e2e.test.sh` has no named-session leg, so this case needs a live refresh when one is added.
-
 ```text
 ok - fm_composer_extract_selected_content: Claude 2.1.291's marked popup row is not read as the composer
 ok - fm_backend_herdr_composer_content: Claude 2.1.291's marked popup row is not read as the typed command
@@ -1865,6 +1857,14 @@ ok - live Herdr submit confirm: Claude Code (2.1.291 (Claude Code)) on herdr 0.8
 The real control and steer paths, run by hand against Claude Code 2.1.291 in the lab with a scratch home whose task record names the pane, answered as follows.
 `bin/fm-control.sh <id> exit` answered `error: the exit command could not be sent to task <id> on herdr` before the change and `stopped <id> harness=claude backend=herdr ...` after it.
 `bin/fm-send.sh <id> /context` answered `error: text not sent to <endpoint> (herdr send failed; ...)` with exit 1 before the change, and exit 0 after it with Claude's `/context` output rendered.
+
+#### Under Claude's session-titled rule
+
+Not verified live.
+A named Claude session titles its composer's top rule (`──…── demo-titled ─`), and a titled rule opens no separator pair, so no envelope is glyph-proven above the marked popup row.
+`_fm_composer_bare_is_popup_selection` therefore takes, when no envelope was proven, Claude's `❯` row standing in its own titled rules (`_fm_composer_titled_glyph_row`, the proof `_fm_composer_bare_rule_sandwich` gives an idle titled composer) as that envelope, in Claude's scope only, with every demotion condition above unchanged.
+The portable regressions in `tests/fm-composer-lib.test.sh` and `tests/fm-backend-herdr.test.sh` reuse the real 2.1.291 captures with only their top rule rewritten into the titled shape at the same width, plus `exit-typed-titled-rule.ansi`, which composes a 119-column titled idle screen with a typed `/exit` and the `exit-typed` popup rows.
+`tests/fm-herdr-submit-confirm-live-e2e.test.sh` has no named-session leg, so this case needs a live refresh when one is added.
 
 ### Claude background-task exit picker
 
