@@ -512,6 +512,11 @@ make_primary_home() {  # <name>
 # marked hook.home-unnamed is a checkout that is its own home, as the main
 # home is: its session names no FM_HOME, so the hook runs with neither
 # FM_HOME nor FM_ROOT_OVERRIDE and resolves the home from its own location.
+# The session also answers two requests: sessionstart.go, holding a source, runs
+# the SessionStart hook beside whatever Stop hook is parked and leaves
+# sessionstart.out and sessionstart.rc, and reexec.go replaces the process image
+# in place, as Claude Code's /restart does: same pid and start time, another
+# command line.
 start_hook_session() {  # <home>
   local home=$1
   FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" \
@@ -524,11 +529,34 @@ start_hook_session() {  # <home>
       done
       hook_env=
       [ ! -e "$FM_HOME/hook.home-unnamed" ] || hook_env="-u FM_HOME -u FM_ROOT_OVERRIDE"
+      # $$ is the session itself, also across its re-exec.
+      while [ "${1:-}" != re-executed ] && [ ! -e "$FM_HOME/session.stop" ] && [ -d "$FM_HOME" ] \
+        && kill -0 "$$" 2>/dev/null && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do
+        if [ -s "$FM_HOME/sessionstart.go" ]; then
+          printf "{\"session_id\":\"sess-host-hook\",\"hook_event_name\":\"SessionStart\",\"source\":\"%s\"}\n" "$(cat "$FM_HOME/sessionstart.go")" > "$FM_HOME/sessionstart.stdin"
+          rm -f "$FM_HOME/sessionstart.go"
+          env $hook_env "$FM_HOME/bin/fm-sessionstart-run.sh" < "$FM_HOME/sessionstart.stdin" > "$FM_HOME/sessionstart.out" 2>&1
+          printf "%s\n" "$?" > "$FM_HOME/sessionstart.rc"
+        fi
+        sleep 0.1
+      done &
       while [ ! -e "$FM_HOME/session.stop" ] && [ -d "$FM_HOME" ] \
         && kill -0 "$FM_TEST_SUITE_PID" 2>/dev/null; do
+        if [ -e "$FM_HOME/reexec.go" ]; then
+          rm -f "$FM_HOME/reexec.go"
+          exec "$0" -c "$BASH_EXECUTION_STRING" "$0" re-executed
+        fi
         if [ -e "$FM_HOME/stop.go" ]; then
           rm -f "$FM_HOME/stop.go"
-          if [ -e "$FM_HOME/hook.own-group" ]; then
+          if [ -e "$FM_HOME/hook.detached" ]; then
+            # The session does not wait, so it can re-execute under a parked
+            # hook, which stays its child.
+            {
+              printf "{\"session_id\":\"sess-host-hook\",\"stop_hook_active\":false}\n" \
+                | env $hook_env "$FM_HOME/bin/fm-claude-stop-autoarm.sh" > "$FM_HOME/hook.out" 2> "$FM_HOME/hook.err"
+              printf "%s\n" "$?" > "$FM_HOME/hook.rc"
+            } &
+          elif [ -e "$FM_HOME/hook.own-group" ]; then
             # Claude owns the hook as a process group of its own and tears the
             # whole group down once the hook has exited.
             printf "{\"session_id\":\"sess-host-hook\",\"stop_hook_active\":false}\n" > "$FM_HOME/hook.stdin"
@@ -550,6 +578,37 @@ start_hook_session() {  # <home>
 }
 
 turn_end() { rm -f "$1/hook.rc"; : > "$1/stop.go"; }
+
+# Run the session's SessionStart hook for <source> and wait for it to finish.
+session_opens() {  # <home> <source>
+  rm -f "$1/sessionstart.rc"
+  printf '%s\n' "$2" > "$1/sessionstart.go.tmp"
+  mv -f "$1/sessionstart.go.tmp" "$1/sessionstart.go"
+  wait_until_deadline 90 test -s "$1/sessionstart.rc" || fail "the SessionStart hook never finished: $(cat "$1/sessionstart.out" 2>/dev/null)"
+  expect_code 0 "$(cat "$1/sessionstart.rc")" "the SessionStart hook must always exit 0"
+}
+
+# Re-execute the session in place, and prove it kept its pid and start time
+# while its full identity changed.
+reexec_session() {  # <home>
+  local home=$1 pid start identity
+  pid=$(cat "$home/state/.lock")
+  start=$(fm_fixture_pid_fact fm_pid_start_time "$pid")
+  identity=$(fm_fixture_pid_fact fm_pid_identity "$pid")
+  : > "$home/reexec.go"
+  wait_until 100 identity_changed "$pid" "$identity" || fail "fixture: the session never re-executed"
+  [ "$(cat "$home/state/.lock")" = "$pid" ] && [ "$(fm_fixture_pid_fact fm_pid_start_time "$pid")" = "$start" ] \
+    || fail "fixture: the re-executed session is not the same process"
+}
+
+identity_changed() {  # <pid> <previous identity>
+  local now
+  now=$(fm_fixture_pid_fact fm_pid_identity "$1") && [ -n "$now" ] && [ "$now" != "$2" ]
+}
+
+fm_fixture_pid_fact() {  # <wake-lib function> <pid>
+  bash -c '. "$1"; "$2" "$3"' _ "$ROOT/bin/fm-wake-lib.sh" "$1" "$2"
+}
 
 hook_exited() { [ -s "$1/hook.rc" ]; }
 

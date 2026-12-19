@@ -836,6 +836,339 @@ test_keeper_stands_down_when_the_session_ends() {
 }
 
 
+# Claude Code's /restart re-executes the primary in place and drops the pending
+# rewake: the same pid and start time, another command line, and no turn. The
+# keeper must still know its session, so a later close is replaced with no
+# primary turn at all, and the next turn end still takes over one cycle.
+test_keeper_outlives_an_in_place_re_exec_of_the_session() {
+  local home keeper watcher
+  home=$(make_primary_home hook-keep-reexec)
+  printf 'project=demo\nwindow=fm-other\nharness=claude\n' > "$home/state/other.meta"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "re-exec: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "re-exec: the first close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "re-exec"
+  keeper=$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)
+  [ -n "$keeper" ] || fail "fixture: the hand-back left no keeper"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  reexec_session "$home"
+  # No drain, acknowledgement, or turn follows the re-exec.
+  sleep 3
+  kill -0 "$keeper" 2>/dev/null || fail "re-exec: the keeper read the re-executed session as ended: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  printf 'working [at=%s]: another event\n' "$(date +%s)" >> "$home/state/other.status"
+  wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the successor never closed on the later event"
+  wait_until 300 watcher_live "$home" || fail "re-exec: a close after the re-exec left the home unwatched: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  assert_grep 'other.status' "$home/state/.wake-queue" "re-exec: the later event must stay queued for main"
+  turn_end "$home"
+  wait_until 250 host_owns_the_only_cycle "$home" || fail "re-exec: the next turn end did not take over exactly one cycle"
+  ! kill -0 "$keeper" 2>/dev/null || fail "re-exec: the keeper outlived the next park's take-over"
+  stop_home_processes "$home"
+  pass "host+hook: the keeper outlives an in-place re-exec and replaces a close without a primary turn"
+}
+
+
+# The usual order: /restart lands while the Stop hook is parked, and the close
+# arrives later, at a session that can no longer receive the rewake.
+test_restart_under_a_parked_hook_keeps_the_home_watched() {
+  local home watcher owner
+  home=$(make_primary_home hook-park-reexec)
+  printf 'project=demo\nwindow=fm-other\nharness=claude\n' > "$home/state/other.meta"
+  : > "$home/hook.detached"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 host_owns_the_only_cycle "$home" || fail "parked re-exec: the Stop hook never owned a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  reexec_session "$home"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "parked re-exec: the close never ended the parked hook: $(cat "$home/state/.supervision-host.log")"
+  assert_re '	pass-through	attended	main-only	signal:' "$home/state/.supervision-host.log" "fixture: the close was not a main-only pass-through"
+  assert_re '	keep	arm=[0-9]+	owner=[0-9]+' "$home/state/.supervision-host.log" "parked re-exec: the hand-back left no keeper"
+  owner=$(cut -f1 "$home/state/.supervision-handoff-owner" 2>/dev/null)
+  [ -n "$owner" ] || fail "parked re-exec: the hand-back published no keeper"
+  watcher_live "$home" || fail "parked re-exec: the hand-back left the home unwatched: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  printf 'working [at=%s]: another event\n' "$(date +%s)" >> "$home/state/other.status"
+  wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the successor never closed on the later event"
+  wait_until 300 watcher_live "$home" || fail "parked re-exec: a later close left the home unwatched: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  turn_end "$home"
+  wait_until 250 host_owns_the_only_cycle "$home" || fail "parked re-exec: the next turn end did not take over exactly one cycle"
+  stop_home_processes "$home"
+  pass "host+hook: a session re-executed under its parked hook stays watched through later closes without a turn"
+}
+
+
+# Kill the parked Stop hook and everything it runs, as a session that loses its
+# hooks does, leaving an open claim whose owner is gone and no watcher.
+kill_parked_hook() {  # <home>
+  local home=$1 watcher
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  kill -KILL -- "-$(cat "$home/hook.pgid")" 2>/dev/null || true
+  wait_until_deadline 30 hook_exited "$home" || fail "fixture: the killed hook never exited"
+  ! kill -0 "$watcher" 2>/dev/null || kill -KILL "$watcher" 2>/dev/null || true
+  wait_until 50 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the watcher survived its hook"
+  assert_re ' outcome=arming ' "$home/state/.claude-autoarm-epoch" "fixture: the dead hook's claim must still read as arming"
+}
+
+# A resume or reload in the process that already holds the lock used to stay
+# silent whatever had become of its supervision. It must restart a broken cycle
+# with no turn, replace that cycle's later closes, and leave exactly one cycle
+# to the next turn end.
+assert_session_open_rearms() {  # <resume|reload> <home-name> [re-exec]
+  local source=$1 home watcher
+  home=$(make_primary_home "$2")
+  : > "$home/hook.own-group"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "$2: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  kill_parked_hook "$home"
+  [ -z "${3:-}" ] || reexec_session "$home"
+  session_opens "$home" "$source"
+  watcher_live "$home" || fail "$2: a $source with a broken cycle left the home unwatched: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  assert_grep 'bin/fm-wake-drain.sh' "$home/sessionstart.out" "$2: the session must be told to drain what the gap queued"
+  assert_not_contains "$(cat "$home/sessionstart.out")" 'bin/fm-session-start.sh' "$2: the lock holder must not be asked to start the session again"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  append_status "$home" 'which export format?' needs-decision
+  wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the recovered cycle never closed on the event"
+  wait_until 300 watcher_live "$home" || fail "$2: the recovered cycle was not replaced after it closed: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  assert_grep 'demo.status' "$home/state/.wake-queue" "$2: the event must stay queued for main"
+  turn_end "$home"
+  wait_until 250 host_owns_the_only_cycle "$home" || fail "$2: the next turn end did not take over exactly one cycle"
+  stop_home_processes "$home"
+}
+
+test_resume_rearms_a_broken_cycle() {
+  assert_session_open_rearms resume hook-resume-rearm
+  assert_session_open_rearms reload hook-resume-rearm-reexec re-exec
+  pass "host+hook: a resume or reload that still holds the lock restarts a broken watcher cycle without a turn"
+}
+
+# The auto-arm micro-mutex is held only for a few ledger operations. A hold that
+# opens no claim and overlaps the recovery owner's first attempt must delay the
+# take-over, not abandon it. The hold's pid record is a FIFO, so its write
+# returns exactly when the owner reads it while contending, and the hold ends
+# right after.
+test_resume_rearms_through_a_brief_mutex_hold() {
+  local home lock holder hold
+  home=$(make_primary_home hook-resume-mutex)
+  : > "$home/hook.own-group"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "mutex: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  kill_parked_hook "$home"
+  lock="$home/state/.claude-autoarm.lock"
+  rm -rf "$lock"
+  sleep 120 &
+  holder=$!
+  mkdir "$lock"
+  mkfifo "$lock/pid"
+  { printf '%s\n' "$holder" > "$lock/pid"; rm -rf "$lock"; } &
+  hold=$!
+  session_opens "$home" resume
+  if kill -0 "$hold" 2>/dev/null; then
+    kill "$hold" "$holder" 2>/dev/null || true
+    fail "fixture: the recovery owner never contended for the held mutex: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  fi
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" "$hold" 2>/dev/null || true
+  watcher_live "$home" || fail "mutex: a brief mutex hold left the home unwatched: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  assert_grep 'it is running and kept again' "$home/sessionstart.out" "mutex: the session must be told the cycle was restarted"
+  stop_home_processes "$home"
+  pass "host+hook: a resume restarts a broken cycle through a brief hold of the auto-arm mutex"
+}
+
+# The park's own bound stops the watcher and rewakes main. When that rewake is
+# dropped nothing is left watching, with the claim finished rather than broken,
+# and the resume must restart the cycle without consuming the boundary record.
+test_resume_rearms_after_a_dropped_boundary_rewake() {
+  local home out
+  home=$(make_primary_home hook-resume-boundary)
+  FM_SUPERVISION_HOST_PARK_SECONDS=15 start_hook_session "$home"
+  turn_end "$home"
+  wait_until_deadline 90 hook_exited "$home" || fail "boundary: the park never ended: $(cat "$home/state/.supervision-host.log" 2>/dev/null)"
+  assert_re '	boundary	after [0-9]+s$' "$home/state/.supervision-host.log" "fixture: the park did not end at its bound"
+  ! watcher_live "$home" || fail "fixture: the boundary left a watcher running"
+  reexec_session "$home"
+  session_opens "$home" resume
+  watcher_live "$home" || fail "boundary: the resume left the home unwatched: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  out=$(main_drain "$home")
+  [ "$(printf '%s\n' "$out" | grep -c '^BOUNDARY PENDING (')" -eq 1 ] || fail "boundary: the owner's next drain must present the boundary once: $out"
+  assert_absent "$home/state/.supervision-boundary-pending" "boundary: the presented record must be removed"
+  stop_home_processes "$home"
+  pass "host+hook: a resume restarts the cycle a dropped boundary rewake left unwatched and keeps its record"
+}
+
+# An owner over a watcher that stopped beating is not healthy, but a second
+# cycle would not help: the watcher lock is held. The session is told instead.
+test_resume_reports_an_owned_watcher_that_stopped_beating() {
+  local home watcher arms
+  home=$(make_primary_home hook-resume-hung)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "hung: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "hung: the close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  arms=$(home_arms "$home")
+  kill -STOP "$watcher"
+  touch -t 202001010000 "$home/state/.last-watcher-beat"
+  session_opens "$home" resume
+  kill -CONT "$watcher"
+  assert_grep 'has stopped reporting' "$home/sessionstart.out" "hung: the session must be told its watcher stopped beating"
+  [ "$(home_arms "$home")" = "$arms" ] || fail "hung: the resume started a second arm"
+  stop_home_processes "$home"
+  pass "host+hook: a resume reports an owned watcher that stopped beating and starts no second cycle"
+}
+
+# A watcher whose arm and hook are gone is still beating but nothing would
+# replace it. The resume adopts that cycle instead of starting a second one,
+# and its next close is replaced.
+test_resume_adopts_a_watcher_nothing_owns() {
+  local home watcher
+  home=$(make_primary_home hook-resume-orphan)
+  : > "$home/hook.own-group"
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "orphan: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  local pid
+  for pid in $(ps -A -o pid= -o pgid= | awk -v group="$(cat "$home/hook.pgid")" -v keep="$watcher" '$2 == group && $1 != keep { print $1 }'); do
+    kill -KILL "$pid" 2>/dev/null || true
+  done
+  wait_until_deadline 30 hook_exited "$home" || fail "fixture: the killed hook never exited"
+  kill -0 "$watcher" 2>/dev/null || fail "fixture: the watcher did not outlive its arm"
+  session_opens "$home" resume
+  [ "$(cat "$home/state/.watch.lock/pid")" = "$watcher" ] || fail "orphan: the resume replaced a live watcher instead of adopting it"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the adopted cycle never closed on the event"
+  wait_until 300 watcher_live "$home" || fail "orphan: the adopted cycle was not replaced after it closed: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  stop_home_processes "$home"
+  pass "host+hook: a resume adopts a live watcher whose owner is gone and replaces its next close"
+}
+
+# A keeper that died leaves its arm running. The resume hands that arm to a new
+# keeper instead of starting another arm beside it.
+test_resume_adopts_the_arm_a_dead_keeper_left() {
+  local home keeper watcher arms
+  home=$(make_primary_home hook-resume-dead-keeper)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 watcher_live "$home" || fail "dead keeper: the Stop hook never started a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "dead keeper: the close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "dead keeper"
+  keeper=$(cut -f1 "$home/state/.supervision-handoff-owner")
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  kill -KILL "$keeper" 2>/dev/null || fail "fixture: the hand-back left no keeper"
+  wait_until 50 bash -c '! kill -0 "$1" 2>/dev/null' _ "$keeper" || fail "fixture: the keeper survived"
+  arms=$(home_arms "$home" | cut -d' ' -f1)
+  session_opens "$home" resume
+  [ "$(home_arms "$home" | cut -d' ' -f1)" = "$arms" ] && [ "$(cat "$home/state/.watch.lock/pid")" = "$watcher" ] \
+    || fail "dead keeper: the resume started another arm beside the one it should adopt: was $arms, now $(home_arms "$home")"
+  append_status "$home" 'and which locale?' needs-decision
+  wait_until 250 bash -c '! kill -0 "$1" 2>/dev/null' _ "$watcher" || fail "fixture: the adopted cycle never closed on the event"
+  wait_until 300 watcher_live "$home" || fail "dead keeper: the adopted arm was not replaced after it closed: $(cat "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  turn_end "$home"
+  wait_until 250 host_owns_the_only_cycle "$home" || fail "dead keeper: the next turn end did not take over exactly one cycle"
+  stop_home_processes "$home"
+  pass "host+hook: a resume hands a dead keeper's live arm to a new keeper without a second arm"
+}
+
+# An unwatched home stays unwatched when nothing needs watching or the away
+# daemon owns the watcher.
+test_resume_rearms_nothing_the_stop_hook_would_not() {
+  local home why
+  for why in idle afk; do
+    home=$(make_primary_home "hook-resume-$why")
+    case "$why" in
+      idle) rm -f "$home/state/demo.meta" ;;
+      afk) : > "$home/state/.afk" ;;
+    esac
+    start_hook_session "$home"
+    wait_until 50 test -s "$home/state/.lock" || fail "fixture: the session never took the lock"
+    session_opens "$home" resume
+    [ ! -s "$home/sessionstart.out" ] || fail "$why: the resume must stay silent: $(cat "$home/sessionstart.out")"
+    ! watcher_live "$home" || fail "$why: the resume armed a home the Stop hook would leave alone"
+    stop_home_processes "$home"
+  done
+  pass "host+hook: a resume arms nothing in an idle home or beside the away daemon"
+}
+
+# The recovery is Claude's alone: another harness re-arms through its own owner,
+# so its resume says nothing and arms nothing in the same unwatched home.
+test_resume_rearms_nothing_for_another_harness() {
+  local home
+  home=$(make_primary_home hook-resume-codex)
+  ln -s "$(command -v bash)" "$home/fakebin/codex"
+  # The session runs the hook itself: a forked helper would be another codex.
+  FM_HOME="$home" FM_ROOT_OVERRIDE="$home" FM_CREW_STATE_BIN="$home/fakebin/fm-crew-state.sh" \
+    PATH="$home/fakebin:$PATH" "$home/fakebin/codex" -c '
+      printf "%s\n" "$$" > "$FM_HOME/state/.lock"
+      "$FM_HOME/bin/fm-sessionstart-run.sh" --source resume < /dev/null > "$FM_HOME/sessionstart.out" 2>&1
+      printf "%s\n" "$?" > "$FM_HOME/sessionstart.rc"
+    '
+  expect_code 0 "$(cat "$home/sessionstart.rc")" "codex: the SessionStart hook must exit 0"
+  [ ! -s "$home/sessionstart.out" ] || fail "codex: the resume must stay silent: $(cat "$home/sessionstart.out")"
+  ! watcher_live "$home" || fail "codex: the resume armed another harness's home"
+  assert_absent "$home/state/.supervision-handoff.log" "codex: the resume started the Claude hand-back owner"
+  stop_home_processes "$home"
+  pass "host+hook: a resume arms nothing for another harness that holds the lock"
+}
+
+# Without the supervision host nothing would stop a keeper at the next turn
+# end, so the resume leaves one plain cycle and the next turn end attaches to it.
+test_resume_rearms_one_plain_cycle_with_the_host_off() {
+  local home watcher
+  home=$(make_primary_home hook-resume-host-off)
+  rm -f "$home/config/supervision-host"
+  : > "$home/config/supervision-host-off"
+  start_hook_session "$home"
+  wait_until 50 test -s "$home/state/.lock" || fail "fixture: the session never took the lock"
+  session_opens "$home" resume
+  watcher_live "$home" || fail "host off: the resume left the home unwatched: $(cat "$home/sessionstart.out" "$home/state/.supervision-handoff.log" 2>/dev/null)"
+  wait_until 100 bash -c '[ ! -e "$1" ]' _ "$home/state/.supervision-handoff-owner" || fail "host off: a keeper stayed behind that no turn end would stop"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  session_opens "$home" resume
+  [ ! -s "$home/sessionstart.out" ] || fail "host off: a second resume over the live cycle must stay silent: $(cat "$home/sessionstart.out")"
+  turn_end "$home"
+  wait_until 150 bash -c 'grep -qs " outcome=arming " "$1"' _ "$home/state/.claude-autoarm-epoch" || fail "host off: the turn end never armed"
+  sleep 2
+  watcher_live "$home" || fail "host off: the turn end left no live watcher"
+  [ "$(cat "$home/state/.watch.lock/pid")" = "$watcher" ] || fail "host off: the turn end started a second watcher"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "host off: the recovered cycle's close never reached the Stop hook"
+  assert_rewoke_main "$home" "host off"
+  stop_home_processes "$home"
+  pass "host+hook: with the host off a resume restarts one plain cycle that the next turn end attaches to"
+}
+
+# A cycle that is owned, parked or kept, is left exactly as it was.
+test_resume_leaves_an_owned_cycle_alone() {
+  local home watcher keeper arms
+  home=$(make_primary_home hook-resume-owned)
+  start_hook_session "$home"
+  turn_end "$home"
+  wait_until 150 host_owns_the_only_cycle "$home" || fail "owned: the Stop hook never owned a watcher cycle: $(cat "$home/hook.err" 2>/dev/null)"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  session_opens "$home" resume
+  [ ! -s "$home/sessionstart.out" ] || fail "owned: a resume over a parked cycle must stay silent: $(cat "$home/sessionstart.out")"
+  host_owns_the_only_cycle "$home" && [ "$(cat "$home/state/.watch.lock/pid")" = "$watcher" ] \
+    || fail "owned: a resume disturbed the parked cycle"
+  append_status "$home" 'which export format?' needs-decision
+  wait_until_deadline 60 hook_exited "$home" || fail "owned: the close never reached the Stop hook: $(cat "$home/state/.supervision-host.log")"
+  assert_rewoke_main "$home" "owned"
+  watcher=$(cat "$home/state/.watch.lock/pid")
+  keeper=$(cat "$home/state/.supervision-handoff-owner")
+  arms=$(home_arms "$home")
+  session_opens "$home" reload
+  [ ! -s "$home/sessionstart.out" ] || fail "kept: a reload over a kept cycle must stay silent: $(cat "$home/sessionstart.out")"
+  [ "$(cat "$home/state/.watch.lock/pid")" = "$watcher" ] && [ "$(cat "$home/state/.supervision-handoff-owner")" = "$keeper" ] \
+    && [ "$(home_arms "$home")" = "$arms" ] || fail "kept: a reload disturbed the kept cycle"
+  stop_home_processes "$home"
+  pass "host+hook: a resume or reload leaves a parked or kept watcher cycle untouched and says nothing"
+}
+
+
 # The live loop (2026-10-07): the successor a main-only pass-through leaves
 # for main shared the Stop hook's process group, so Claude's teardown of that
 # group after the exit-2 rewake stopped it mid-turn. The stop published
@@ -1157,6 +1490,18 @@ fm_test_run \
   test_turn_end_racing_a_successor_replacement_leaves_one_cycle \
   test_keeper_stops_replacing_after_repeated_fast_closes \
   test_keeper_stands_down_when_the_session_ends \
+  test_keeper_outlives_an_in_place_re_exec_of_the_session \
+  test_restart_under_a_parked_hook_keeps_the_home_watched \
+  test_resume_rearms_a_broken_cycle \
+  test_resume_rearms_through_a_brief_mutex_hold \
+  test_resume_rearms_after_a_dropped_boundary_rewake \
+  test_resume_reports_an_owned_watcher_that_stopped_beating \
+  test_resume_adopts_a_watcher_nothing_owns \
+  test_resume_adopts_the_arm_a_dead_keeper_left \
+  test_resume_rearms_nothing_the_stop_hook_would_not \
+  test_resume_rearms_nothing_for_another_harness \
+  test_resume_rearms_one_plain_cycle_with_the_host_off \
+  test_resume_leaves_an_owned_cycle_alone \
   test_keeper_leaves_a_deliberately_stopped_cycle_stopped \
   test_keeper_replaces_an_arm_that_closed_on_a_wake_before_adoption \
   test_keeper_never_claims_an_arm_that_ended_without_a_wake \

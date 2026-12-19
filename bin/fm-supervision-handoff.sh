@@ -2,6 +2,7 @@
 # fm-supervision-handoff.sh <token> <predecessor-arm-pid>
 # fm-supervision-handoff.sh --keep <left-arm-pid>
 # fm-supervision-handoff.sh --sweep <predecessor-arm-pid>
+# fm-supervision-handoff.sh --recover <predecessor-arm-pid>
 # Private Claude host hand-back owner. It keeps the home watched between a host
 # hand-back and the next park, so a lost hand-back never leaves it unwatched.
 #
@@ -44,6 +45,21 @@
 # park's take-over, when this session no longer owns the home, away mode
 # begins, the opt-in is removed, or the home no longer runs the supervision host
 # on Claude; it never continues in keep mode.
+#
+# Recover mode (--recover, from bin/fm-claude-resume-rearm.sh at a resume or
+# reload session open): nothing owns this home's watcher cycle any more, so this
+# owner adopts the arm .supervision-host-left names while it still runs, or
+# starts one arm, which attaches to a watcher still beating, and records it
+# there, then continues in keep mode. It decides and publishes
+# itself under the auto-arm's owner lock, and leaves at once (exit reason
+# already-owned) when a claim is open or another owner is live. On a home that
+# opted out of the supervision host no later park would stop a keeper, so it
+# leaves after that one arm, as the Stop hook's own handling successor is left.
+#
+# The session: every mode pins the process that held the session lock when it
+# started. Claude Code's in-place /restart re-executes that process, which keeps
+# its pid and start time but changes its command line, so a changed command line
+# alone is still the same session while it names a harness.
 #
 # .supervision-handoff-owner records this process's pid and identity. The next
 # host stops it before taking over the arm recorded in .supervision-host-left.
@@ -91,6 +107,7 @@ PREDECESSOR=${2:-}
 case "$TOKEN" in
   --keep) MODE=keep; TOKEN= ;;
   --sweep) MODE=sweep; TOKEN= ;;
+  --recover) MODE=recover; TOKEN= ;;
 esac
 ARM=
 ARM_IDENTITY=
@@ -182,6 +199,7 @@ fm_session_lock_owned_by_self "$STATE" \
 SESSION=$(cat "$STATE/.lock" 2>/dev/null) || leave 1 "session-lock-unreadable"
 SESSION_ID=$(fm_pid_identity "$SESSION") && [ -n "$SESSION_ID" ] \
   || leave 1 "session-identity-unreadable session=$(printf '%s' "$SESSION" | tr -cd '0-9')"
+SESSION_START=$(fm_pid_start_time "$SESSION") || SESSION_START=
 LAUNCHED_AT=
 FAST=0
 PRED_IDENTITY=
@@ -198,12 +216,56 @@ publish_owner() {
   rm -f "$tmp"
   return 1
 }
-[ "$MODE" = keep ] || publish_owner || leave 1 "owner-unpublished"
 
+# Whether the current arm still runs as the process the record names, read in
+# the same identity form the host records (_fm_engine_identity).
+arm_alive() {
+  fm_pid_alive "$ARM" && [ "$(_fm_engine_identity "$ARM")" = "$ARM_IDENTITY" ]
+}
+
+case "$MODE" in
+  keep) ;;
+  recover)
+    # Serialized with the Stop hook's claim and with another session open, so
+    # two participants never both find the cycle unowned.
+    tries=0
+    while ! fm_lock_try_acquire "$STATE/.claude-autoarm.lock"; do
+      [ "$tries" -lt 20 ] || leave 1 "already-owned: the auto-arm ledger is busy"
+      sleep 0.02
+      tries=$((tries + 1))
+    done
+    if fm_claude_cycle_owned "$STATE" "$GRACE"; then
+      fm_lock_release "$STATE/.claude-autoarm.lock"
+      leave 0 "already-owned"
+    fi
+    publish_owner; published=$?
+    fm_lock_release "$STATE/.claude-autoarm.lock"
+    [ "$published" -eq 0 ] || leave 1 "owner-unpublished"
+    # A keeper that died leaves its arm running: keep that arm, since the next
+    # park takes a cycle over only from the arm that owns its watcher.
+    IFS="$(printf '\t')" read -r ARM ARM_IDENTITY 2>/dev/null < "$LEFT" || true
+    if fm_supervision_host_enabled "$CONFIG" claude && [ -n "$ARM_IDENTITY" ] && arm_alive \
+      && fm_watcher_healthy "$STATE" "$SCRIPT_DIR/fm-watch.sh" "$GRACE" "$FM_HOME"; then
+      ARM_RECORDED=1
+      READY_PRINTED=1
+      MODE=keep
+      printf 'watcher: attached pid=%s\n' "$FM_WATCHER_HEALTHY_PID"
+    else
+      ARM=
+      ARM_IDENTITY=
+    fi ;;
+  *) publish_owner || leave 1 "owner-unpublished" ;;
+esac
+
+# Whether the pinned session still holds the home (header, The session).
 session_owned() {
-  [ "$(cat "$STATE/.lock" 2>/dev/null)" = "$SESSION" ] \
-    && fm_pid_alive "$SESSION" \
-    && [ "$(fm_pid_identity "$SESSION" 2>/dev/null)" = "$SESSION_ID" ]
+  local identity
+  [ "$(cat "$STATE/.lock" 2>/dev/null)" = "$SESSION" ] && fm_pid_alive "$SESSION" || return 1
+  identity=$(fm_pid_identity "$SESSION" 2>/dev/null) && [ -n "$identity" ] || return 1
+  [ "$identity" != "$SESSION_ID" ] || return 0
+  [ -n "$SESSION_START" ] && [ "$(fm_pid_start_time "$SESSION" 2>/dev/null)" = "$SESSION_START" ] \
+    && fm_harness_pid_alive "$SESSION" || return 1
+  SESSION_ID=$identity
 }
 
 retry_delivery() {
@@ -289,7 +351,8 @@ closed_on_a_wake() {  # <arm-pid>
     reason=$(awk -F '\t' -v arm="arm_pid=$1" '$1 == arm { r = $0 } END { print r }' "$STATE/.watch-cycle-exits.log" 2>/dev/null \
       | tr '\t' '\n' | sed -n 's/^reason=//p')
     case "$reason" in
-      actionable-*) return 0 ;;
+      # An arm that attached to a running watcher records that cycle's wake so.
+      actionable-*|attached-delivered-wake) return 0 ;;
       '') ;;
       *) return 1 ;;
     esac
@@ -297,12 +360,6 @@ closed_on_a_wake() {  # <arm-pid>
     tries=$((tries + 1))
   done
   return 1
-}
-
-# Whether the current arm still runs as the process the record names, read in
-# the same identity form the host records (_fm_engine_identity).
-arm_alive() {
-  fm_pid_alive "$ARM" && [ "$(_fm_engine_identity "$ARM")" = "$ARM_IDENTITY" ]
 }
 
 if [ "$MODE" = keep ]; then
@@ -355,6 +412,10 @@ while owner_wanted; do
     if [ "$READY_PRINTED" -eq 0 ]; then
       grep -E -m1 '^watcher: (started|attached) pid=[0-9]+' "$OUT"
       READY_PRINTED=1
+    fi
+    if [ "$MODE" = recover ]; then
+      fm_supervision_host_enabled "$CONFIG" claude || leave 0 "host-off arm=$ARM"
+      MODE=keep
     fi
   fi
   while arm_alive; do

@@ -97,6 +97,23 @@ While supervision is still needed, or the [supervision host](supervision-host.md
 StopFailure-driven continuations are paced rather than dropped during persistent API errors; after waiting, the hook stands down silently if away mode appeared or neither supervision nor such a hand-back still needs main.
 The script header owns the storm-bound mechanics, [configuration](configuration.md#environment-variables) lists the cooldown override, and [StopFailure verification](verification/supervision.md#stopfailure-auto-arm) records the Herdr-hosted evidence and deterministic regression entry point.
 
+### Claude resume without a turn
+
+The Stop hook re-arms only when a turn ends.
+Claude Code's in-place `/restart` re-executes the primary under the same pid and start time and drops a pending rewake, so no turn follows and the Stop hook never fires.
+Whether `/restart` also fires a session-open hook is unverified, so the keeper below is the path that covers it.
+Two paths keep the home watched without one:
+
+- A hand-back keeper still recognizes its session after the re-exec, so it keeps replacing the cycle it holds ([successor keeping](supervision-host.md#successor-keeping)).
+- A `resume` or `reload` session open runs `bin/fm-claude-resume-rearm.sh`.
+  When that Claude session already holds the lock and nothing owns its watcher cycle any more, it restarts one cycle through the same keeper and adds one line to the session's context; an owned cycle is left untouched, and only one whose watcher has stopped reporting is mentioned.
+
+Both restore watching, not delivery: queued wakes wait for the session's next turn unless the [acknowledged hand-back](supervision-host.md#acknowledged-hand-back) is enabled.
+A hook that is still running when the session opens counts as owned, even though the re-executed session can no longer receive its rewake; its host leaves a keeper when its cycle closes on an event for main.
+A park that ends at its own bound stops its watcher and leaves no keeper, so a home whose boundary rewake is lost stays unwatched until a drain, a resume, or the [silence alert](silence-alert.md).
+The keeper runs only beside the supervision host, so a home with `config/supervision-host-off` is covered only until the current cycle's handling successor closes.
+Operators should still relaunch rather than `/restart` ([Claude harness reference](../.agents/skills/harness-adapters/references/harness/claude.md#updating-a-primary)).
+
 ### Claude session-lock ownership
 
 The hook handles the session lock as follows:
