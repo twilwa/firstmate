@@ -1190,8 +1190,10 @@ After the fix the named Herdr pane read `empty`, and the daemon's real injection
 `test_matrix_claude_named_session_titled_rule` in `tests/fm-composer-lib.test.sh` pins idle, ghost-suggestion, typed, extraction, and wrapped typed-line cases on every capability profile, the unnamed ghost case, and the Pi blank-row non-regression; blank and overlong regions remain unknown.
 That width proof admits only ASCII title text, so over Claude's `❯` glyph a title holding any other character, such as the U+2026 that cuts a long title short, is proven by its structure instead (`_fm_composer_claude_titled_rule_row`): the closing rule's width must lie between the narrowest and widest rendering of the title.
 `test_matrix_claude_titled_rule_any_title` pins that rule from fixtures; the live record above predates it and has not been re-run against a non-ASCII title.
-Claude's titled rule may open with as few as seven rule characters: on 2026-12-19 a 119-column Claude pane on Herdr clipped a 109-column title rather than draw a shorter opening run, so the Claude structural proof accepts an opening run of seven or more while `_fm_composer_titled_rule_row` keeps eight for every other harness.
-`test_matrix_claude_titled_rule_short_lead` pins that row, a six-character opening run that stays `unknown`, and typed text under the same title.
+Claude draws its titled rule's opening run as the pane width less the title and three framing columns, so a long title can leave any run of rule characters down to none: on 2026-12-19 a 119-column Claude pane on Herdr drew seven, and Claude 2.1.353 in a 93-column Herdr lab pane drew six, five, two, and zero as the title grew.
+The Claude structural proof therefore accepts an opening run of one or more rule characters, while `_fm_composer_titled_rule_row` keeps eight for every other harness.
+The live zero-run row had no cut marker (a 90-character title that exactly filled the pane) and still reads `unknown`; with no opening run the proof accepts only a title ending in the U+2026 cut marker (` <title…> ─`), a rule that has not been captured live.
+`test_matrix_claude_titled_rule_short_lead` pins seven, six, two, one, and zero-with-U+2026 opening runs as `empty`, a zero run without the cut marker as `unknown`, and typed text under the same title as `pending`.
 The composer-matrix guard's `claude-named` arm requires the cursorless read of a real named Claude pane to be exactly `empty`:
 
 ```sh

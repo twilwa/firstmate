@@ -361,10 +361,12 @@ test_matrix_claude_titled_rule_short_lead() {
   # SEVEN opening rule characters:
   # ─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in
   # your 'sm-platform.inbox' steering in (Branch) ─
-  # Claude clipped the title rather than shorten that run, so seven is the
-  # shortest opening run it draws. The proof wanted eight, so the idle
-  # composer read unknown and the doorbell and the restart helper refused it.
-  local title top rule footer idle ansi typed out claude_idle i
+  # Claude draws that run as the pane width less the title and three framing
+  # columns, so a longer title leaves fewer dashes, down to none (Claude
+  # 2.1.353 on Herdr at 93 columns drew six, five, two, and zero). The proof
+  # wanted eight, so the idle composer read unknown and the doorbell and the
+  # restart helper refused it.
+  local title top rule footer idle ansi typed out claude_idle i lead pad cut
   claude_idle=$(printf 'claude\tidle')
   # The title holds a literal $FM_TASK_INBOX that must not expand.
   # shellcheck disable=SC2016
@@ -390,10 +392,47 @@ test_matrix_claude_titled_rule_short_lead() {
   typed="$top"$'\n❯ fix the login bug\n'"$rule"$'\n'"$footer"
   assert_screen "short-lead titled claude typed on herdr" pending "$CAPS_STYLED" "$typed" '' "$claude_idle"
   assert_screen "short-lead titled claude typed on zellij" pending "$CAPS_STYLED_NOID" "$typed"
-  # Six opening rule characters is shorter than Claude draws, even at the
-  # closing rule's width.
-  assert_screen "a titled rule opening with six rule characters" unknown "$CAPS_STYLED_NOID" \
-    "────── ${title}x ─"$'\n'"❯$NBSP"$'\n'"$rule"
+  # A longer title at the same width leaves a shorter opening run, down to a
+  # single rule character; each is still the idle composer's titled rule.
+  for lead in 6 2 1; do
+    top=
+    for ((i = 0; i < lead; i++)); do top+='─'; done
+    pad=
+    for ((i = lead; i < 7; i++)); do pad+='x'; done
+    top+=" ${pad}${title} ─"
+    assert_screen "a titled rule opening with $lead rule characters" empty "$CAPS_STYLED_NOID" \
+      "$top"$'\n'"❯$NBSP"$'\n'"$rule"
+    assert_screen "a titled rule opening with $lead rule characters on herdr" empty "$CAPS_STYLED" \
+      "$top"$'\n'"❯$NBSP"$'\n'"$rule" '' "$claude_idle"
+  done
+  # A row with no opening rule character is accepted only when its title ends
+  # in the U+2026 cut marker: ` <title…> ─`. This fixture is synthetic, built
+  # from that acceptance rule; no live capture has shown a cut zero-run row.
+  cut="${title}${title}"
+  cut="${cut:0:115}…"
+  assert_screen "a cut titled rule with no opening rule character" empty "$CAPS_STYLED_NOID" \
+    " $cut ─"$'\n'"❯$NBSP"$'\n'"$rule"
+  assert_screen "a cut titled rule with no opening rule character on herdr" empty "$CAPS_STYLED" \
+    " $cut ─"$'\n'"❯$NBSP"$'\n'"$rule" '' "$claude_idle"
+  out=$(LC_ALL=C fm_composer_extract_selected_content "$CAPS_STYLED_NOID" " $cut ─"$'\n'"❯$NBSP"$'\n'"$rule") \
+    || fail "a cut titled rule under LC_ALL=C: the composer read found no composer"
+  [ -z "$out" ] || fail "a cut titled rule under LC_ALL=C: should read empty, got '$out'"
+  assert_screen "typed text under a cut titled rule" pending "$CAPS_STYLED_NOID" \
+    " $cut ─"$'\n❯ fix the login bug\n'"$rule"
+  # Width is still proven, counting the leading space the trim removed; U+2026
+  # may render one or two columns, so the closing rule may be one wider.
+  assert_screen "a cut titled rule over a closing rule one column narrower" unknown "$CAPS_STYLED_NOID" \
+    " $cut ─"$'\n'"❯$NBSP"$'\n'"${rule%─}"
+  assert_screen "a cut titled rule one column wider than its closing rule" unknown "$CAPS_STYLED_NOID" \
+    " ${cut}x ─"$'\n'"❯$NBSP"$'\n'"$rule"
+  assert_screen "a cut titled rule over a closing rule two columns wider" unknown "$CAPS_STYLED_NOID" \
+    " $cut ─"$'\n'"❯$NBSP"$'\n'"$rule──"
+  # Without the cut marker, a row with no opening rule character stays
+  # unproven, even at the closing rule's width. Claude 2.1.353 at 93 columns
+  # drew exactly this for a 90-character title, and it reads unknown.
+  assert_screen "an uncut title row with no opening rule character" unknown "$CAPS_STYLED_NOID" \
+    " ${cut%…}x ─"$'\n'"❯$NBSP"$'\n'"$rule"
+  top="─────── $title ─"
   # The row stays Claude's alone.
   out=$(FM_COMPOSER_HARNESS=codex fm_composer_classify_screen "$CAPS_STYLED_NOID" "$idle")
   [ "$out" = unknown ] || fail "a short-lead titled rule read for a named non-Claude harness should stay unknown, got '$out'"
@@ -404,7 +443,7 @@ test_matrix_claude_titled_rule_short_lead() {
     "─$top"$'\n'"❯$NBSP"$'\n'"$rule"
   assert_screen "a short-lead titled rule one column narrow" unknown "$CAPS_STYLED_NOID" \
     "$top"$'\n'"❯$NBSP"$'\n'"$rule─"
-  pass "matrix: claude's titled rule with a seven-character opening run proves its idle composer; shorter, typed, and other-harness shapes stay safe"
+  pass "matrix: claude's titled rule with any opening run, or a cut title and none, proves its idle composer; typed, uncut, and other-harness shapes stay safe"
 }
 
 test_matrix_claude_arrow_statusline_footer() {

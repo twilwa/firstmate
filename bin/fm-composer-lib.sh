@@ -1091,12 +1091,17 @@ unset -v _fm_composer_zw_octal _fm_composer_zw_utf8
 # short with U+2026, and a branched session appends ` (Branch)`, so the title
 # can hold any character (live on Herdr: `───…─── : Firstmate instruction
 # waiting: … (Branch) ─`, which _fm_composer_titled_rule_row leaves as residue).
-# The structure: an opening dash run of at least 7 columns, one space, a title
-# that does not start or end with a space, one space, and exactly the one
-# closing `─`. Seven, not the strict separator's eight: a 119-column Herdr pane
-# clipped its long title rather than draw fewer than seven opening dashes, and
-# _fm_composer_titled_rule_row keeps eight for every other harness. Width is
-# still proven against <plain-rule-spaces>, in byte-exact LC_ALL=C arithmetic: dashes and printable ASCII are one column
+# The structure: an opening dash run, one space, a title that does not start
+# or end with a space, one space, and exactly the one closing `─`. Claude draws
+# the opening run as the pane width less the title and its three framing
+# columns, so a long title leaves any run down to one dash (live on Herdr:
+# 119 columns drew seven, 93 columns drew six, five and two), while
+# _fm_composer_titled_rule_row keeps the strict separator's eight for every
+# other harness. A row with no opening dash, ` <title> ─` (its leading space
+# removed by the trim), is accepted only as a rule: when the title ends in
+# U+2026, the cut marker, with the removed column restored before the width
+# proof. An uncut zero-dash row, which live Claude has drawn, stays unproven. Width is still proven against <plain-rule-spaces>, in byte-exact
+# LC_ALL=C arithmetic: dashes and printable ASCII are one column
 # each, a zero-width code point (FM_COMPOSER_ZERO_WIDTH) is none, and any
 # other code point is one or two columns, so the closing rule's width must lie
 # between the row's narrowest and widest rendering. With no non-ASCII title
@@ -1108,10 +1113,10 @@ unset -v _fm_composer_zw_octal _fm_composer_zw_utf8
 _fm_composer_claude_titled_rule_row() {  # <trimmed-row> <plain-rule-spaces>
   local row=$1 expected=$2 rest title zw cells fixed wide width
   case "$row" in
-    ───────*) ;;
+    ─*) rest=$row ;;
+    ?*'… ─') row=" $row"; rest=$row ;;
     *) return 1 ;;
   esac
-  rest=${row#───────}
   while :; do
     case "$rest" in
       ─*) rest=${rest#─} ;;
