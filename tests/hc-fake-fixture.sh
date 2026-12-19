@@ -55,7 +55,7 @@ case "$cmd" in
           ;;
       esac
     fi
-    if [ -f "$D/exit-stops-agent" ] && [ "$last" = /exit ]; then
+    if [ -f "$D/exit-stops-agent" ] && { [ "$last" = /exit ] || [ "$last" = /quit ]; }; then
       jq '.foreground = {name:"bash",argv:["/bin/bash"],pid:1,cwd:.cwd}' "$D/t2.json" > "$D/stopped.json"
       mv "$D/stopped.json" "$D/t2.json"
     fi

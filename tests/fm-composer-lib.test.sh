@@ -1807,6 +1807,47 @@ test_composer_widening_is_kiro_only() {
   pass "composer widening: the near-gray ceiling, palette greys, and hinted idle row apply on kiro only"
 }
 
+test_matrix_agy_idle_composer_proven_only_for_agy() {
+  # agy draws its idle composer borderless: a bare unstyled `>` row over a
+  # full-width rule, with the pinned `? for shortcuts` status row (and a dim
+  # model cell) as the bottom row (docs/verification/agy.md). The bare `>` is
+  # a shell glyph, so outside agy's scope it stays the dead-shell `unknown`.
+  local saved=${FM_COMPOSER_HARNESS-__unset__} rule footer idle framed interrupted
+  local typed busy shell_below trust h caps screen want
+  rule='──────────────────────────────────────────────────────────────────────────────'
+  footer='? for shortcuts                                                         Gemini 3.8 Flash · low'
+  idle=$'reply landed\n>\n'"$rule"$'\n'"$footer"
+  framed=$'reply landed\n'"$rule"$'\n> \n'"$rule"$'\n'"$footer"$'\n\n'
+  interrupted=$'  ⎿  Interrupted · What should Antigravity CLI do instead?\n\n'"$rule"$'\n>\n'"$rule"$'\n'"$footer"
+  typed=$'reply landed\n'"$rule"$'\n> fix the flaky test\n'"$rule"$'\n'"$footer"
+  busy=$'reply landed\n'"$rule"$'\n>\n'"$rule"$'\nesc to cancel                                                           Gemini 3.8 Flash · low'
+  shell_below="$idle"$'\n$ '
+  trust=$'Do you trust the contents of this project?\n\n> Yes, I trust this folder\n  No, exit'
+
+  for caps in "$CAPS_PLAIN" "$CAPS_STYLED_NOID" "$CAPS_STYLED"; do
+    FM_COMPOSER_HARNESS=agy assert_screen "agy idle composer" empty "$caps" "$idle"
+    FM_COMPOSER_HARNESS=agy assert_screen "agy idle composer between two rules" empty "$caps" "$framed"
+    FM_COMPOSER_HARNESS=agy assert_screen "agy idle composer after an interrupt" empty "$caps" "$interrupted"
+    # Anything else keeps exactly the verdict it had before agy's scope existed.
+    for screen in "$typed" "$busy" "$shell_below" "$trust"; do
+      want=$(unset FM_COMPOSER_HARNESS; fm_composer_classify_screen "$caps" "$screen")
+      [ "$want" != empty ] || fail "agy refusal fixture reads empty without agy's scope: $screen"
+      FM_COMPOSER_HARNESS=agy assert_screen "agy refusal keeps its verdict: $screen" "$want" "$caps" "$screen"
+    done
+  done
+  # A cursor anchors the composer: only a cursor on the `>` row proves it.
+  FM_COMPOSER_HARNESS=agy assert_screen "agy idle on tmux" empty "$CAPS_TMUX" "$idle" 1
+  FM_COMPOSER_HARNESS=agy assert_screen "agy cursor off the prompt row" unknown "$CAPS_TMUX" "$idle" 3
+  # Every other scope keeps today's dead-shell verdict for the same screen.
+  for h in '' claude grok pi; do
+    FM_COMPOSER_HARNESS=$h assert_screen "agy-shaped screen, harness '${h:-none}'" unknown "$CAPS_PLAIN" "$idle"
+    FM_COMPOSER_HARNESS=$h assert_screen "agy-shaped framed screen, harness '${h:-none}'" unknown "$CAPS_PLAIN" "$framed"
+  done
+
+  if [ "$saved" = __unset__ ]; then unset FM_COMPOSER_HARNESS; else FM_COMPOSER_HARNESS=$saved; fi
+  pass "matrix: agy's borderless idle composer is proven empty only in agy's scope, only over its idle footer"
+}
+
 test_bare_shell_glyphs_are_unknown
 test_stripped_unbordered_content_uses_plain_content
 test_bare_shell_prompt_with_command_is_not_empty
@@ -1833,6 +1874,7 @@ test_matrix_omp_status_row_bounds_bare_composer
 test_matrix_codex_idle_starfield_furniture
 test_matrix_pi_separated_needs_identity
 test_matrix_pi_dollar_status_footer_is_empty
+test_matrix_agy_idle_composer_proven_only_for_agy
 test_matrix_opencode_leftbar_signals
 test_matrix_opencode_leftbar_cwd_furniture
 test_matrix_opencode_leftbar_abs_cwd_furniture

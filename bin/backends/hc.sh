@@ -373,14 +373,84 @@ fm_backend_hc_current_path() {  # <target> [expected-label]
   printf '%s' "$json" | jq -r '.foreground.cwd // .cwd // empty' 2>/dev/null
 }
 
+# identity=1: hc reports no cursor, so Pi's separated composer (a blank row
+# between two rules) is provable only through the identity probe below, as on
+# Herdr and Rex. The classifier asks for it lazily, only for that shape.
 fm_backend_hc_composer_caps() {
-  printf 'styled=0\ncursor=0\nidentity=0\nrows=%s\n' "$FM_COMPOSER_CAPTURE_LINES"
+  printf 'styled=0\ncursor=0\nidentity=1\nrows=%s\n' "$FM_COMPOSER_CAPTURE_LINES"
+}
+
+# fm_backend_hc_pi_name: 0 when a process name or argv[0] names Pi, the
+# separated shape's owner (the names Rex's and tmux's probes accept).
+fm_backend_hc_pi_name() {  # <name-or-path>
+  local base=${1##*/}
+  case "${base#-}" in
+    pi|pi-signed|pi-launcher|Pi) return 0 ;;
+  esac
+  return 1
+}
+
+# fm_backend_hc_group_has_pi: 0 when a member of <pid>'s process group is Pi,
+# because hc names a launcher as the foreground while Pi is another member
+# of that group (fm_backend_hc_agent_state reads the group the same way).
+fm_backend_hc_group_has_pi() {  # <pid>
+  local pid=$1 pgid member mpgid comm args
+  case "$pid" in ''|0|*[!0123456789]*) return 1 ;; esac
+  pgid=$(LC_ALL=C ps -o pgid= -p "$pid" 2>/dev/null) || return 1
+  pgid=${pgid//[[:space:]]/}
+  [ -n "$pgid" ] || return 1
+  while read -r member mpgid comm; do
+    [ "$mpgid" = "$pgid" ] || continue
+    fm_backend_hc_pi_name "$comm" && return 0
+    args=$(LC_ALL=C ps -o args= -p "$member" 2>/dev/null) || continue
+    fm_backend_hc_pi_name "${args%%[[:space:]]*}" && return 0
+  done <<EOF
+$(LC_ALL=C ps -A -o pid=,pgid=,comm= 2>/dev/null)
+EOF
+  return 1
+}
+
+# fm_backend_hc_composer_identity: the identity probe behind the separated
+# composer shape, answering only for Pi. Prints "pi\t<status>" when Pi is the
+# terminal's foreground process or a member of its process group; status is
+# hc's native state when the program reports one, else Pi's own rendered busy
+# footer in <capture> (the Rex precedent). Exits 1 for any other foreground,
+# which keeps a blank row between two stale rules unknown.
+fm_backend_hc_composer_identity() {  # <target> <capture>
+  local json fields name argv0 pid native visible
+  json=$(fm_backend_hc_get "$1") || return 1
+  fields=$(printf '%s' "$json" | jq -r '[.foreground.name // "", .foreground.argv[0] // "",
+    (.foreground.pid // "" | tostring), .status.state // ""] | @tsv' 2>/dev/null) || return 1
+  IFS=$'\t' read -r name argv0 pid native <<EOF
+$fields
+EOF
+  fm_backend_hc_pi_name "$name" || fm_backend_hc_pi_name "$argv0" \
+    || fm_backend_hc_group_has_pi "$pid" || return 1
+  case "$native" in
+    working|blocked|idle|done) printf 'pi\t%s' "$native"; return 0 ;;
+    '') ;;
+    *) return 1 ;;
+  esac
+  visible=$(printf '%s\n' "$2" | grep -v '^[[:space:]]*$' | tail -12)
+  [ -n "$visible" ] || return 1
+  if printf '%s' "$visible" | fm_busy_lines_match pi; then
+    printf 'pi\tworking'
+  else
+    printf 'pi\tidle'
+  fi
 }
 
 fm_backend_hc_composer_state() {  # <target> [expected-label] -> empty|pending|pending-unproven|unknown
-  local cap verdict
+  local cap caps verdict identity
   cap=$(fm_backend_hc_visible_capture "$1" "${2:-}") || { printf 'unknown'; return 0; }
-  verdict=$(fm_composer_classify_screen "$(fm_backend_hc_composer_caps)" "$cap")
+  caps=$(fm_backend_hc_composer_caps)
+  verdict=$(fm_composer_classify_screen "$caps" "$cap")
+  if [ "$verdict" = need-identity ]; then
+    if ! identity=$(fm_backend_hc_composer_identity "$1" "$cap" 2>/dev/null) || [ -z "$identity" ]; then
+      identity='probe-absent'
+    fi
+    verdict=$(fm_composer_classify_screen "$caps" "$cap" '' "$identity")
+  fi
   [ "$verdict" != need-identity ] || verdict=unknown
   printf '%s' "$verdict"
 }

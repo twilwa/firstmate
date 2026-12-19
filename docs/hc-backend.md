@@ -148,6 +148,7 @@ An input, capture, or close that carries the task label refuses a terminal whose
   A core stop does not preserve its agents: on hc 0.1.17 and the CI pin 0.1.14 it SIGHUPs every terminal, which finishes with reason `server_stop` and reads `missing`, so relaunch refuses without rebinding it.
   A positively dead shell can be relaunched in place; missing or finished terminals cannot be rebound, and an unreadable core or ambiguous process also refuses lifecycle input.
 - hc's composer capture is plain text, with no cursor or input-content proof.
+  Pi's blank composer between two rules reads empty only when Pi is the terminal's foreground process or in its process group and is idle by hc's native state or, without one, by its own busy footer.
   A Devin placeholder that could also be typed text stays `unknown`, so exit and relaunch refuse rather than concatenate an exit command onto a possible draft.
   The styled Devin composer used by the Herdr backend is recognized independently.
 - Right after a terminal starts, `hc get` can report no foreground process yet, and agent state reads `unreadable` until the shell is up.
