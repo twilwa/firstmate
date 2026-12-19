@@ -5935,6 +5935,82 @@ EOF
   pass "fm_backend_herdr_send_text_submit: with Claude 2.1.291's popup on screen a suffix, a placeholder plus remainder, or a prefix is still refused and cleared"
 }
 
+# Claude titles its composer's top rule with the session name once a session
+# is named (`──…── demo-titled ─`, live on Herdr). Under that titled rule the
+# separator-pair popup rule did not apply, so the popup's own marked `❯ /exit`
+# row and the menu below it were read as the typed command: the payload proof
+# failed, the typed /exit was silently cleared, and fm-control exit reported
+# only that the exit command could not be sent. These screens are the real
+# 2.1.291 popup captures with ONLY their top rule synthesized into the titled
+# shape of the same width; every popup and composer row stays as captured.
+# exit-typed-titled-rule is a composite already in the titled shape: the idle
+# 119-column screen read from a named Claude pane (title replaced by a neutral
+# one, transcript rows dropped), its prompt row replaced by a typed /exit and
+# its footer by the popup rows of exit-typed, so the sed below leaves it as is.
+herdr_popup_capture_titled() {  # <name> [composer-text]
+  local name=$1
+  if [ "$#" -ge 2 ]; then
+    herdr_popup_capture_with_composer "$name" "$2"
+  else
+    herdr_popup_capture "$name"
+  fi | sed '1s/──────────────\x1b\[0m$/ demo-titled ─\x1b[0m/'
+}
+
+test_send_text_submit_claude_titled_rule_popup_is_proven_and_submitted() {
+  local dir log resp fb out err enter_count pair name text
+  for pair in exit-typed:/exit exit-typed-with-notice:/exit no-mistakes-typed:/no-mistakes exit-typed-titled-rule:/exit; do
+    name=${pair%%:*}
+    text=${pair#*:}
+    dir="$TMP_ROOT/submit-claude-titled-popup-$name"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+    herdr_submit_claude_prefix "$resp" "$text"
+    printf '{"result":{"agent":{"agent":"claude","agent_status":"idle"}}}\n' > "$resp/5.out"
+    printf '{"result":{"agent":{"agent_status":"working"}}}\n' > "$resp/7.out"
+    herdr_popup_capture_titled "$name" > "$resp/4.out"
+    grep -F ' demo-titled ─' "$resp/4.out" >/dev/null || fail "$name: the synthesized titled rule is missing"
+    fb=$(make_herdr_fakebin "$dir")
+    out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
+      bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "$1" 3 0.01 0.01' "$ROOT" "$text" 2>"$dir/err" )
+    err=$(cat "$dir/err")
+    [ "$out" = empty ] || fail "$name: a typed $text under a titled rule, above its marked popup row, must be submitted, got '$out' ($err)"
+    enter_count=$(grep -c $'\x1f''pane'$'\x1f''send-keys'$'\x1f''w1:p2'$'\x1f''enter' "$log")
+    [ "$enter_count" -eq 1 ] || fail "$name: the proven typed command should be submitted once, sent $enter_count Enter(s)"
+    [ "$(herdr_ctrl_u_count "$log")" -eq 0 ] || fail "$name: a proven composer under a titled rule must not be cleared"
+  done
+  pass "fm_backend_herdr_send_text_submit: a slash command under Claude's session-titled rule is proven above its marked popup row and submitted"
+}
+
+# The titled-rule popup input must not weaken the head-truncation protection,
+# and a refused payload proof must say so on stderr: a failed fm-control exit
+# otherwise reported no reason at all.
+test_send_text_submit_claude_titled_rule_popup_still_refuses_and_names_the_step() {
+  local dir log resp fb out err enter_count name capture text composer
+  while IFS='|' read -r name capture text composer; do
+    dir="$TMP_ROOT/submit-claude-titled-popup-refuse-$name"; mkdir -p "$dir/responses"; log="$dir/log"; resp="$dir/responses"; : > "$log"
+    herdr_submit_claude_prefix "$resp" "$text"
+    herdr_popup_capture_titled "$capture" "$composer" > "$resp/4.out"
+    printf '  \xe2\x9d\xaf\n' > "$resp/6.out"
+    printf '{"result":{"agent":{"agent_status":"working"}}}\n' > "$resp/7.out"
+    fb=$(make_herdr_fakebin "$dir")
+    out=$( PATH="$fb:$PATH" FM_HERDR_LOG="$log" FM_HERDR_RESPONSES="$resp" FM_BACKEND_HERDR_SUBMIT_POLLS=1 \
+      bash -c '. "$0/bin/backends/herdr.sh"; fm_backend_herdr_send_text_submit default:w1:p2 "$1" 3 0.01 0.01' "$ROOT" "$text" 2>"$dir/err" )
+    err=$(cat "$dir/err")
+    [ "$out" = send-failed ] || fail "$name: a partial payload ('$composer') under a titled rule must report send-failed, got '$out'"
+    enter_count=$(grep -c $'\x1f''pane'$'\x1f''send-keys'$'\x1f''w1:p2'$'\x1f''enter' "$log")
+    [ "$enter_count" -eq 0 ] || fail "$name: a partial payload must not be submitted, sent $enter_count Enter(s)"
+    [ "$(herdr_ctrl_u_count "$log")" -eq 1 ] || fail "$name: the refused partial payload should be cleared with one Ctrl+U"
+    case "$err" in
+      *'did not show the typed text'*'cleared'*) ;;
+      *) fail "$name: the refused payload proof must name itself on stderr, got '$err'" ;;
+    esac
+  done <<'EOF'
+suffix|no-mistakes-typed|/no-mistakes|mistakes
+prefix|no-mistakes-typed|/no-mistakes now|/no-mistakes
+popup-suffix|exit-typed|/exit|xit
+popup-prefix|exit-typed|/exit|/ex
+EOF
+  pass "fm_backend_herdr_send_text_submit: under a titled rule a partial payload is still refused and cleared, and the refusal names itself"
+}
+
 # Live Claude Code 2.1.283 draws a recognized typed slash command in muted
 # truecolor grey (38;2;112;112;112, luminance 112), below the grok-tuned
 # dark-foreground ghost threshold. Claude's own ghost suggestion is SGR-2 dim,
@@ -7084,6 +7160,8 @@ test_send_text_submit_claude_slash_popup_composer_is_still_proven_and_submitted
 test_composer_content_claude_2_1_291_marked_popup_row_is_not_the_composer
 test_send_text_submit_claude_2_1_291_marked_popup_row_is_proven_and_submitted
 test_send_text_submit_claude_2_1_291_popup_still_refuses_a_partial_payload
+test_send_text_submit_claude_titled_rule_popup_is_proven_and_submitted
+test_send_text_submit_claude_titled_rule_popup_still_refuses_and_names_the_step
 test_send_text_submit_claude_grey_slash_command_is_proven_and_submitted
 test_send_text_submit_claude_selected_slash_popup_is_not_the_payload
 test_send_text_submit_lone_paste_placeholder_submits_the_long_payload
