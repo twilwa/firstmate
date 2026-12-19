@@ -852,6 +852,12 @@ test_matrix_pi_separated_needs_identity() {
   # human keystroke, so the blank region is a menu's, not a free composer's.
   # Typing there answers the prompt and the text is discarded (issue #2797).
   assert_screen "blocked pi defers" unknown "$CAPS_STYLED" "$screen" '' "$pi_blocked"
+  # A pi in error proves nothing here on tmux or Herdr, even under the hc-only
+  # error-proof opt-in (bin/backends/hc.sh), which this shared rule never reads.
+  FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=pi \
+    assert_screen "error pi defers on Herdr" unknown "$CAPS_STYLED" "$screen" '' "$(printf 'pi\terror')"
+  FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=pi \
+    assert_screen "error pi defers on tmux" unknown "$CAPS_TMUX" "$screen" 2 "$(printf 'pi\terror')"
   # The audit's live counterexample: a plain shell running sleep, cursor
   # parked on a blank line between two rules, NO pi process. The permissive
   # rule read this `empty`; identity+structure refuses it.

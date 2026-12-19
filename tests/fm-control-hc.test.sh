@@ -14,6 +14,7 @@ run_hc_control() {  # <task> <verb>...
     FM_STATE_OVERRIDE="$HOMEDIR/state" FM_DATA_OVERRIDE="$HOMEDIR/data" \
     HOME="$D/user-home" CLAUDE_CONFIG_DIR='' FM_SPAWN_NO_GUARD=1 \
     FM_CONTROL_POLL=0.01 FM_CONTROL_EXIT_WAIT=0.1 FM_CONTROL_LAUNCH_WAIT=0.1 \
+    FM_BACKEND_HC_PI_ERROR_RECHECK_SECS=0.05 \
     bash "$FM_TEST_ROOT/bin/fm-control.sh" "$@" 2>&1
 }
 
@@ -28,9 +29,9 @@ empty_screen() {
   printf '╭────────────────────────╮\n│                        │\n╰────────────────────────╯\n' > "$D/screen"
 }
 
-seed_relaunch() {  # <id>
+seed_relaunch() {  # <id> [case]
   local tag
-  setup_case relaunch
+  setup_case "${2:-relaunch}"
   mkdir -m 700 "/tmp/fm-$1" || fail "could not reserve the unique task temp directory"
   FM_TEST_CLEANUP_DIRS+=("/tmp/fm-$1")
   tag=$(hometag_of)
@@ -197,8 +198,106 @@ test_exit_passes_on_a_proven_idle_agy_or_pi_composer() {
   pass "hc: exit passes on a proven idle agy or Pi composer; drafts and other harnesses still refuse"
 }
 
+# A Pi terminal hc reports in native error state, with Pi's own idle footer
+# under a blank composer between two rules.
+PI_RULE='──────────────────────────────────────────────────'
+PI_FOOTER='$0.000 (sub) 5.4%/272k (auto)'
+pi_error_screen() {  # idle|busy|draft
+  case "$1" in
+    idle) printf '%s\n' 'Error: authentication refresh failed' "$PI_RULE" '' "$PI_RULE" "$PI_FOOTER" ;;
+    busy) printf '%s\n' 'Working...' "$PI_RULE" '' "$PI_RULE" "$PI_FOOTER" ;;
+    draft) printf '%s\n' 'Error: authentication refresh failed' "$PI_RULE" 'keep this draft' "$PI_RULE" "$PI_FOOTER" ;;
+  esac
+}
+
+pi_error_terminal() {  # <id> <tag> [harness-name]
+  write_terminal "$D" t2 live "fm-$1" "$2" "${3:-pi}" "${3:-pi}"
+  jq '.status = {state: "error"}' "$D/t2.json" > "$D/t2.tmp" && mv "$D/t2.tmp" "$D/t2.json"
+}
+
+set_meta_harness() {  # <id> <harness>
+  sed "s/^harness=.*/harness=$2/" "$HOMEDIR/state/$1.meta" > "$D/meta.tmp" && mv "$D/meta.tmp" "$HOMEDIR/state/$1.meta"
+}
+
+test_exit_stops_an_error_state_pi_only_on_two_idle_readings() {
+  local tag out rc harness reading id=hcpierr1
+  setup_case exit-pi-error
+  tag=$(hometag_of)
+  touch "$D/exit-stops-agent"
+  for harness in pi pi-signed; do
+    seed_task "$id" scout "$D" "$D"
+    set_meta_harness "$id" "$harness"
+    pi_error_terminal "$id" "$tag"
+    pi_error_screen idle > "$D/screen"
+    : > "$D/log"
+    rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+    expect_code 0 "$rc" "an error-state $harness with a blank composer and idle footer on both readings must stop"$'\n'"$out"
+    assert_contains "$(grep $'send\x1f' "$D/log")" $'\x1f--\x1f/quit' "the error-state $harness exit must submit /quit"
+    assert_not_contains "$(cat "$D/log")" $'\x1fkill\x1f' "the error-state $harness exit must keep its terminal"
+  done
+  # Each refusal changes exactly one signal of the proceeding case, in the
+  # first reading or only in the second.
+  set_meta_harness "$id" pi
+  for reading in busy draft unreadable busy-later draft-later unreadable-later; do
+    rm -f "$D/read.exit" "$D/read.exit.next" "$D/screen.next"
+    pi_error_terminal "$id" "$tag"
+    pi_error_screen idle > "$D/screen"
+    case "$reading" in
+      busy|draft) pi_error_screen "$reading" > "$D/screen" ;;
+      unreadable) printf '1\n' > "$D/read.exit" ;;
+      busy-later) pi_error_screen busy > "$D/screen.next" ;;
+      draft-later) pi_error_screen draft > "$D/screen.next" ;;
+      unreadable-later) printf '1\n' > "$D/read.exit.next" ;;
+    esac
+    : > "$D/log"
+    rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+    expect_code 1 "$rc" "an error-state Pi with a $reading reading must refuse"$'\n'"$out"
+    assert_contains "$out" "composer state is 'unknown'" "the $reading refusal names the unproven composer"
+    assert_not_contains "$(cat "$D/log")" $'\x1fsend\x1f' "a $reading reading must get no exit text"
+  done
+  rm -f "$D/read.exit" "$D/read.exit.next" "$D/screen.next"
+  # The proof belongs to a recorded Pi harness: the same screen and state
+  # under another recorded harness keeps refusing.
+  set_meta_harness "$id" claude
+  pi_error_terminal "$id" "$tag"
+  pi_error_screen idle > "$D/screen"
+  : > "$D/log"
+  rc=0; out=$(run_hc_control "$id" exit) || rc=$?
+  expect_code 1 "$rc" "an error-state Pi screen under a recorded claude harness must refuse"$'\n'"$out"
+  assert_not_contains "$(cat "$D/log")" $'\x1fsend\x1f' "a non-Pi recorded harness must get no exit text"
+  rm -f "$D/exit-stops-agent"
+  pass "hc: exit stops an error-state Pi only when two readings show a blank composer and an idle footer"
+}
+
+test_relaunch_recovers_an_error_state_pi_and_preserves_work() {
+  local out rc=0 id="hcpierr-$$-$RANDOM" before launchdir tag
+  seed_relaunch "$id" relaunch-pi-error
+  tag=$(hometag_of)
+  set_meta_harness "$id" pi
+  pi_error_terminal "$id" "$tag"
+  jq --arg cwd "$D/wt" '.cwd=$cwd | .foreground.cwd=$cwd' "$D/t2.json" > "$D/cwd.json" && mv "$D/cwd.json" "$D/t2.json"
+  pi_error_screen idle > "$D/screen"
+  touch "$D/exit-stops-agent"
+  before=$(git -C "$D/wt" rev-parse HEAD)
+  out=$(run_hc_control "$id" relaunch --note 'continue after the error') || rc=$?
+  for launchdir in "/tmp/fm-$id"+*; do
+    [ ! -d "$launchdir" ] || FM_TEST_CLEANUP_DIRS+=("$launchdir")
+  done
+  expect_code 0 "$rc" "relaunch of an error-state Pi with a proven idle composer should succeed"$'\n'"$out"
+  assert_contains "$(grep $'send\x1f' "$D/log")" $'\x1f--\x1f/quit' "relaunch must stop the error-state Pi with /quit"
+  grep -Fx 'hc_terminal=t2' "$HOMEDIR/state/$id.meta" >/dev/null || fail 'relaunch changed the hc terminal'
+  assert_equals "$(git -C "$D/wt" rev-parse HEAD)" "$before" "relaunch must not change the branch HEAD"
+  assert_equals "$(cat "$D/wt/draft.txt")" 'unfinished work' "unfinished work must survive"
+  assert_not_contains "$(cat "$D/log")" $'\x1frun\x1f' "relaunch must not create another terminal"
+  assert_not_contains "$(cat "$D/log")" $'\x1frm\x1f' "relaunch must not remove the terminal"
+  assert_not_contains "$(cat "$D/log")" $'\x1fkill\x1f' "relaunch must not kill the terminal"
+  pass "hc: relaunch recovers an error-state Pi in the same terminal and keeps the work"
+}
+
 fm_test_run \
   test_exit_proves_stopped_and_preserves_terminal \
+  test_exit_stops_an_error_state_pi_only_on_two_idle_readings \
+  test_relaunch_recovers_an_error_state_pi_and_preserves_work \
   test_exit_passes_on_a_proven_idle_agy_or_pi_composer \
   test_relaunch_reuses_identity_and_preserves_work \
   test_relaunch_refuses_missing_finished_and_unreadable \

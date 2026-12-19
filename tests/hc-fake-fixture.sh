@@ -37,7 +37,14 @@ case "$cmd" in
     cat "$D/$last.json"
     ;;
   rm) [ -e "$D/rm-sticks" ] || rm -f "$D/$last.json"; printf '{}\n' ;;
-  read) if [ -f "$D/screen" ]; then cat "$D/screen"; else printf 'screen of %s\n' "$last"; fi ;;
+  read)
+    # read.exit fails the read. screen.next or read.exit.next takes effect
+    # after this read, so the next read sees a changed or unreadable pane.
+    [ -f "$D/read.exit" ] && exit "$(cat "$D/read.exit")"
+    if [ -f "$D/screen" ]; then cat "$D/screen"; else printf 'screen of %s\n' "$last"; fi
+    [ ! -f "$D/screen.next" ] || mv "$D/screen.next" "$D/screen"
+    [ ! -f "$D/read.exit.next" ] || mv "$D/read.exit.next" "$D/read.exit"
+    ;;
   send)
     if [ -f "$D/send.exit" ]; then
       printf '{"error":{"kind":"%s"}}\n' "$(cat "$D/send.kind" 2>/dev/null || echo blocked)" >&2
@@ -49,7 +56,8 @@ case "$cmd" in
         ". '"*"'") staged=${payload#". '"}; staged=${staged%"'"}; [ ! -f "$staged" ] || payload=$(cat "$staged") ;;
       esac
       case "$payload" in
-        *'Firstmate operational input waiting: read'*)
+        # A doorbell-launched harness, or one handed its brief inline (Pi).
+        *'Firstmate operational input waiting: read'*|*'encode launch-brief'*)
           jq '.foreground = {name:"claude",argv:["claude"],pid:1,cwd:.cwd}' "$D/t2.json" > "$D/started.json"
           mv "$D/started.json" "$D/t2.json"
           ;;
