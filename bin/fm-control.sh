@@ -883,7 +883,10 @@ do_exit() {
   fi
   : > "$FM_COMPOSER_DIALOG_SINK" \
     || die "task $ID's dialog check could not be recorded"
-  composer_state=$(fm_backend_composer_state "$BACKEND" "$T" "$LABEL" 2>/dev/null) \
+  # FM_BACKEND_HC_PI_ERROR_PROOF opts this one precondition read into hc's
+  # error-state Pi proof (bin/backends/hc.sh's fm_backend_hc_composer_state);
+  # no other backend, harness, or composer consumer reads it.
+  composer_state=$(FM_BACKEND_HC_PI_ERROR_PROOF=1 fm_backend_composer_state "$BACKEND" "$T" "$LABEL" 2>/dev/null) \
     || composer_state=unknown
   # The classify that filled the sink ran in a subshell, so read the file
   # rather than a function that subshell sourced.

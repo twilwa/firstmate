@@ -480,8 +480,40 @@ test_composer_state_proves_an_idle_pi_through_its_process() {
   pass "hc: Pi's blank composer is proven only by a live, idle Pi in the terminal's foreground group"
 }
 
+test_composer_state_error_pi_proof_is_opt_in_and_pi_scoped() {
+  local tag rule idle scope
+  setup_case pi-error-composer
+  tag=$(hometag_of)
+  rule='────────────────────────'
+  idle="Error: authentication refresh failed"$'\n'"$rule"$'\n\n'"$rule"$'\n$0.000 (sub) 5.4%/272k (auto)'
+  printf '%s\n' "$idle" > "$D/screen"
+  write_terminal "$D" t1 live fm-a1 "$tag" pi pi
+  jq '.status = {state: "error"}' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+  # Steering, the watcher, and every other composer reader keep today's
+  # verdict: an error-state Pi proves nothing without the caller's opt-in.
+  assert_equals "$(hc_shell 'FM_COMPOSER_HARNESS=pi fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown \
+    "an error-state Pi stays unknown for a caller that did not opt in"
+  assert_equals "$(hc_shell 'FM_BACKEND_HC_PI_ERROR_RECHECK_SECS=0 FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=pi fm_backend_composer_state hc fmtest:t1 fm-a1')" empty \
+    "the opted-in proof reads an error-state Pi with a blank composer and idle footer as empty"
+  for scope in '' claude agy; do
+    assert_equals "$(hc_shell "FM_BACKEND_HC_PI_ERROR_RECHECK_SECS=0 FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=$scope fm_backend_composer_state hc fmtest:t1 fm-a1")" unknown \
+      "the opted-in proof does not apply under harness scope '${scope:-none}'"
+  done
+  # Only native error is relaxed: an unrecognized state keeps refusing.
+  jq '.status = {state: "starting"}' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+  assert_equals "$(hc_shell 'FM_BACKEND_HC_PI_ERROR_RECHECK_SECS=0 FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=pi fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown \
+    "another unrecognized native state is not relaxed"
+  # A non-Pi foreground in native error is never proven by the blank row.
+  write_terminal "$D" t1 live fm-a1 "$tag" bash bash
+  jq '.status = {state: "error"}' "$D/t1.json" > "$D/t1.tmp" && mv "$D/t1.tmp" "$D/t1.json"
+  assert_equals "$(hc_shell 'FM_BACKEND_HC_PI_ERROR_RECHECK_SECS=0 FM_BACKEND_HC_PI_ERROR_PROOF=1 FM_COMPOSER_HARNESS=pi fm_backend_composer_state hc fmtest:t1 fm-a1')" unknown \
+    "an error-state terminal without Pi in its foreground stays unknown"
+  pass "hc: the error-state Pi proof applies only to an opted-in Pi-scoped caller and only to native error"
+}
+
 fm_test_run \
   test_hc_is_spawn_capable_and_needs_app_signals \
+  test_composer_state_error_pi_proof_is_opt_in_and_pi_scoped \
   test_required_tool_check_uses_the_adapter_resolver \
   test_create_task_is_independent_labeled_and_refuses_duplicates \
   test_create_task_keeps_terminal_only_when_requested \

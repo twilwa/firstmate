@@ -149,6 +149,9 @@ An input, capture, or close that carries the task label refuses a terminal whose
   A positively dead shell can be relaunched in place; missing or finished terminals cannot be rebound, and an unreadable core or ambiguous process also refuses lifecycle input.
 - hc's composer capture is plain text, with no cursor or input-content proof.
   Pi's blank composer between two rules reads empty only when Pi is the terminal's foreground process or in its process group and is idle by hc's native state or, without one, by its own busy footer.
+  A Pi that hc reports in native `error` state proves nothing on its own, so steering and every other composer reader keep reading it `unknown`.
+  Only the `exit` precondition of `bin/fm-control.sh` for a recorded Pi or Pi-signed worker, which `relaunch` also runs, accepts it as empty, and only when two readings a few seconds apart each show the blank composer, Pi still in the foreground and in `error`, and Pi's own footer not busy, with no Pi `(escape to cancel)` loader such as the `Running...` one shown while a user `!command` runs.
+  A busy footer, a draft, an unreadable pane, or the two readings disagreeing keeps refusing; [`bin/backends/hc.sh`](../bin/backends/hc.sh)'s `fm_backend_hc_composer_state` owns this rule.
   A Devin placeholder that could also be typed text stays `unknown`, so exit and relaunch refuse rather than concatenate an exit command onto a possible draft.
   The styled Devin composer used by the Herdr backend is recognized independently.
 - Right after a terminal starts, `hc get` can report no foreground process yet, and agent state reads `unreadable` until the shell is up.

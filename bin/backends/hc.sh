@@ -415,8 +415,21 @@ EOF
 # terminal's foreground process or a member of its process group; status is
 # hc's native state when the program reports one, else Pi's own rendered busy
 # footer in <capture> (the Rex precedent). Exits 1 for any other foreground,
-# which keeps a blank row between two stale rules unknown.
+# which keeps a blank row between two stale rules unknown. hc's native
+# `error` also exits 1 here; only fm_backend_hc_composer_state's opt-in
+# error proof reads Pi's footer under it.
 fm_backend_hc_composer_identity() {  # <target> <capture>
+  local identity
+  identity=$(_fm_backend_hc_pi_identity "$1" "$2") || return 1
+  [ "${identity##*$'\t'}" != error ] || return 1
+  printf '%s' "${identity%$'\t'*}"
+}
+
+# _fm_backend_hc_pi_identity: fm_backend_hc_composer_identity plus a third
+# field naming hc's native state as read (empty when the program reports
+# none). Under native `error` the status comes from Pi's own busy footer,
+# exactly as when no native state is reported.
+_fm_backend_hc_pi_identity() {  # <target> <capture> -> "pi\t<status>\t<native>"
   local json fields name argv0 pid native visible
   json=$(fm_backend_hc_get "$1") || return 1
   fields=$(printf '%s' "$json" | jq -r '[.foreground.name // "", .foreground.argv[0] // "",
@@ -427,19 +440,56 @@ EOF
   fm_backend_hc_pi_name "$name" || fm_backend_hc_pi_name "$argv0" \
     || fm_backend_hc_group_has_pi "$pid" || return 1
   case "$native" in
-    working|blocked|idle|done) printf 'pi\t%s' "$native"; return 0 ;;
-    '') ;;
+    working|blocked|idle|done) printf 'pi\t%s\t%s' "$native" "$native"; return 0 ;;
+    ''|error) ;;
     *) return 1 ;;
   esac
   visible=$(printf '%s\n' "$2" | grep -v '^[[:space:]]*$' | tail -12)
   [ -n "$visible" ] || return 1
   if printf '%s' "$visible" | fm_busy_lines_match pi; then
-    printf 'pi\tworking'
+    printf 'pi\tworking\t%s' "$native"
   else
-    printf 'pi\tidle'
+    printf 'pi\tidle\t%s' "$native"
   fi
 }
 
+# _fm_backend_hc_pi_error_reading: one complete reading for the error proof
+# below - <capture>, or a fresh one when omitted, and a fresh `hc get`.
+# Succeeds only when the composer classifies `empty` through a live Pi
+# identity that hc reports in native `error` and whose own footer shows no
+# busy row. Pi's cancellable loaders (`Running... (escape to cancel)` for a
+# user `!command`) are busy too, though the shared Pi busy pattern used by
+# delivery and steering knows only `Working...`.
+_fm_backend_hc_pi_error_reading() {  # <target> <expected-label> <caps> [capture]
+  local cap identity
+  if [ "$#" -ge 4 ]; then
+    cap=$4
+  else
+    cap=$(fm_backend_hc_visible_capture "$1" "$2") || return 1
+  fi
+  [ "$(fm_composer_classify_screen "$3" "$cap")" = need-identity ] || return 1
+  identity=$(_fm_backend_hc_pi_identity "$1" "$cap" 2>/dev/null) || return 1
+  [ "$identity" = "pi"$'\t'"idle"$'\t'"error" ] || return 1
+  case $(printf '%s\n' "$cap" | grep -v '^[[:space:]]*$' | tail -12) in
+    *'(escape to cancel)'*) return 1 ;;
+  esac
+  [ "$(fm_composer_classify_screen "$3" "$cap" '' "${identity%$'\t'*}")" = empty ]
+}
+
+# fm_backend_hc_composer_state: the shared verdict over hc's plain capture.
+#
+# PI'S ERROR-STATE PROOF. hc reports a Pi terminal's native state as `error`
+# after Pi's own turn failure, and that reading proves nothing about the
+# composer, so the identity probe answers no identity and the blank separated
+# composer stays `unknown`. One caller may ask for more: fm-control's exit
+# precondition, scoped to a recorded Pi harness, sets
+# FM_BACKEND_HC_PI_ERROR_PROOF=1 (with FM_COMPOSER_HARNESS pi or pi-signed). Only then, and
+# only when the ordinary verdict is `unknown`, the composer reads `empty` when
+# two complete readings FM_BACKEND_HC_PI_ERROR_RECHECK_SECS apart (default 3)
+# each show the blank composer, a live Pi in native `error`, and Pi's own
+# footer not busy. Any other reading, an unreadable pane, or the two readings
+# disagreeing keeps `unknown`; every other native state, harness, and caller
+# is unchanged.
 fm_backend_hc_composer_state() {  # <target> [expected-label] -> empty|pending|pending-unproven|unknown
   local cap caps verdict identity
   cap=$(fm_backend_hc_visible_capture "$1" "${2:-}") || { printf 'unknown'; return 0; }
@@ -452,6 +502,13 @@ fm_backend_hc_composer_state() {  # <target> [expected-label] -> empty|pending|p
     verdict=$(fm_composer_classify_screen "$caps" "$cap" '' "$identity")
   fi
   [ "$verdict" != need-identity ] || verdict=unknown
+  if [ "$verdict" = unknown ] && [ "${FM_BACKEND_HC_PI_ERROR_PROOF:-}" = 1 ] \
+     && { [ "${FM_COMPOSER_HARNESS:-}" = pi ] || [ "${FM_COMPOSER_HARNESS:-}" = pi-signed ]; } \
+     && _fm_backend_hc_pi_error_reading "$1" "${2:-}" "$caps" "$cap" \
+     && sleep "${FM_BACKEND_HC_PI_ERROR_RECHECK_SECS:-3}" \
+     && _fm_backend_hc_pi_error_reading "$1" "${2:-}" "$caps"; then
+    verdict=empty
+  fi
   printf '%s' "$verdict"
 }
 
