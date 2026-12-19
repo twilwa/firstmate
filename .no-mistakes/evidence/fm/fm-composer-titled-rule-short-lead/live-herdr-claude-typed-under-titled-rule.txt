@@ -1,0 +1,42 @@
+=== rename to a 109-char title, idle
+title_len=109 typed=[]
+ top_row=[─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) ─]
+ prompt_row=[❯]
+ opening_run=7 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== same title, typed text in the composer (not submitted)
+title_len=0 typed=[fix the login bug]
+ top_row=[─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) ─]
+ prompt_row=[❯ fix the login bug]
+ opening_run=7 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=pending
+=== same title, composer cleared with ctrl+u
+title_len=0 typed=[]
+ top_row=[─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) ─]
+ prompt_row=[❯]
+ opening_run=7 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== rename to a 130-char title, idle
+title_len=130 typed=[]
+ top_row=[ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and m… ─]
+ prompt_row=[❯]
+ opening_run=0 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== same title, typed text in the composer (not submitted)
+title_len=0 typed=[fix the login bug]
+ top_row=[ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and m… ─]
+ prompt_row=[❯ fix the login bug]
+ opening_run=0 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=pending
+=== same title, composer cleared with ctrl+u
+title_len=0 typed=[]
+ top_row=[ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and m… ─]
+ prompt_row=[❯]
+ opening_run=0 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty

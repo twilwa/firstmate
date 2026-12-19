@@ -1,0 +1,10 @@
+=== /rename title of 79 chars in 93-column pane
+title_len=79 top_row=[─────────── Firstmate instruction waiting: list the inbox msg files in your sm-platform inb ─]
+opening_run=11
+base-526a0e99 fm_tmux_composer_state=empty
+target-78906756 fm_tmux_composer_state=empty
+=== /rename title of 83 chars in 93-column pane
+title_len=83 top_row=[─────── Firstmate instruction waiting: list the inbox msg files in your sm-platform inbox s ─]
+opening_run=7
+base-526a0e99 fm_tmux_composer_state=empty
+target-78906756 fm_tmux_composer_state=empty

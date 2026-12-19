@@ -1,0 +1,50 @@
+## Claude 2.1.353 (Claude Code) in Herdr herdr 0.9.5 lab session fm-lab-composer-lead-2462495-21983, 120-col pane (119-col rule)
+=== reporter's exact title
+title_len=109 typed=[]
+ top_row=[─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) ─]
+ prompt_row=[❯]
+ opening_run=7 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== /rename title of 105 chars
+title_len=105 typed=[]
+ top_row=[─────────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Bra ─]
+ prompt_row=[❯]
+ opening_run=11 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=empty
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== /rename title of 110 chars
+title_len=110 typed=[]
+ top_row=[─────── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) ─]
+ prompt_row=[❯]
+ opening_run=7 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== /rename title of 114 chars
+title_len=114 typed=[]
+ top_row=[─── : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and ─]
+ prompt_row=[❯]
+ opening_run=3 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== /rename title of 115 chars
+title_len=115 typed=[]
+ top_row=[─ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and m ─]
+ prompt_row=[❯]
+ opening_run=1 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty
+=== /rename title of 116 chars
+title_len=116 typed=[]
+ top_row=[ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and mo ─]
+ prompt_row=[❯]
+ opening_run=0 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=unknown
+=== /rename title of 130 chars
+title_len=130 typed=[]
+ top_row=[ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 'sm-platform.inbox' steering in (Branch) and m… ─]
+ prompt_row=[❯]
+ opening_run=0 closing_rule_cols=119
+ base-526a0e99 fm_backend_herdr_composer_state=unknown
+ target-78906756 fm_backend_herdr_composer_state=empty

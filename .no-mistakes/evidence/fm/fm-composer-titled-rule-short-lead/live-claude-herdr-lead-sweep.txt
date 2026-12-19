@@ -1,0 +1,37 @@
+# Live Claude 2.1.353 (Claude Code) in Herdr herdr 0.9.5 lab session fm-lab-shortlead-1183938-28857 pane w1:p1, 93 columns, idle composer, title set by /rename
+== title length 82
+title-row lead dashes=8 width=93
+  row: ──────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steer end ─
+  product fm_backend_composer_state herdr (target 03163b9e): empty
+  base 526a0e99 classify same capture: empty
+  target 03163b9e classify same capture: empty
+== title length 83
+title-row lead dashes=7 width=93
+  row: ─────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steeri end ─
+  product fm_backend_composer_state herdr (target 03163b9e): empty
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: empty
+== title length 84
+title-row lead dashes=6 width=93
+  row: ────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steerin end ─
+  product fm_backend_composer_state herdr (target 03163b9e): unknown
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: unknown
+== title length 85
+title-row lead dashes=5 width=93
+  row: ───── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steering end ─
+  product fm_backend_composer_state herdr (target 03163b9e): unknown
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: unknown
+== title length 88
+title-row lead dashes=2 width=93
+  row: ── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steering Fi end ─
+  product fm_backend_composer_state herdr (target 03163b9e): unknown
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: unknown
+== title length 90
+title-row lead dashes=0 width=93
+  row:  Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steering Firs end ─
+  product fm_backend_composer_state herdr (target 03163b9e): unknown
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: unknown

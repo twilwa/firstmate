@@ -1,0 +1,17 @@
+== idle, 7-dash title
+title-row lead dashes=7 width=93
+  row: ─────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steeri end ─
+  product fm_backend_composer_state herdr (target 03163b9e): empty
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: empty
+== typed 'fix the login bug' (not submitted), same 7-dash title
+title-row lead dashes=7 width=93
+  row: ─────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steeri end ─
+  product fm_backend_composer_state herdr (target 03163b9e): pending
+  base 526a0e99 classify same capture: unknown
+  target 03163b9e classify same capture: pending
+
+─────── Firstmate instruction waiting: list inbox msg files in your sm-lab.inbox steeri end ─
+❯ fix the login bug
+─────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
