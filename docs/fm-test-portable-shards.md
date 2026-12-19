@@ -6,7 +6,7 @@
 ## Verification inputs
 
 Serial balance hints come from serial runs of the real lanes on `ubuntu-latest`; pool hints come from four-worker runs, as [Pool budget guard](#pool-budget-guard) describes.
-The concurrent isolation proof in [fm-test-isolation-proof.md](fm-test-isolation-proof.md) establishes concurrency safety, and its hosted run also supplies the current pool hints.
+The concurrent isolation proof in [fm-test-isolation-proof.md](fm-test-isolation-proof.md) establishes concurrency safety, while the current pool hints come from fork CI pool artifacts, as [Pool budget guard](#pool-budget-guard) records.
 Local timings are not interchangeable with CI timings: platform and machine load can affect each script differently and change their relative weights.
 
 The serial hint table was refreshed on 2026-10-29 from the four newest hosted fork main runs: [40664798225](https://github.com/twilwa/firstmate/actions/runs/40664798225), [40673507764](https://github.com/twilwa/firstmate/actions/runs/40673507764), [40703025845](https://github.com/twilwa/firstmate/actions/runs/40703025845), and [40796972623](https://github.com/twilwa/firstmate/actions/runs/40796972623).
@@ -26,11 +26,11 @@ Replace them with fork timing-artifact maxima at the next refresh.
 Upstream later moved part of `tests/fm-captain-hold-lifecycle.test.sh` into `tests/fm-captain-hold-teardown.test.sh` (shared fixtures in `tests/captain-hold-helpers.sh`) and part of `tests/fm-watch-triage.test.sh` into `tests/fm-watch-triage-busy.test.sh`.
 Until fork CI measures the four files, their hints split the parent hints by upstream's provisional shares: the fork's measured 671795 ms for the captain-hold parent and the inherited upstream 592950 ms for the watch-triage parent, giving 374540 ms and 297254 ms for the captain-hold pair, 395300 ms and 197650 ms for the watch-triage pair.
 The `tests/fm-pr-merge.test.sh` cases run as five pool members on the shared fixture in `tests/pr-merge-helpers.sh`: `tests/fm-pr-merge.test.sh` (GitHub merge, outcome reads, merge queue, arguments, durable outcome reports, backlog gate, squash summary), `tests/fm-pr-merge-checks.test.sh` (required and red checks, their waivers, check-run supersession), `tests/fm-pr-merge-heads.test.sh` (base-modified recovery, behind-branch updates, expected head), `tests/fm-pr-merge-forges.test.sh` (GitLab and Forgejo), and `tests/fm-pr-merge-away.test.sh` (away posture).
-Until fork CI measures the five files, their hints split the parent's hints by each file's share of the parent's per-case time: the pool parent is the slowest completed contended sample, 1393885 ms in fork main run [49724005383](https://github.com/twilwa/firstmate/actions/runs/49724005383), and the serial parent is the table's 461524 ms.
+Until fork CI measures the five files serially, their serial hints split the parent's serial hint, the table's 461524 ms, by each file's share of the parent's per-case time; their pool hints are measured, as [Pool budget guard](#pool-budget-guard) records.
 The shares, 24.2, 23.8, 18.4, 17.5, and 16.1 percent in the order above, come from the per-case output timestamps of the parent's serial CI lane in run [40796972623](https://github.com/twilwa/firstmate/actions/runs/40796972623); the 34 cases with no sample in that run are estimated from their merge-entrypoint calls at that run's mean time per call.
 `tests/fm-test-run.test.sh` now runs on a serial shard (see [Portable pool lane](#portable-pool-lane)), and its 938020 ms serial hint is provisional: its 340925 ms serial sample scaled by the growth of its contended pool sample from the proof's 537700 ms to the slowest completed 1479426 ms, in fork main run [50415628896](https://github.com/twilwa/firstmate/actions/runs/50415628896).
 Adding it moved the largest serial shard above the packing target, so the lane gained a fifteenth shard.
-Replace these six provisional hints with fork timing-artifact maxima at the next refresh.
+Replace these six provisional serial hints with fork timing-artifact maxima at the next refresh.
 The native-Windows-only `tests/fm-pi-windows-shell-invocation.test.sh` retains its separate 5121 ms Git Bash measurement instead of a portable capability skip.
 
 The upstream additions retain their provisional local serial measurements until a fork CI refresh replaces them with Ubuntu timing-artifact maxima:
@@ -77,8 +77,11 @@ The CI cap is the dedicated portable tier in [Timeouts](#timeouts) below.
 ### Pool budget guard
 
 `portable_pool_weight_hints` holds durations measured under four-worker contention, so the guard's makespan models the pool job's wall time rather than a serial floor.
-The original 25 values are the per-script `duration_ms` of the hosted four-worker proof run [40843566303](https://github.com/twilwa/firstmate/actions/runs/40843566303) ([fm-test-isolation-proof.md](fm-test-isolation-proof.md)); the five `tests/fm-pr-merge*.test.sh` values are the provisional splits [Verification inputs](#verification-inputs) describes.
-The added `tests/fm-park.test.sh` carries upstream's 70085 ms successful Ubuntu parallel-lane sample from run [42730709201](https://github.com/kunchenguid/firstmate/actions/runs/42730709201). Its four-worker isolation proof is recorded separately in `fm-test-isolation-proof.md`. That timing is not a fork four-worker pool measurement; refresh it from the pool's next successful CI artifacts.
+The values were refreshed on 2026-12-19 from the pool artifacts of fork runs [48913140415](https://github.com/twilwa/firstmate/actions/runs/48913140415), [49669361697](https://github.com/twilwa/firstmate/actions/runs/49669361697), [49724005383](https://github.com/twilwa/firstmate/actions/runs/49724005383), [50415628896](https://github.com/twilwa/firstmate/actions/runs/50415628896), [50424404483](https://github.com/twilwa/firstmate/actions/runs/50424404483), [50443368946](https://github.com/twilwa/firstmate/actions/runs/50443368946), [50499753867](https://github.com/twilwa/firstmate/actions/runs/50499753867), and [50504591255](https://github.com/twilwa/firstmate/actions/runs/50504591255).
+Each value is the script's slowest successful `duration_ms` across the runs whose head already contains the script's latest change.
+The failed main runs 49724005383, 50415628896, 50443368946, and 50504591255 contribute only their successfully completed scripts; the first three ran with the unsplit `tests/fm-pr-merge.test.sh` and with `tests/fm-test-run.test.sh` in the pool, so their samples may be more contended than the current layout's.
+The five `tests/fm-pr-merge*.test.sh` values come from the two runs of the split files, PR run 50499753867 and main run 50504591255.
+`tests/fm-park.test.sh`'s four-worker isolation proof is recorded separately in `fm-test-isolation-proof.md`.
 `--check-coverage` models the pool as the four-worker makespan of those hints, packed longest-first, and refuses a makespan above `PORTABLE_POOL_MAX_WEIGHT_MS` (`pool_budget_ms`, 1400000 ms).
 It also refuses the ceiling itself unless the 60-second setup allowance plus the ceiling plus the 1500-second per-file bound stays below the pool job timeout (`pool_timeout_min`), so any pool it accepts leaves a hung file room to fail by name.
 Today that is 60 + 1400 + 1500 = 2960 seconds against 3000.
@@ -88,7 +91,7 @@ When the guard trips, refresh the pool hints or move work out of the pool rather
 [`tests/fm-test-run.test.sh`](../tests/fm-test-run.test.sh), in `test_portable_pool_stays_fully_hinted_and_bounded`, requires every pool member to have a hint and the modeled makespan to stay inside the budget, and `test_portable_pool_wall_budget_boundary` verifies acceptance exactly at the budget and at the largest ceiling the timeout allows, and refusal one millisecond past either.
 Its scheduling regressions also check pool-hint scheduling for the pool and proven-isolated selections and preserve serial-weight scheduling for other selections.
 These checks do not detect a script outgrowing an existing hint or establish measured job headroom.
-Refresh `portable_pool_weight_hints` with the slowest completed `duration_ms` per script from several green CI runs' `fm-test-timing-portable-pool` artifact whenever the pool gains scripts or a member grows materially.
+Refresh `portable_pool_weight_hints` with the slowest successful `duration_ms` per script from several CI runs' `fm-test-timing-portable-pool` artifacts, including at least one green run, whenever the pool gains scripts or a member grows materially.
 
 The remote-secondmate lifecycle hint is 1005249 ms, its completed, passing `FM_TEST_END` sample from Ubuntu run [41289019354](https://github.com/kunchenguid/firstmate/actions/runs/41289019354). Rex lifecycle coverage outgrew the previous 345655 ms hint; serial shard 9 then reached the 30-minute job cap while running later tests. Eleven serial shards accommodate the refreshed weight within the unchanged modeled budget and timeout policy. This is a completed-script measurement from a partial run, not a successful whole-shard timing or a guarantee of future headroom.
 

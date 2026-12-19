@@ -1074,12 +1074,12 @@ test_tern_family_selection() {
 
 test_list_scheduled_proven_isolated_uses_pool_weights() {
   local first
-  first=$("$RUNNER" --list-scheduled --proven-isolated | head -n 2 | paste -sd ' ' -) \
+  first=$("$RUNNER" --list-scheduled --proven-isolated | head -n 3 | paste -sd ' ' -) \
     || fail "--list-scheduled --proven-isolated failed"
   # The proven set shares the pool lane's hint table, so its schedule must lead
   # with that table's heaviest members; serial hints would put
-  # fm-backend-t3code second.
-  [ "$first" = "tests/fm-lint.test.sh tests/fm-pr-merge.test.sh" ] \
+  # fm-pr-merge third.
+  [ "$first" = "tests/fm-lint.test.sh tests/fm-backend-t3code.test.sh tests/fm-pr-merge-heads.test.sh" ] \
     || fail "proven-isolated scheduling must order by pool hints, got $first"
   pass "proven-isolated scheduling orders by pool hints"
 }

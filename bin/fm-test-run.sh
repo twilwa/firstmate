@@ -221,13 +221,12 @@ JOBS_MAX=8
 MAX_WALL_MS=
 PER_SCRIPT_TIMEOUT_SECS=0
 # Bound applied automatically on the automatic --changed path, derived from
-# measured healthy runtimes with margin rather than picked: the slowest measured
-# serial script is tests/fm-remote-secondmate-lifecycle-e2e.test.sh at about
-# 559s under CI load (the hint table below records that loaded figure). 1500s
-# keeps every measured script under the bound with roughly 2.7x headroom over
-# the slowest loaded serial measurement. A pool member whose four-worker
-# contended CI samples approach the bound is split or moved to a serial shard
-# (docs/fm-test-portable-shards.md "Portable pool lane").
+# measured healthy runtimes with margin rather than picked: the largest serial
+# hint is tests/fm-test-run.test.sh at about 938s under CI load (the hint table
+# below records that loaded figure). 1500s keeps every hinted script under the
+# bound with roughly 1.6x headroom over that largest serial hint. A pool member
+# whose four-worker contended CI samples approach the bound is split or moved
+# to a serial shard (docs/fm-test-portable-shards.md "Portable pool lane").
 # The portable CI jobs apply the same bound under a job cap sized to cover setup,
 # the lane's packing ceiling (PORTABLE_SERIAL_MAX_WEIGHT_MS for serial shards,
 # PORTABLE_POOL_MAX_WEIGHT_MS for the pool lane), and this bound
@@ -629,35 +628,35 @@ EOF
 # refresh procedure are owned by docs/fm-test-portable-shards.md.
 portable_pool_weight_hints() {
   cat <<'EOF'
-tests/fm-arm-pretool-check.test.sh 36611
-tests/fm-backend-herdr.test.sh 48223
-tests/fm-backend-t3code.test.sh 321172
-tests/fm-brief.test.sh 21049
-tests/fm-cd-pretool-check.test.sh 17188
-tests/fm-composer-ghost.test.sh 2669
-tests/fm-composer-lib.test.sh 36296
-tests/fm-crew-state.test.sh 144732
-tests/fm-ensure-agents-md.test.sh 876
-tests/fm-grok-harness.test.sh 8760
-tests/fm-herdr-lab.test.sh 21816
-tests/fm-lint.test.sh 419965
-tests/fm-park.test.sh 70085
-tests/fm-pi-primary-types.test.sh 31250
-tests/fm-pr-merge-away.test.sh 224422
-tests/fm-pr-merge-checks.test.sh 332152
-tests/fm-pr-merge-forges.test.sh 244261
-tests/fm-pr-merge-heads.test.sh 256421
-tests/fm-pr-merge.test.sh 336632
-tests/fm-review-diff.test.sh 5999
-tests/fm-send-popup-settle.test.sh 7143
-tests/fm-send-settle.test.sh 2586
-tests/fm-send-strict.test.sh 10583
-tests/fm-spawn-batch.test.sh 4051
-tests/fm-supervision-instructions.test.sh 1041
-tests/fm-t3-mcp.test.sh 38342
-tests/fm-tmux-submit-busy.test.sh 3104
-tests/fm-transition-lib.test.sh 274
-tests/fm-x-mode.test.sh 53255
+tests/fm-arm-pretool-check.test.sh 61492
+tests/fm-backend-herdr.test.sh 110424
+tests/fm-backend-t3code.test.sh 442536
+tests/fm-brief.test.sh 43204
+tests/fm-cd-pretool-check.test.sh 64552
+tests/fm-composer-ghost.test.sh 7830
+tests/fm-composer-lib.test.sh 96427
+tests/fm-crew-state.test.sh 303938
+tests/fm-ensure-agents-md.test.sh 2897
+tests/fm-grok-harness.test.sh 19725
+tests/fm-herdr-lab.test.sh 39448
+tests/fm-lint.test.sh 1018528
+tests/fm-park.test.sh 188625
+tests/fm-pi-primary-types.test.sh 60862
+tests/fm-pr-merge-away.test.sh 135474
+tests/fm-pr-merge-checks.test.sh 270156
+tests/fm-pr-merge-forges.test.sh 255184
+tests/fm-pr-merge-heads.test.sh 381009
+tests/fm-pr-merge.test.sh 375868
+tests/fm-review-diff.test.sh 77959
+tests/fm-send-popup-settle.test.sh 34180
+tests/fm-send-settle.test.sh 11869
+tests/fm-send-strict.test.sh 48725
+tests/fm-spawn-batch.test.sh 12778
+tests/fm-supervision-instructions.test.sh 4866
+tests/fm-t3-mcp.test.sh 56597
+tests/fm-tmux-submit-busy.test.sh 6045
+tests/fm-transition-lib.test.sh 1016
+tests/fm-x-mode.test.sh 93521
 EOF
 }
 
