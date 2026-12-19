@@ -1,0 +1,14 @@
+## Pi running a user '!sleep 40' bash command while hc reports error
+{"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2131143}
+────────────────────────────────────────
+ $ sleep 40
+ ⠧ Running... (escape to cancel)
+────────────────────────────────────────
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        
+## opted-in composer_state:
+empty
+## busy classifier (fm_busy_lines_match pi) over the visible pane:
+not-busy

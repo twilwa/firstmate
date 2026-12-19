@@ -1,0 +1,40 @@
+## HEAD 53ebbe61: exit where the first proof reading is clean but a user !command starts before the second (recheck window 10s)
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.9%/128k (auto)                                                                                    
+t+4s: typing '!sleep 25; echo SLEEP2-FINISHED' into Pi
+--- fm-control exit output:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: task pierr2's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+after: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+sleep running: 3385395 /bin/bash -c sleep 25; echo SLEEP2-FINISHED 3385401 sleep 25 
+─────────────────────────────────�
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.9%/128k (auto)                                                                                    
+--- after command completed: {"status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+SLEEP2-FINISHED lines on screen: 2
+
+## rerun with timing: recheck window 20s, !command typed at t+12s; elapsed >= 20s proves the first reading passed and the sleep ran
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.9%/128k (auto)                                                                                    
+t+12s: typing '!sleep 30; echo SLEEP3-FINISHED' into Pi
+--- fm-control exit output:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: task pierr2's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1 elapsed=25s
+after: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+sleep running: (probe self-matched the driver shell and is not evidence; proof: Pi pid unchanged at 3377626, SLEEP3-FINISHED printed below, and a successful exit with a 3s window took 17s, so a 25s refusal means the 20s recheck sleep ran, i.e. the first reading passed and the second refused)
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.9%/128k (auto)                                                                                    
+--- after command completed: {"status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3377626}
+SLEEP3-FINISHED lines on screen: 2

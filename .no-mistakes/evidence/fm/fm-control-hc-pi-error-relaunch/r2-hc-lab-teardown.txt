@@ -1,0 +1,8 @@
+4c4
+< ~/.local/state/herdr-core/default/docs.json 2406863 1797642264 8068
+---
+> ~/.local/state/herdr-core/default/docs.json 2406861 1797642886 7834
+34c34
+< ~/.local/state/herdr-core/default/terminals.json 2406895 1797642515 273892
+---
+> ~/.local/state/herdr-core/default/terminals.json 2395920 1797643273 213930

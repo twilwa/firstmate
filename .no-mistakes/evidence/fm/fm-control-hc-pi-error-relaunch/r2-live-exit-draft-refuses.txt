@@ -1,0 +1,31 @@
+## HEAD 53ebbe61: exit on error-state Pi whose composer holds a draft ('draft keep')
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3049737}
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+draft keep
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.1%/128k (auto)                                                                                                                                                                               lab-model
+--- run: fm-control.sh pierr2 exit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: task pierr2's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+--- run: fm-control.sh pierr2 relaunch
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: relaunch of a ship task requires --note (or --note-file): the replacement worker inherits the local copy but none of the conversation, so it must be told what happened
+rc=1
+after: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3049737}
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+draft keep
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.1%/128k (auto)                                                                                                                                                                               lab-model
+--- run: fm-control.sh pierr2 relaunch --note ...
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: task pierr2's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'relaunch'
+error: relaunch of pierr2 failed while stopping the old agent, which is still running; its original instructions were restored
+rc=1
+after: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3049737}
+draft keep
+──────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.1%/128k (auto)                                                                

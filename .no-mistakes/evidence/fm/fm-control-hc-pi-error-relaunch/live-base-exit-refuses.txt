@@ -1,0 +1,11 @@
+## BASE 296f2898 code (bin/backends/hc.sh + bin/fm-control.sh swapped in at the same root): fm-control.sh pierr1 exit
+{"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2030084}
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.kxWspQ
+error: task pierr1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+## after (Pi still running, no /quit sent):
+{"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2030084}
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.1%/128k (auto)                                                                                                        

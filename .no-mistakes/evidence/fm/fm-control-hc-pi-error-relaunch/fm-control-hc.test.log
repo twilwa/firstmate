@@ -1,0 +1,10 @@
+1..7
+ok - hc: control exit proves stopped without killing the terminal; send acceptance alone cannot prove it
+ok - hc: exit stops an error-state Pi only when two readings show a blank composer and an idle footer
+ok - hc: relaunch recovers an error-state Pi in the same terminal and keeps the work
+ok - hc: exit passes on a proven idle agy or Pi composer; drafts and other harnesses still refuse
+ok - hc: relaunch reuses endpoint and work
+ok - hc: missing, finished, and unreadable refuse rebind
+ok - hc: pending, unknown, ambiguous, unreadable, and foreign refuse before input
+FM_TEST_COMPLETE
+exit=0

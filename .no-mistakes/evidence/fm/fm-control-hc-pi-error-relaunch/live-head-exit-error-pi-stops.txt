@@ -1,0 +1,19 @@
+## HEAD e1c89746: fm-control.sh pierr1 exit on live error-state Pi, blank composer, idle footer
+before: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2298013}
+--- pane before:
+ Error: Connection error.: bad port
+ Error: Retry failed after 3 attempts: Connection error.: bad port
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.1%/128k (auto)                                                                                                        
+--- run:
+stopped pierr1 harness=pi backend=hc endpoint=fm-hclab-pierr-1820701-6457:t2 worktree=/tmp/fm-pierr-work.9aLK/wt
+rc=0
+after: {"state":"live","status":null,"fg":"bash","pid":1942735}
+hc terminal t2 still present: {"address":"t2","state":"live","labels":"fm-pierr1"}
+--- pane after:
+2.1%/128k (auto)                                                                                                        
+To resume this session:
+pi --agent-dir /tmp/fm-pierr-work.9aLK/piagent --session 01a28bcd-96da-7700-aa46-373fa384709a
+firstmate@vmi3582798:/tmp/fm-pierr-work.9aLK/wt$

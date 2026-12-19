@@ -1,0 +1,14 @@
+## HEAD: draft typed between the two readings (FM_BACKEND_HC_PI_ERROR_RECHECK_SECS default 3s)
+before: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2298013}
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.1%/128k (auto)                                                                                                        
+typed 'late draft' at ~1.8s
+error: task pierr1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+after: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2298013}
+late draft
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.1%/128k (auto)                                                                                                        

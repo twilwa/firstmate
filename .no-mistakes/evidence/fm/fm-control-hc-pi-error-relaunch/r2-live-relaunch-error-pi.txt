@@ -1,0 +1,76 @@
+## HEAD 53ebbe61: fm-control.sh pierr2 relaunch on live error-state Pi with blank composer
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3049737}
+worktree HEAD before: b4a678b27a75ce577bf27e433559bf050a29499b
+git status before:
+?? draft.txt
+draft.txt before: unfinished work
+--- pane before:
+ SLEEP-FINISHED
+─────────────────────────────────�
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.1%/128k (auto)                                                                                    
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+error: legacy mixed # Task brief has no provenance-marked captain words for no-mistakes --intent; add [captain] lines or migrate to ## Captain's intent and ## Firstmate spec
+error: the replacement agent for pierr2 could not be launched on pi
+error: pierr2's agent was stopped but the replacement did not launch; no agent is running, and its work plus the recorded progress note are preserved at /tmp/fm-pierr2.GkBU/wt
+rc=1
+after: {"state":"live","status":null,"fg":"bash","pid":2988302}
+worktree HEAD after: b4a678b27a75ce577bf27e433559bf050a29499b
+git status after:
+?? draft.txt
+draft.txt after: unfinished work
+meta endpoint: window=fm-hclab-pierr2-2984548-16906:t1 harness=pi hc_terminal=t1 
+hc ls:
+{"address":"t1","state":"live"}
+--- pane after:
+─────────────────────────────────�
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.1%/128k (auto)                                                                                    
+To resume this session:
+pi --agent-dir /tmp/fm-pierr2.GkBU/piagent --session 01a28bd8-ed1e-7109-8aec-d607b23aefe4
+firstmate@vmi3582798:/tmp/fm-pierr2.GkBU/wt$
+
+## fixture fix: brief lacked [captain] provenance (setup error, not product); relaunch from the stopped terminal to get a fresh Pi
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+warning: /tmp/fm-lab.Dma91h/data/pierr2/launch-brief.md records no ship branch; defaulting to legacy branch fm/pierr2
+warning: /tmp/fm-lab.Dma91h/data/pierr2/launch-brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its defin
+relaunched pierr2 harness=pi from=pi model=default effort=default backend=hc endpoint=fm-hclab-pierr2-2984548-16906:t1 worktree=/tmp/fm-pierr2.GkBU/wt
+rc=0
+
+## HEAD 53ebbe61: relaunch of the relaunched worker whose first turn left hc state=error (the motivating case)
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3240157}
+worktree HEAD before: b4a678b27a75ce577bf27e433559bf050a29499b
+git status before: ?? draft.txt 
+draft.txt before: unfinished work
+--- pane before:
+ If this looks like a pi bug, use /bug to send a report to the developers.
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.7%/128k (auto)                                                                                    
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+relaunched pierr2 harness=pi from=pi model=default effort=default backend=hc endpoint=fm-hclab-pierr2-2984548-16906:t1 worktree=/tmp/fm-pierr2.GkBU/wt
+rc=0
+after: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3305564}
+worktree HEAD after: b4a678b27a75ce577bf27e433559bf050a29499b
+git status after: ?? draft.txt 
+draft.txt after: unfinished work
+meta endpoint: window=fm-hclab-pierr2-2984548-16906:t1 harness=pi hc_terminal=t1 
+hc ls: [{"address":"t1","state":"live"}]
+--- pane after:
+ Error: Invalid URL
+ If this looks like a pi bug, use /bug to send a report to the developers.
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.8%/128k (auto)                                                                                    

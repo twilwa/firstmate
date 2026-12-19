@@ -1,0 +1,19 @@
+## HEAD: exit with a typed draft in the error-state Pi's composer
+before: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2131143}
+--- pane before:
+────────────────────────────────────────
+keep draft
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.kxWspQ
+error: task pierr1's composer state is 'unknown', not proven empty; refusing to type the /quit exit command because it could concatenate onto existing text. Clear the composer, then retry 'exit'
+rc=1
+after: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2131143}
+--- pane after (draft must remain, no /quit appended):
+────────────────────────────────────────
+keep draft
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        

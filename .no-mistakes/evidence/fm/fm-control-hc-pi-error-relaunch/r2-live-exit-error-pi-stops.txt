@@ -1,0 +1,29 @@
+## HEAD 53ebbe61: fm-control.sh pierr2 exit on live error-state Pi, blank composer, idle footer
+before: {"state":"live","status":{"app":"pi","msg":"Invalid URL","state":"error"},"fg":"pi","pid":3305564}
+--- pane before:
+ Error: Invalid URL
+ If this looks like a pi bug, use /bug to send a report to the developers.
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt (task-pierr2)
+2.8%/128k (auto)                                                                                    
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+stopped pierr2 harness=pi backend=hc endpoint=fm-hclab-pierr2-2984548-16906:t1 worktree=/tmp/fm-pierr2.GkBU/wt
+
+real	0m17.184s
+user	0m3.319s
+sys	0m4.689s
+rc=0
+after: {"state":"live","status":null,"fg":"bash","pid":2988302}
+hc terminal still present: [{"address":"t1","state":"live"}]
+worktree: HEAD b4a678b27a75ce577bf27e433559bf050a29499b; status: ?? draft.txt ; draft.txt: unfinished work
+--- pane after:
+2.8%/128k (auto)                                                                                    
+To resume this session:
+pi --agent-dir /tmp/fm-pierr2.GkBU/piagent --session 01a28bdc-b4ab-7337-ae20-0b2e8af1e10a
+firstmate@vmi3582798:/tmp/fm-pierr2.GkBU/wt$
+--- second exit (idempotence):
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+already-stopped pierr2 harness=pi backend=hc endpoint=fm-hclab-pierr2-2984548-16906:t1 worktree=/tmp/fm-pierr2.GkBU/wt
+rc=0

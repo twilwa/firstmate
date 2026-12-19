@@ -1,0 +1,21 @@
+## BASE 296f2898: tmux-backed Pi (dead provider, blank composer) - fm-control.sh pierr3 exit
+pane cmd before: pi
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt3 (task-pierr3)
+2.1%/128k (auto)                                                                                    
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+stopped pierr3 harness=pi backend=tmux endpoint=lab:fm-pierr3 worktree=/tmp/fm-pierr2.GkBU/wt3
+rc=0
+pane cmd after: bash
+
+## HEAD 53ebbe61: tmux-backed Pi (dead provider, blank composer) - fm-control.sh pierr3 exit
+pane cmd before: pi
+─────────────────────────────────�
+─────────────────────────────────�
+/tmp/fm-pierr2.GkBU/wt3 (task-pierr3)
+2.1%/128k (auto)                                                                                    
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.Dma91h
+stopped pierr3 harness=pi backend=tmux endpoint=lab:fm-pierr3 worktree=/tmp/fm-pierr2.GkBU/wt3
+rc=0
+pane cmd after: bash

@@ -1,0 +1,12 @@
+## live hc lab: task Pi state
+{"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":1952072}
+## composer_state, no opt-in (steering/watcher path), harness pi
+unknown
+## composer_state, FM_BACKEND_HC_PI_ERROR_PROOF=1, harness pi
+empty
+real	0m4.321s
+user	0m0.867s
+sys	0m0.507s
+
+## composer_state, opt-in but harness claude
+unknown

@@ -1,0 +1,24 @@
+## HEAD: exit while error-state Pi runs a user bash command ('!sleep 60')
+before: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2131143}
+ ⠇ Running... (escape to cancel)
+────────────────────────────────────────
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        
+sleep before: 2238246 /bin/bash -c sleep 60; echo SLEEP-FINISHED
+2238249 sleep 60
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.kxWspQ
+stopped pierr1 harness=pi backend=hc endpoint=fm-hclab-pierr-1820701-6457:t2 worktree=/tmp/fm-pierr-work.9aLK/wt
+rc=0
+after: {"state":"live","status":null,"fg":"bash","pid":1942735}
+sleep after: none
+────────────────────────────────────────
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        
+To resume this session:
+pi --agent-dir /tmp/fm-pierr-work.9aLK/piagent --session 01a28bcb-6ebd-71b2-84c2-1e5d06335e05
+firstmate@vmi3582798:/tmp/fm-pierr-work.9aLK/wt$

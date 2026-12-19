@@ -1,0 +1,45 @@
+## HEAD e1c89746: fm-control.sh pierr1 relaunch on live error-state Pi
+before: {"state":"live","status":{"app":"pi","msg":"Connection error.: bad port","state":"error"},"fg":"pi","pid":2030084}
+worktree HEAD before: 447a60bb9651031adc0485a71c06fb4989ff0c18
+git status before:
+?? draft.txt
+draft.txt before: unfinished work
+--- pane before:
+ Error: Connection error.: bad port
+ Error: Retry failed after 3 attempts: Connection error.: bad port
+────────────────────────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.1%/128k (auto)                                                                                                        
+--- run:
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.kxWspQ
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.kxWspQ
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+●  WATCHER DOWN - SUPERVISION IS OFF
+●  1 task(s) in flight, but no watcher has a fresh beacon (last beat: never, grace 300s).
+●  Trust the emitted supervision protocol for this harness; do not use shell & for watcher repair.
+●  This is a supervision warning only; the guarded operation WILL still run.
+●  watcher supervision needs Stop-owned automatic recovery; inspect the hook registration and startup status before ending the turn.
+●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+warning: /tmp/fm-lab.kxWspQ/data/pierr1/launch-brief.md records no ship branch; defaulting to legacy branch fm/pierr1
+warning: /tmp/fm-lab.kxWspQ/data/pierr1/launch-brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+relaunched pierr1 harness=pi from=pi model=default effort=default backend=hc endpoint=fm-hclab-pierr-1820701-6457:t2 worktree=/tmp/fm-pierr-work.9aLK/wt
+rc=0
+after: {"state":"live","status":{"app":"pi","state":"working"},"fg":"pi","pid":2131143}
+worktree HEAD after: 447a60bb9651031adc0485a71c06fb4989ff0c18
+git status after:
+?? draft.txt
+draft.txt after: unfinished work
+meta terminal: window=fm-hclab-pierr-1820701-6457:t2 harness=pi hc_terminal=t2 
+hc ls:
+{"address":"t1","state":"live","agent":"pi"}
+{"address":"t2","state":"live","agent":"pi"}
+--- pane after:
+ Captain intent authorized for --intent
+ Live lab: recover an error-state Pi.
+ Error: Connection error.: bad port
+ Error: Connection error.: bad port
+── ⠴ Retrying (2/3) in 2s... (escape to cancel) ──────────────────────
+────────────────────────────────────────
+/tmp/fm-pierr-work.9aLK/wt (task-pierr1)
+2.7%/128k (auto)                                                                                                        
