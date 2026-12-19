@@ -616,6 +616,55 @@ test_claude_slash_popup_marked_row_is_not_a_second_composer() {
   pass "fm_composer_extract_selected_content: Claude 2.1.291's marked popup row is not read as the composer"
 }
 
+# The same real captures with ONLY their top rule synthesized into Claude's
+# session-titled shape (`──…── demo-titled ─`, same width), plus
+# exit-typed-titled-rule, a composite already in that shape: the idle 119-column
+# screen read from a named Claude pane (title neutralized, transcript dropped)
+# with a typed /exit and the exit-typed popup rows. A titled rule opens
+# no separator pair, so the popup demotion must find the composer row between
+# the titled rule and its closing rule: before it did, the whole popup list was
+# read as the typed command and fm-control exit cleared a typed /exit.
+test_claude_slash_popup_under_titled_rule_is_not_the_composer() {
+  local dir=$ROOT/tests/captures/claude-2.1.291-slash-popup pair name want screen out claude_idle
+  local rule='────────────────────────'
+  local titled='────────── demo-titled ─'
+  claude_idle=$(printf 'claude\tidle')
+  for pair in \
+    'exit-typed:/exit' \
+    'exit-typed-with-notice:/exit' \
+    'no-mistakes-typed:/no-mistakes' \
+    'slash-only:/' \
+    'truncated-name:/claude-md-management:claude-md-improver' \
+    'exit-typed-titled-rule:/exit'
+  do
+    name=${pair%%:*}
+    want=${pair#*:}
+    screen=$(sed '1s/──────────────\x1b\[0m$/ demo-titled ─\x1b[0m/' "$dir/$name.ansi")
+    printf '%s\n' "$screen" | grep -F ' demo-titled ─' >/dev/null || fail "$name: the screen has no titled rule"
+    out=$(FM_COMPOSER_GHOST_LUMA_MAX=0 fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$screen")
+    [ "$out" = "$want" ] || fail "$name under a titled rule: the composer content must be '$want', not the popup list, got '$out'"
+    out=$(FM_COMPOSER_GHOST_LUMA_MAX=0 fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$screen" "$want")
+    [ "$out" = "$want" ] || fail "$name under a titled rule with a slash payload: the composer content must be '$want', got '$out'"
+    assert_screen "$name typed under a titled rule on herdr" pending "$CAPS_STYLED" "$screen" '' "$claude_idle"
+  done
+  # The titled-rule envelope is Claude's alone: another harness scope keeps the
+  # previous reading of the same screen.
+  screen=$(sed '1s/──────────────\x1b\[0m$/ demo-titled ─\x1b[0m/' "$dir/exit-typed.ansi")
+  out=$(FM_COMPOSER_HARNESS=devin FM_COMPOSER_GHOST_LUMA_MAX=0 fm_composer_extract_selected_content "$CAPS_STYLED_NOID" "$screen")
+  case "$out" in
+    '/exit Exit the CLI'*) ;;
+    *) fail "outside Claude's scope the titled-rule popup demotion must not apply, got '$out'" ;;
+  esac
+  # An empty composer under a titled rule above a popup-shaped row is no popup
+  # (nothing typed opens one), so it must never read empty.
+  screen=$titled$'\n❯'"$NBSP"$'\n'"$rule"$'\n  ❯ /exit    Exit the CLI\n    /context    Visualize context'
+  assert_screen "an empty titled composer above a popup-shaped row" pending "$CAPS_STYLED_NOID" "$screen"
+  # Typed prose under a titled rule does not license the demotion either.
+  screen=$titled$'\n❯ fix the login bug\n'"$rule"$'\n  ❯ /exit    Exit the CLI'
+  assert_screen "typed prose under a titled rule above a popup-shaped row" pending "$CAPS_STYLED_NOID" "$screen"
+  pass "fm_composer_extract_selected_content: under Claude's session-titled rule the marked popup row is not read as the composer"
+}
+
 test_claude_slash_popup_demotion_only_ever_refuses() {
   # The popup demotion falls back to the envelope above the marked row, so it
   # may only fire when that envelope holds typed `/` text and the row has the
@@ -2039,6 +2088,7 @@ test_composer_footer_demotion_needs_a_proven_pair
 test_composer_footer_zone_is_shape_independent
 test_composer_footer_zone_refuses_rather_than_allows
 test_claude_slash_popup_marked_row_is_not_a_second_composer
+test_claude_slash_popup_under_titled_rule_is_not_the_composer
 test_claude_slash_popup_demotion_only_ever_refuses
 test_matrix_codex_dim_hint_row
 test_matrix_muse_truecolor_glyph_survives_signal_loss

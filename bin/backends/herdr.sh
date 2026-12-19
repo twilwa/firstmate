@@ -3702,7 +3702,11 @@ fm_backend_herdr_send_text_submit() {  # <target> <text> <retries> <enter-sleep>
       return 0
     }
   fi
-  fm_backend_herdr_send_literal "$target" "$text" || { printf 'send-failed'; return 0; }
+  fm_backend_herdr_send_literal "$target" "$text" || {
+    echo "error: the text could not be typed into $target" >&2
+    printf 'send-failed'
+    return 0
+  }
   sleep "$settle"
   if [ "$proof" = 1 ]; then
     # Only this post-type proof supplies the payload: single-token slash
@@ -3711,8 +3715,10 @@ fm_backend_herdr_send_text_submit() {  # <target> <text> <retries> <enter-sleep>
     if ! content=$(fm_backend_herdr_composer_content "$target" "$text") \
       || ! fm_backend_herdr_composer_payload_shown "$text" "$content"; then
       if fm_backend_herdr_composer_clear "$target" "$text"; then
+        echo "error: not submitted to $target: its Claude composer did not show the typed text after typing, so it was cleared back to empty" >&2
         printf 'send-failed'
       else
+        echo "error: not submitted to $target: its Claude composer did not show the typed text after typing, and clearing it could not be verified, so leftover text may remain" >&2
         printf 'unknown'
       fi
       return 0
@@ -3734,6 +3740,7 @@ fm_backend_herdr_send_text_submit() {  # <target> <text> <retries> <enter-sleep>
     elif [ "$enter_sent" -eq 0 ]; then
       i=$((i + 1))
       if [ "$i" -ge "$retries" ]; then
+        echo "error: the text was typed into $target but no Enter could be sent to submit it" >&2
         printf 'send-failed'
         return 0
       fi

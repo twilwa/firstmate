@@ -2145,14 +2145,28 @@ _fm_composer_locate_footer_zone() {  # <plain>
 #   - the row opens `/` (or `…`, a name truncated to its column) and carries a
 #     gap of two or more spaces before its description. A numbered-choice
 #     dialog row (`❯ 1. Yes`) has neither, and stays a bare candidate.
+# A composer under a titled top rule (Claude's session-named rule) has no
+# separator pair, so the footer zone proves no envelope for it. When none was
+# proven, the glyph row standing in its own titled rules
+# (_fm_composer_titled_glyph_row) is that envelope here, recorded in
+# FM_COMPOSER_FOOTER_GLYPH and FM_COMPOSER_FOOTER_AFTER for the caller's
+# demotion only when the row is a popup selection; every condition above still
+# holds for it.
 _fm_composer_bare_is_popup_selection() {  # <plain-screen> <screen> <styled> <row>
   local plain=$1 screen=$2 styled=$3 row=$4 trimmed glyph='' rest
-  [ "$row" -ge 0 ] && [ "$FM_COMPOSER_FOOTER_GLYPH" -ge 0 ] \
-    && [ "$row" -gt "$FM_COMPOSER_FOOTER_AFTER" ] || return 1
-  trimmed=$(_fm_composer_screen_row "$FM_COMPOSER_FOOTER_GLYPH" "$plain")
+  local glyph_row=$FM_COMPOSER_FOOTER_GLYPH after=$FM_COMPOSER_FOOTER_AFTER titled=0
+  if [ "$glyph_row" -lt 0 ] && [ "$row" -ge 0 ] \
+     && _fm_composer_titled_glyph_row "$plain"; then
+    after=$FM_COMPOSER_SCAN_PI_LAST_SEPARATOR
+    glyph_row=$FM_COMPOSER_TITLED_GLYPH_ROW
+    titled=1
+  fi
+  [ "$row" -ge 0 ] && [ "$glyph_row" -ge 0 ] \
+    && [ "$row" -gt "$after" ] || return 1
+  trimmed=$(_fm_composer_screen_row "$glyph_row" "$plain")
   fm_composer_normalize_trim_var trimmed
   fm_composer_leading_agent_glyph_var glyph "$trimmed" || return 1
-  rest=$(_fm_composer_screen_row "$FM_COMPOSER_FOOTER_GLYPH" "$screen")
+  rest=$(_fm_composer_screen_row "$glyph_row" "$screen")
   rest=$(_fm_composer_row_content "$rest" "$styled")
   rest=${rest#"$glyph"}
   fm_composer_normalize_trim_var rest
@@ -2162,7 +2176,11 @@ _fm_composer_bare_is_popup_selection() {  # <plain-screen> <screen> <styled> <ro
   fm_composer_leading_agent_glyph_var glyph "$trimmed" || return 1
   rest=${trimmed#*"$glyph"}
   fm_composer_normalize_trim_var rest
-  [[ $rest =~ ^(/|…)[^[:space:]].*[[:space:]]{2,}[^[:space:]] ]]
+  [[ $rest =~ ^(/|…)[^[:space:]].*[[:space:]]{2,}[^[:space:]] ]] || return 1
+  if [ "$titled" = 1 ]; then
+    FM_COMPOSER_FOOTER_AFTER=$after
+    FM_COMPOSER_FOOTER_GLYPH=$glyph_row
+  fi
 }
 
 # _fm_composer_bare_rule_sandwich: 0 when bare agent-glyph <row> sits in its
@@ -2179,6 +2197,35 @@ _fm_composer_bare_is_popup_selection() {  # <plain-screen> <screen> <styled> <ro
 # directly above and an unbroken wrap region down to the rule keep the
 # staleness rule intact everywhere else: a glyph stranded in scrollback has
 # transcript rows, not its own rules, around it.
+# _fm_composer_titled_glyph_row: 0 when the screen's only unmatched separator
+# closes a glyph row standing in its own titled composer rules
+# (_fm_composer_bare_rule_sandwich), recording that row in
+# FM_COMPOSER_TITLED_GLYPH_ROW. Only the rows the sandwich would accept as wrap
+# rows are searched, so a glyph row anywhere else is never claimed. Only
+# Claude's `❯` row qualifies, and only when FM_COMPOSER_HARNESS names no
+# harness or names claude: the marked popup row is Claude's shape alone.
+_fm_composer_titled_glyph_row() {  # <plain-screen>
+  local plain=$1 close row max trimmed glyph=''
+  FM_COMPOSER_TITLED_GLYPH_ROW=-1
+  [ "$FM_COMPOSER_SCAN_PI_PAIR_FOUND" = 0 ] || return 1
+  case "${FM_COMPOSER_HARNESS:-}" in ''|claude) ;; *) return 1 ;; esac
+  close=$FM_COMPOSER_SCAN_PI_LAST_SEPARATOR
+  max=$FM_COMPOSER_PI_MAX_LINES
+  case "$max" in ''|*[!0-9]*|0) max=8 ;; esac
+  row=$((close - 1))
+  while [ "$row" -ge 1 ] && [ "$((close - row))" -le "$max" ]; do
+    trimmed=$(_fm_composer_screen_row "$row" "$plain")
+    fm_composer_normalize_trim_var trimmed
+    if fm_composer_leading_agent_glyph_var glyph "$trimmed" && [ "$glyph" = '❯' ] \
+       && _fm_composer_bare_rule_sandwich "$plain" "$row"; then
+      FM_COMPOSER_TITLED_GLYPH_ROW=$row
+      return 0
+    fi
+    row=$((row - 1))
+  done
+  return 1
+}
+
 _fm_composer_bare_rule_sandwich() {  # <plain-screen> <row>
   local plain=$1 row=$2 above below close next max prompt
   [ "$row" -ge 1 ] || return 1
@@ -2272,9 +2319,10 @@ _fm_composer_select_cursorless() {  # <plain-screen> <screen> <styled>
      && [ "$FM_COMPOSER_SCAN_PI_LAST_SEPARATOR" -gt "$generic" ]; then
     # Spare only a bare glyph inside its own titled composer rules; see
     # _fm_composer_bare_rule_sandwich for why that shape is not scrollback.
+    # The bare row may be the popup selection's demoted composer row.
     if ! { [ "$FM_COMPOSER_SELECTED_KIND" = bare ] \
-           && [ "$generic" = "$FM_COMPOSER_SCAN_BARE_ROW" ] \
-           && _fm_composer_bare_rule_sandwich "$plain" "$FM_COMPOSER_SCAN_BARE_ROW"; }; then
+           && [ "$generic" = "$bare" ] \
+           && _fm_composer_bare_rule_sandwich "$plain" "$bare"; }; then
       FM_COMPOSER_SELECTED_KIND=
       return 1
     fi
