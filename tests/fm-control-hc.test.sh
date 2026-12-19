@@ -201,6 +201,7 @@ test_exit_passes_on_a_proven_idle_agy_or_pi_composer() {
 # A Pi terminal hc reports in native error state, with Pi's own idle footer
 # under a blank composer between two rules.
 PI_RULE='──────────────────────────────────────────────────'
+# shellcheck disable=SC2016 # literal Pi cost footer, not an expansion
 PI_FOOTER='$0.000 (sub) 5.4%/272k (auto)'
 pi_error_screen() {  # idle|busy|running|draft
   case "$1" in
