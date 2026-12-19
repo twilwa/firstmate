@@ -3614,6 +3614,8 @@ fm_backend_herdr_proof_lines() {  # <text>
 # 2.1.283 draws a typed slash command in muted grey 38;2;112;112;112 (verified
 # live), which that strip dropped, judging a typed /exit unsent. Claude's own
 # ghost suggestion is SGR-2 dim and is still stripped.
+# Returns 2 when neither capture could be read, and 1 when the capture shows
+# no selected composer, so the payload proof can say which refusal it made.
 fm_backend_herdr_composer_content() {  # <target> [slash-payload]
   local target=$1 payload=${2:-} cap caps
   if cap=$(fm_backend_herdr_visible_capture_ansi "$target" 2>/dev/null) && [ -n "$cap" ]; then
@@ -3621,9 +3623,9 @@ fm_backend_herdr_composer_content() {  # <target> [slash-payload]
   elif cap=$(fm_backend_herdr_visible_capture "$target") && [ -n "$cap" ]; then
     caps=$(printf 'styled=0\ncursor=0\nidentity=0')
   else
-    return 1
+    return 2
   fi
-  FM_COMPOSER_GHOST_LUMA_MAX=0 fm_composer_extract_selected_content "$caps" "$cap" "$payload"
+  FM_COMPOSER_GHOST_LUMA_MAX=0 fm_composer_extract_selected_content "$caps" "$cap" "$payload" || return 1
 }
 
 # fm_backend_herdr_composer_payload_shown: 0 when <after>, read from a
@@ -3686,9 +3688,19 @@ fm_backend_herdr_send_text_submit() {  # <target> <text> <retries> <enter-sleep>
   [ "${identity%%$'\t'*}" != polytoken ] || busy_harness=polytoken
   if [ "${identity%%$'\t'*}" = claude ]; then
     proof=1
-    content=$(fm_backend_herdr_composer_content "$target") \
-      || { printf 'send-failed'; return 0; }
-    [ -z "${content//[$' \t\r\n\v\f']/}" ] || { printf 'send-failed'; return 0; }
+    content=$(fm_backend_herdr_composer_content "$target") || {
+      case $? in
+        2) echo "error: nothing typed into $target: its pane could not be read for the Claude composer proof" >&2 ;;
+        *) echo "error: nothing typed into $target: composer state unknown - no Claude composer shape was recognised on the screen (a rule row above the prompt that did not classify, a dialog, or no prompt row)" >&2 ;;
+      esac
+      printf 'send-failed'
+      return 0
+    }
+    [ -z "${content//[$' \t\r\n\v\f']/}" ] || {
+      echo "error: nothing typed into $target: its Claude composer already holds text" >&2
+      printf 'send-failed'
+      return 0
+    }
   fi
   fm_backend_herdr_send_literal "$target" "$text" || { printf 'send-failed'; return 0; }
   sleep "$settle"

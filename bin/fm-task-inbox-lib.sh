@@ -419,7 +419,10 @@ fm_task_inbox_doorbell_line() {  # <record-path>
 # program's status is blocked (hc's blocked verdict: nothing typed, never
 # forced; the record stays for the ladder). Only 0 counts as rung. No return
 # value is delivery proof; the acknowledgement move is the only delivery
-# signal.
+# signal. On return 2, FM_TASK_INBOX_RING_REASON names why in one line - the
+# backend's own refusal (bin/backends/herdr.sh's Claude composer proof says
+# whether the composer read as unknown or holding text) - and is empty on
+# every other return.
 # The skip is deliberately narrow: only an exact `pending` verdict can defer,
 # because there our Enter could submit someone's real half-typed content.
 # `pending-unproven` and `unknown` still ring - the worst outcome is a garbled
@@ -432,12 +435,15 @@ fm_task_inbox_doorbell_line() {  # <record-path>
 # a lost first Enter gets one confirmed retry. "Busy" there needs a native busy
 # verdict that the recorded task's shared classifier does not overrule
 # (fm_task_inbox_ring_busy).
+# shellcheck disable=SC2034  # FM_TASK_INBOX_RING_REASON is read by the ring's callers
 fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
-  local backend=$1 target=$2 rec=$3 label=${4:-} line cstate verdict
+  local backend=$1 target=$2 rec=$3 label=${4:-} line cstate verdict errf rc=0
+  FM_TASK_INBOX_RING_REASON=
   case "$(fm_backend_agent_state "$backend" "$target" 2>/dev/null || true)" in
     dead|missing) return 3 ;;
   esac
   if ! line=$(fm_task_inbox_doorbell_line "$rec"); then
+    FM_TASK_INBOX_RING_REASON="the inbox name cannot be written into a safe doorbell line"
     return 2
   fi
   cstate=$(fm_backend_composer_state "$backend" "$target" "$label" 2>/dev/null) || cstate=unknown
@@ -446,10 +452,16 @@ fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
       fm_task_inbox_composer_holds "$backend" "$target" "$line" "$label" \
         && ! fm_task_inbox_ring_busy "$backend" "$target" "$rec" "$label" \
         || return 1
-      fm_backend_send_key "$backend" "$target" Enter "$label" >/dev/null 2>&1 || return 2
+      fm_backend_send_key "$backend" "$target" Enter "$label" >/dev/null 2>&1 || {
+        FM_TASK_INBOX_RING_REASON="Enter could not be sent for a doorbell left in the composer"
+        return 2
+      }
       sleep 0.3
       fm_task_inbox_composer_holds "$backend" "$target" "$line" "$label" || return 0
-      fm_backend_send_key "$backend" "$target" Enter "$label" >/dev/null 2>&1 || return 2
+      fm_backend_send_key "$backend" "$target" Enter "$label" >/dev/null 2>&1 || {
+        FM_TASK_INBOX_RING_REASON="Enter could not be sent for a doorbell left in the composer"
+        return 2
+      }
       return 0
       ;;
   esac
@@ -457,17 +469,43 @@ fm_task_inbox_ring() {  # <backend> <target> <record-path> [expected-label]
   # steps, so an agent exiting after the liveness check could leave a bare
   # shell only a suffix; the `: ` prefix protects complete lines only. Do not
   # add process-bound atomic delivery here unless an incident reopens this.
-  if ! verdict=$(fm_backend_send_text_submit "$backend" "$target" "$line" 2 0.4 0.3 "$label" 2>/dev/null); then
-    return 2
-  fi
+  errf=$(mktemp "${TMPDIR:-/tmp}/fm-ring-err.XXXXXX" 2>/dev/null) || errf=
+  verdict=$(fm_backend_send_text_submit "$backend" "$target" "$line" 2 0.4 0.3 "$label" 2>"${errf:-/dev/null}") || rc=$?
   # The verdict is read only to report a failed keystroke or a refusal; every
   # other value (empty, pending, unknown, ...) is deliberately ignored, never
   # proof.
+  if [ "$rc" -ne 0 ] || [ "$verdict" = send-failed ]; then
+    _fm_task_inbox_ring_reason "$errf" "$rc"
+    [ -z "$errf" ] || rm -f "$errf"
+    return 2
+  fi
+  [ -z "$errf" ] || rm -f "$errf"
   case "$verdict" in
-    send-failed) return 2 ;;
     blocked) return 4 ;;
   esac
   return 0
+}
+
+# _fm_task_inbox_ring_reason: set FM_TASK_INBOX_RING_REASON from a failed
+# submit's captured stderr, its last non-empty line with any `error: ` prefix
+# dropped, or a fallback naming the submit's own status when it printed none.
+# shellcheck disable=SC2034  # FM_TASK_INBOX_RING_REASON is read by the ring's callers
+_fm_task_inbox_ring_reason() {  # <stderr-file-or-empty> <submit-rc>
+  local errf=$1 rc=$2 last='' l
+  if [ -n "$errf" ] && [ -s "$errf" ]; then
+    while IFS= read -r l || [ -n "$l" ]; do
+      [ -z "${l//[[:space:]]/}" ] || last=$l
+    done < "$errf"
+  fi
+  last=${last#error: }
+  if [ -z "$last" ]; then
+    if [ "$rc" -ne 0 ]; then
+      last="the submit exited $rc with no cause printed"
+    else
+      last="the backend reported send-failed with no cause printed"
+    fi
+  fi
+  FM_TASK_INBOX_RING_REASON=$last
 }
 
 # Whether the ring's target is busy: the backend's native verdict is busy and,
