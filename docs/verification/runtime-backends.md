@@ -1190,6 +1190,8 @@ After the fix the named Herdr pane read `empty`, and the daemon's real injection
 `test_matrix_claude_named_session_titled_rule` in `tests/fm-composer-lib.test.sh` pins idle, ghost-suggestion, typed, extraction, and wrapped typed-line cases on every capability profile, the unnamed ghost case, and the Pi blank-row non-regression; blank and overlong regions remain unknown.
 That width proof admits only ASCII title text, so over Claude's `❯` glyph a title holding any other character, such as the U+2026 that cuts a long title short, is proven by its structure instead (`_fm_composer_claude_titled_rule_row`): the closing rule's width must lie between the narrowest and widest rendering of the title.
 `test_matrix_claude_titled_rule_any_title` pins that rule from fixtures; the live record above predates it and has not been re-run against a non-ASCII title.
+Claude's titled rule may open with as few as seven rule characters: on 2026-12-19 a 119-column Claude pane on Herdr clipped a 109-column title rather than draw a shorter opening run, so the Claude structural proof accepts an opening run of seven or more while `_fm_composer_titled_rule_row` keeps eight for every other harness.
+`test_matrix_claude_titled_rule_short_lead` pins that row, a six-character opening run that stays `unknown`, and typed text under the same title.
 The composer-matrix guard's `claude-named` arm requires the cursorless read of a real named Claude pane to be exactly `empty`:
 
 ```sh
