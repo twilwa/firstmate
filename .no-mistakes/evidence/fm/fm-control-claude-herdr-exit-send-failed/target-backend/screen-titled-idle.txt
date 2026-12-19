@@ -1,0 +1,16 @@
+CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_SEND_FEEDBACK=0 claude --dangerously-skip-permissions --settings
+ '{"feedbackDrafts":"off"}'
+firstmate@vmi3582798:/tmp/fm-titled-exit.Fu94ta/wt$ CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false CLAUDE_CODE_SEND_FEEDBAC
+K=0 claude --dangerously-skip-permissions --settings '{"feedbackDrafts":"off"}'
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Fable 5.2 · Claude Ultra
+ ▝▝   ▝▝   /tmp/fm-titled-exit.Fu94ta/wt
+
+
+❯ /rename demo-titled
+  ⎿  Session renamed to: demo-titled
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────── demo-titled ─
+❯
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 1 agent                                        ◐ medium · /effort

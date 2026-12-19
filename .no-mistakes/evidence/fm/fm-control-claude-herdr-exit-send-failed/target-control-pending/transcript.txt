@@ -1,0 +1,11 @@
+provisioned lab session fm-lab-titled-exit-2336737-5216 (mode=control code={run-worktree})
+claude 2.1.353 (Claude Code); herdr 0.9.5; pane=w1:p1 ws=w1 tab=w1:t1
+claude idle
+composer rule titled: ──…── demo-titled ─
+typed pending prose (no Enter): fix the login bug
+pre-type composer state: pending
+fm-control.sh titledx exit -> rc=1
+fm-control output: fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-titled-exit.xJKp0W/home
+error: task titledx's composer visibly holds pending text; refusing to type the /exit exit command because it would concatenate onto that text. Clear or submit the pending text, then retry 'exit'
+claude exited after submit: 0 (last agent status: idle)
+teardown of fm-lab-titled-exit-2336737-5216 done rc=0

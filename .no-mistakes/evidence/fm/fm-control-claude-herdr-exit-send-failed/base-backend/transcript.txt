@@ -1,0 +1,9 @@
+provisioned lab session fm-lab-titled-exit-2221054-21837 (mode=backend code=/tmp/fm-base-code.eSaMHu)
+claude 2.1.353 (Claude Code); herdr 0.9.5; pane=w1:p1 ws=w1 tab=w1:t1
+claude idle
+composer rule titled: ──…── demo-titled ─
+pre-type composer state: empty
+fm_backend_herdr_send_text_submit '/exit' -> rc=0 verdict='send-failed'
+submit stderr: 
+claude exited after submit: 0 (last agent status: idle)
+teardown of fm-lab-titled-exit-2221054-21837 done rc=0

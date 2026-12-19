@@ -1,0 +1,2 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-titled-exit.KbXFOx/home
+stopped titledx harness=claude backend=herdr endpoint=fm-lab-titled-exit-2267047-30303:w1:p1 worktree=/tmp/fm-titled-exit.KbXFOx/wt

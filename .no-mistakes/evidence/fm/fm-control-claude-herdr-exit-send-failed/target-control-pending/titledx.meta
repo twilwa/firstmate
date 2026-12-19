@@ -1,0 +1,15 @@
+window=fm-lab-titled-exit-2336737-5216:w1:p1
+endpoint_task_id=titledx
+worktree=/tmp/fm-titled-exit.xJKp0W/wt
+project=/tmp/fm-titled-exit.xJKp0W/proj
+harness=claude
+kind=ship
+mode=no-mistakes
+yolo=on
+model=default
+effort=default
+backend=herdr
+herdr_session=fm-lab-titled-exit-2336737-5216
+herdr_workspace_id=w1
+herdr_tab_id=w1:t1
+herdr_pane_id=w1:p1

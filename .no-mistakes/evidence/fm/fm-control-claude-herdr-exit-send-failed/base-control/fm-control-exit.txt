@@ -1,0 +1,2 @@
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-titled-exit.6Z3jgT/home
+error: the exit command could not be sent to task titledx on herdr
