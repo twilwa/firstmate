@@ -281,18 +281,23 @@ jq_lib() { # jq options/program via final argument
 }
 
 read_saved() {
-  local file dir task
+  local file dir task oversized
   local -a files=() tasks=() rejected=()
   ERRORS=0
   printf '[]\n' > "$TMP/rejected.json"
   if [ -L "$DATA" ]; then
     ERRORS=1; printf '[]\n' > "$TMP/saved.json"; return 0
   fi
+  # One size scan for every record: a process per file made a home's settled
+  # history cost the poll time on every cycle. A task directory name holds no
+  # slash, so a newline-delimited path match cannot span two entries.
+  oversized=$'\n'$(cd "$DATA" && find . -mindepth 2 -maxdepth 2 -name contributions.json -type f -size +1048576c -print || true)$'\n'
   for file in "$DATA"/*/contributions.json; do
     [ -e "$file" ] || [ -L "$file" ] || continue
     fm_dirname_to dir "$file"
     fm_basename_to task "$dir"
-    if [ -L "$file" ] || [ -L "$dir" ] || [ ! -f "$file" ] || [ "$(wc -c < "$file")" -gt 1048576 ]; then
+    if [ -L "$file" ] || [ -L "$dir" ] || [ ! -f "$file" ] \
+      || case "$oversized" in *$'\n'"./$task/contributions.json"$'\n'*) true ;; *) false ;; esac; then
       ERRORS=$((ERRORS + 1))
       rejected+=("$task")
       continue
@@ -772,19 +777,21 @@ poll() {
   read_schedule
   # Each line gives one supported URL's settlement status, the URL itself,
   # and its eligible owners.
+  # One keyed index of saved records keeps this pass linear in the records.
   jq_lib -nr --slurpfile input "$TMP/input.json" --slurpfile saved "$TMP/saved.json" \
     --slurpfile rejected "$TMP/rejected.json" --slurpfile schedule "$TMP/schedule.json" '
-    known($input[0];$saved[0]) | map(select(.url | supported_url))
+    saved_index($saved[0]) as $by
+    | known($input[0];$saved[0]) | map(select(.url | supported_url))
     | map(select(.task as $task | ($rejected[0] | index($task)) == null))
     | group_by(.url) | map({url:.[0].url,tasks:(map(.task) | unique)})
     | map(. as $known
-      | . + {scheduled: (([$saved[0][] | select(.task | IN($known.tasks[])) | .records[]
-          | select(.url == $known.url and .error == null and .observation != null) | .checked_at]
+      | . + {scheduled: (([$known.tasks[] as $task | ($by[$task][$known.url] // [])[]
+          | select(.error == null and .observation != null) | .checked_at]
           + [$schedule[0].attempts[$known.url]])
           | map(select(. != null) | fromdateiso8601) | max // 0)})
     | sort_by(.scheduled, .url)
     | .[] | . as $known
-    | [$known.tasks[] as $task | [$saved[0][] | select(.task == $task) | .records[] | select(.url == $known.url)] | first
+    | [$known.tasks[] as $task | ($by[$task][$known.url] // [])[0]
       | if . != null and (.observation.state | IN("merged","closed")) then .error == null else null end] as $final
     | [(if all($final[]; .) then "settled" elif any($final[]; . != null) then "final" else "live" end), $known.url]
       + $known.tasks | @tsv' > "$TMP/known.tsv"
@@ -967,10 +974,13 @@ case "${1:-}" in
     get_input; read_saved
     [ "$ERRORS" -eq 0 ] || fail "$ERRORS unreadable contribution record(s); ownership is unverified"
     jq_lib -n --slurpfile input "$TMP/input.json" --slurpfile saved "$TMP/saved.json" '
-      [$saved[0][] | .records[] | select(.error == null and (.observation.state | IN("merged","closed"))) | .url] as $final
+      # Keyed by URL so the listing stays linear in the records.
+      (reduce ($saved[0][] | .task as $task | .records[]
+        | {url, task:$task, final:(.error == null and (.observation.state | IN("merged","closed")))}) as $r
+        ({}; .[$r.url].recorded += [$r.task] | .[$r.url].final = (.[$r.url].final == true or $r.final))) as $by
       | known($input[0];$saved[0]) | map(select(.url | supported_url and contribution_kind == "pr"))
       | group_by(.url) | map(.[0].url as $url | {url:$url,tasks:(map(.task) | unique),
-        recorded:([$saved[0][] | select(any(.records[]; .url == $url)) | .task] | unique),final:($url | IN($final[]))})'
+        recorded:(($by[$url].recorded // []) | unique),final:($by[$url].final // false)})'
     ;;
   enroll)
     [ "$#" -eq 3 ] || fail 'enroll needs a task and a PR or issue URL'
