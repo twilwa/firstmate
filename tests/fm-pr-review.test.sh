@@ -155,8 +155,8 @@ test_high_stakes_uses_configured_model_without_mandatory_independent_review() {
   printf '%s\n' "$high_files" > "$TMP_ROOT/high-files.json"
   reason=$($RISK "$TMP_ROOT/high-files.json") || fail 'risk classifier failed'
   [ "$(printf '%s' "$reason" | jq -r .level)" = high ] || fail 'lifecycle surface was not high stakes'
-  [ "$(jq -r '.high_stakes.no_mistakes_model' "$ROOT/.github/firstmate-review-policy.json")" = claude-opus-5-5 ] \
-    || fail 'the fork review policy does not select Claude Opus 5.5'
+  [ "$(jq -r '.high_stakes.no_mistakes_model' "$ROOT/.github/firstmate-review-policy.json")" = claude-opus-5-6 ] \
+    || fail 'the fork review policy does not select Claude Opus 5.6'
   [ "$(jq -r '.high_stakes.independent_agent_reviews' "$ROOT/.github/firstmate-review-policy.json")" -eq 0 ] \
     || fail 'the fork review policy still requires an independent review'
   rm -rf "$HOME_DIR/data/pr-review-ledger"
@@ -165,10 +165,10 @@ test_high_stakes_uses_configured_model_without_mandatory_independent_review() {
   snapshot "$checkpoint" "$HEAD_A" '[]' '[]' '[]' "$high_files"
   FM_TEST_NOW_EPOCH=3000 review init task-high "$URL" --snapshot "$initial" >/dev/null
   FM_TEST_NOW_EPOCH=3600 review checkpoint "$URL" --snapshot "$checkpoint" >/dev/null
-  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-4 'run old-model' >/dev/null
+  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-5 'run old-model' >/dev/null
   status=0; review ready "$URL" "$HEAD_A" >/dev/null 2>&1 || status=$?
-  [ "$status" -ne 0 ] || fail 'another model was silently substituted for Claude Opus 5.5'
-  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-5 'run configured-model' >/dev/null
+  [ "$status" -ne 0 ] || fail 'another model was silently substituted for Claude Opus 5.6'
+  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-6 'run configured-model' >/dev/null
   bind_final_disposition "$HEAD_A" "$URL#issuecomment-102" "$checkpoint"
   review ready "$URL" "$HEAD_A" >/dev/null \
     || fail 'the configured high-stakes model did not satisfy the gate without an independent review'
@@ -252,7 +252,7 @@ test_late_attestation_invalidates_final_disposition() {
   FM_TEST_NOW_EPOCH=4300 review checkpoint "$URL" --snapshot "$initial" >/dev/null
   review attest "$URL" "$HEAD_A" independent-agent-review codex 'review URL' >/dev/null
   bind_final_disposition "$HEAD_A" "$URL#issuecomment-103" "$initial"
-  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-5 'run configured-model' >/dev/null
+  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-6 'run configured-model' >/dev/null
   path=$(ledger)
   [ "$(jq -r '.generations[-1].final_disposition' "$path")" = null ] \
     || fail 'a late high-stakes attestation left an earlier final disposition bound'
@@ -549,7 +549,7 @@ test_ready_passes_a_complete_review_on_a_base_that_requires_no_checks() {
   FM_TEST_NOW_EPOCH=8000 review init task-ready "$URL" --snapshot "$live" >/dev/null
   FM_TEST_NOW_EPOCH=8600 review checkpoint "$URL" --snapshot "$live" >/dev/null
   [ "$(jq -r '.generations[-1].risk.level' "$(ledger)")" = high ] || fail 'the ready fixture was not high stakes'
-  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-5 'run configured-model' >/dev/null
+  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-6 'run configured-model' >/dev/null
   bind_final_disposition "$HEAD_A" "$URL#issuecomment-218" "$live"
   review ready "$URL" "$HEAD_A" >/dev/null 2>"$err" \
     || fail "a complete review on a base that requires no checks was not ready: $(cat "$err")"
@@ -557,7 +557,7 @@ test_ready_passes_a_complete_review_on_a_base_that_requires_no_checks() {
   rm -rf "$HOME_DIR/data/pr-review-ledger"
   FM_TEST_NOW_EPOCH=8000 review init task-ready "$URL" --snapshot "$unreadable" >/dev/null
   FM_TEST_NOW_EPOCH=8600 review checkpoint "$URL" --snapshot "$unreadable" >/dev/null
-  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-5 'run configured-model' >/dev/null
+  review attest "$URL" "$HEAD_A" no-mistakes claude-opus-5-6 'run configured-model' >/dev/null
   bind_final_disposition "$HEAD_A" "$URL#issuecomment-219" "$unreadable"
   review ready "$URL" "$HEAD_A" >/dev/null 2>"$err" || status=$?
   [ "$status" -ne 0 ] || fail 'an unreadable required set let the review pass as ready'
