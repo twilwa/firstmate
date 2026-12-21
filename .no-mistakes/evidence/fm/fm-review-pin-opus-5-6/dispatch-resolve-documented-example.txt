@@ -1,0 +1,15 @@
+$ cp docs/examples/crew-dispatch.json $LAB/config/crew-dispatch.json   # documented example, as users copy it
+$ FM_HOME=$LAB FM_DISPATCH_PROVIDER=systemone FM_DISPATCH_MODEL=jev-1.13.0 FM_DISPATCH_BASE_URL=http://127.0.0.1:<port> bin/fm-dispatch-resolve.sh brief.md
+dispatch-resolve:
+  status: clear
+  model: jev-1.13.0   latency_ms: 55   tokens: 812/60
+  rule: default (No listed rule applies to this task.)   confidence: 0.9
+  probabilities: rule_1=0.02 rule_2=0.02 rule_3=0.02 default=0.94
+  note: no rule matched
+  candidate: pi:openai-codex/gpt-5.5  provider=codex  scope=all_models  remaining=30%  spendPriority=-0.2  runway=projected_exhaustion  -> eligible
+  candidate: pi:anthropic/claude-opus-5-6  provider=claude  scope=all_models  remaining=80%  spendPriority=0.6  runway=through_reset  -> eligible
+  profile: --harness 'pi' --model 'anthropic/claude-opus-5-6' --effort 'medium'
+exit=0
+--- requests received by the localhost systemone emulator (path + rule options sent):
+/v1/systemone
+(emulator served the default-rule choice; quota-axi served a fixed schema-5 snapshot with claude 80% and codex 30%)

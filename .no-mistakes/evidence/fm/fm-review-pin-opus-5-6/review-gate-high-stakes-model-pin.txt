@@ -1,0 +1,33 @@
+# Live drive of bin/fm-pr-review.sh in a disposable FM_HOME; policy = tracked .github/firstmate-review-policy.json
+$ jq .high_stakes .github/firstmate-review-policy.json
+{"no_mistakes_model":"claude-opus-5-6","independent_agent_reviews":0}
+$ fm-pr-risk.sh files.json  (PR touches bin/fm-teardown.sh)
+{"level":"high"}
+
+## Old model (Opus 5.5) attestation on a high-stakes PR
+$ fm-pr-review.sh attest https://github.com/o/r/pull/7 <head> no-mistakes claude-opus-5-5 'gate run'
+  recorded
+$ fm-pr-review.sh ready https://github.com/o/r/pull/7 <head>
+  review gate: high-stakes work lacks a no-mistakes attestation for the configured exact model
+  exit=1
+
+## Near-miss spellings of the pin
+$ fm-pr-review.sh attest https://github.com/o/r/pull/7 <head> no-mistakes claude-opus-5.6 'gate run'
+  recorded
+$ fm-pr-review.sh ready https://github.com/o/r/pull/7 <head>
+  review gate: high-stakes work lacks a no-mistakes attestation for the configured exact model
+  exit=1
+
+$ fm-pr-review.sh attest https://github.com/o/r/pull/7 <head> no-mistakes Claude-Opus-5-6 'gate run'
+  recorded
+$ fm-pr-review.sh ready https://github.com/o/r/pull/7 <head>
+  review gate: high-stakes work lacks a no-mistakes attestation for the configured exact model
+  exit=1
+
+## New pinned model (Opus 5.6) attestation
+$ fm-pr-review.sh attest https://github.com/o/r/pull/7 <head> no-mistakes claude-opus-5-6 'gate run'
+  recorded
+$ fm-pr-review.sh ready https://github.com/o/r/pull/7 <head>
+  ready: https://github.com/o/r/pull/7 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa risk=high no_mistakes_model=claude-opus-5-6 independent_reviews=0
+  exit=0
+

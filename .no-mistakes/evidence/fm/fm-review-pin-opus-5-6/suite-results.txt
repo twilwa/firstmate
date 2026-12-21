@@ -1,0 +1,6 @@
+tests/fm-pr-review.test.sh rc=0
+tests/fm-dispatch-resolve.test.sh rc=0
+tests/fm-pr-merge-away.test.sh rc=1
+tests/fm-pr-merge-forges.test.sh rc=1
+tests/fm-pr-merge-away.test.sh (pinned node PATH) rc=0
+tests/fm-pr-merge-forges.test.sh (pinned node PATH) STOPPED at background time limit after 22 ok / 0 not ok (incomplete)

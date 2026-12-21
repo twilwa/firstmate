@@ -1,0 +1,25 @@
+FM_TEST_BEGIN 2026-12-21T22:30:35Z tests/fm-pr-merge-away.test.sh family=pr-forge expected_gate_skip=none
+ok - while away neither review-wrapper entry point touches the ledger for a waiver and the guard refuses a waiver-bearing or malformed decision
+ok - a signal while merge-decision stages a waiver decision ends the run with nothing published and no lock held
+ok - a signal while merge-decision acquires the away lock for a waiver ends the run and leaves no lock
+ok - a signal as merge-decision takes a contended away lock for a waiver leaves no lock or staging
+ok - a signal while merge-decision stages the away-lock steal mutex leaves no steal staging
+ok - fm-pr-merge rechecks away presence before an attended red merge
+ok - fm-pr-merge keeps a quiet-mode home's merges attended, the named red-check waiver included
+ok - while the away-posture record exists a reviewed green merge lands under away authority, yolo or not, and attended merges stay untagged
+ok - while away a GitHub merge needs the review ledger's recorded merge decision for the live head, and attended direct merges are unchanged
+ok - while away the merge wrapper lands a ledger that passes every gate at its reviewed head and refuses one without the exact-model attestation
+ok - under the away-posture record the branch merges a green task, is refused on a red check with or without --allow-red, and is refused at the partition while attended
+ok - a branch merge refuses under the lock when the away record is archived during preflight
+ok - away posture permits immediate merges but refuses every asynchronous path
+ok - away merge proceeds on a plan-gated 403 because that repository cannot have a merge queue
+ok - the away record does not bypass red checks, and a recorded pr= must match the URL
+ok - an unreadable away-posture record refuses the merge instead of skipping the record
+ok - no away-record archive or replacement lands between the authority read and the merge
+ok - a record made unreadable before the merge's own authority read refuses the merge
+ok - a merge that cannot lock the away record refuses instead of merging unlocked
+FM_TEST_END 2026-12-21T22:39:09Z tests/fm-pr-merge-away.test.sh exit=0 duration_ms=513213 gate_skip=false
+FM_TEST_SUMMARY total=1 failed=0 skipped_gate=0 duration_ms=514431
+FM_TEST_SUMMARY_FAMILY family=pr-forge count=1 duration_ms=513213 failed=0
+FM_TEST_SLOWEST rank=1 script=tests/fm-pr-merge-away.test.sh duration_ms=513213
+FM_TEST_LISTENERS found=0
