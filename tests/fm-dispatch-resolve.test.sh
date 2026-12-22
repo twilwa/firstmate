@@ -1580,7 +1580,7 @@ JSON
 reset_log
 TYPESAFE_API_KEY=$KEY run code out err "$BRIEF"
 assert_contains "$out" '  status: clear' "the documented example passes opted-in resolution"
-assert_contains "$out" 'candidate: pi:anthropic/claude-opus-5-5  provider=claude' "the documented Pi default uses its declared Claude provider"
+assert_contains "$out" 'candidate: pi:anthropic/claude-opus-5-6  provider=claude' "the documented Pi default uses its declared Claude provider"
 assert_contains "$out" 'candidate: pi:openai-codex/gpt-5.5  provider=codex  scope=all_models' "the documented Pi OpenAI default ranks against the published codex ID"
 assert_not_contains "$err" 'malformed rules file' "the documented example reaches resolution"
 cp "$BASE_RULES" "$RULES"

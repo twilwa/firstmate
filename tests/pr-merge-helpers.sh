@@ -1018,7 +1018,7 @@ SH
     checkpoint "$url" --snapshot "$snapshot" >/dev/null || fail "review checkpoint failed for $url"
   if [ "$attest" = attest ]; then
     FM_HOME="$case_dir/home" "$ROOT/bin/fm-pr-review.sh" \
-      attest "$url" "$head" no-mistakes claude-opus-5-5 'gate run at the configured model' >/dev/null \
+      attest "$url" "$head" no-mistakes claude-opus-5-6 'gate run at the configured model' >/dev/null \
       || fail "review attestation failed for $url"
   fi
   FM_HOME="$case_dir/home" "$ROOT/bin/fm-pr-review.sh" \
