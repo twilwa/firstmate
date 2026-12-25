@@ -42,6 +42,7 @@ install_autoarm_scripts() {
   cp "$ROOT/bin/fm-classify-lib.sh" "$dir/bin/fm-classify-lib.sh"
   cp "$ROOT/bin/fm-timeout-lib.sh" "$dir/bin/fm-timeout-lib.sh"
   cp "$ROOT/bin/fm-supervision-engine-lib.sh" "$dir/bin/fm-supervision-engine-lib.sh"
+  cp "$ROOT/bin/fm-alert-notify-lib.sh" "$dir/bin/fm-alert-notify-lib.sh"
   chmod +x "$dir/bin/fm-claude-stop-autoarm.sh" "$dir/bin/fm-lock.sh" "$dir/bin/fm-afk-contract.sh"
 }
 
@@ -655,6 +656,101 @@ test_stopfailure_paced_rewake_honors_afk_and_need_after_wait() {
 # the peer delivered. Pi, omp, and OpenCode start the next arm before notifying
 # the model; the hook must do the same, naming the closed arm as the successor's
 # predecessor, and the successor must outlive the hook's exit-2 rewake.
+LIMIT_PAYLOAD='{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"rate_limit","transcript_path":"/tmp/sess.jsonl"}'
+STOP_PAYLOAD='{"session_id":"sess-autoarm","hook_event_name":"Stop","stop_hook_active":false}'
+
+# Give <dir> a push channel that appends each summary it receives to state/pushes.
+add_push_channel() {
+  printf 'label=lab home\ncommand:printf "%%s\\n" "$1" >> "%s/state/pushes"\n' "$1" > "$1/config/silence-alert"
+}
+
+push_count() {
+  if [ -f "$1/state/pushes" ]; then grep -c . "$1/state/pushes"; else printf '0\n'; fi
+}
+
+# A usage limit runs no further turn, so the firing that sees it must report it
+# itself, before the arm it then parks on, and only once per stop.
+test_usage_limit_stop_alerts_once_until_a_successful_turn() {
+  local dir record out status hook_pid i=0
+  dir=$(make_primary_dir "$TMP_ROOT/usage-limit")
+  record="$dir/state/.claude-usage-limit-stop"
+  add_push_channel "$dir"
+  : > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  # Hold the arm open, as a quiet watcher cycle does: no exit has happened yet.
+  sed -i.bak '2i\
+while [ -e "$FM_HOME/state/arm-hold" ]; do sleep 0.05; done
+' "$dir/bin/fm-watch-arm.sh"
+  : > "$dir/state/arm-hold"
+  run_autoarm "$dir" "$LIMIT_PAYLOAD" > "$dir/state/hook.out" 2>/dev/null &
+  hook_pid=$!
+  while [ "$(push_count "$dir")" -eq 0 ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  out=$(push_count "$dir")
+  rm -f "$dir/state/arm-hold"
+  wait "$hook_pid"; status=$?
+  [ "$out" -eq 1 ] || fail "the push must not wait for the arm to close, got $out pushes"
+  expect_code 2 "$status" "a usage-limit stop must keep its paced rewake"
+  assert_grep 'type=primary-usage-limit-stop' "$record" "the usage-limit stop must leave a typed record"
+  assert_grep 'error=rate_limit' "$record" "the record must carry the payload's error type"
+  assert_grep 'lab home' "$dir/state/pushes" "the push must name the home by its configured label"
+  assert_grep 'usage limit' "$dir/state/pushes" "the push must say why the session stopped"
+
+  FM_CLAUDE_STOPFAILURE_REWAKE_COOLDOWN=0 run_autoarm "$dir" "$LIMIT_PAYLOAD" >/dev/null 2>&1; status=$?
+  expect_code 2 "$status" "a repeated usage-limit stop must keep its rewake"
+  [ "$(push_count "$dir")" -eq 1 ] || fail "a repeated limit error in one stop pushed again"
+
+  # The successful turn may end with nothing left to supervise.
+  rm -f "$dir/state/task.meta"
+  run_autoarm "$dir" "$STOP_PAYLOAD" >/dev/null 2>&1
+  assert_absent "$record" "a successful turn end must clear the record"
+  run_autoarm "$dir" "$LIMIT_PAYLOAD" >/dev/null 2>&1
+  [ "$(push_count "$dir")" -eq 2 ] || fail "a new usage-limit stop after a successful turn must push again"
+  pass "auto-arm: a usage-limit stop records and pushes once until a successful turn ends"
+}
+
+# The away owner needs this alert most, and an open claim makes the firing defer.
+test_usage_limit_stop_alerts_while_away() {
+  local dir status
+  dir=$(make_primary_dir "$TMP_ROOT/usage-limit-afk")
+  add_push_channel "$dir"
+  : > "$dir/state/task.meta"
+  : > "$dir/state/.afk"
+  write_arm_fixture "$dir" actionable
+  run_autoarm "$dir" "$LIMIT_PAYLOAD" >/dev/null 2>&1; status=$?
+  expect_code 0 "$status" "a usage-limit stop while away must not rewake the primary"
+  assert_absent "$dir/state/arm-ran" "a usage-limit stop while away must not arm"
+  [ "$(push_count "$dir")" -eq 1 ] || fail "a usage-limit stop while away must still push"
+  pass "auto-arm: a usage-limit stop alerts while away without arming or rewaking"
+}
+
+test_other_stopfailures_write_no_usage_limit_record() {
+  local dir error out status
+  for error in server_error billing_error unknown; do
+    dir=$(make_primary_dir "$TMP_ROOT/not-a-limit-$error")
+    add_push_channel "$dir"
+    : > "$dir/state/task.meta"
+    write_arm_fixture "$dir" actionable
+    out=$(run_autoarm "$dir" "{\"session_id\":\"sess-autoarm\",\"hook_event_name\":\"StopFailure\",\"error\":\"$error\",\"last_assistant_message\":\"usage limit rate_limit\"}" 2>/dev/null); status=$?
+    expect_code 2 "$status" "a $error stop must keep its paced rewake"
+    assert_contains "$out" "stale: fixture-win actionable" "a $error rewake must carry the arm's reason"
+    assert_present "$dir/state/.claude-autoarm-stopfailure-rewake" "a $error rewake must stay paced"
+    assert_absent "$dir/state/.claude-usage-limit-stop" "a $error stop wrote a usage-limit record"
+    [ "$(push_count "$dir")" -eq 0 ] || fail "a $error stop pushed a usage-limit alert"
+  done
+  pass "auto-arm: other API errors keep the paced rewake and write no usage-limit record"
+}
+
+test_usage_limit_stop_without_a_channel_only_records() {
+  local dir status
+  dir=$(make_primary_dir "$TMP_ROOT/usage-limit-no-channel")
+  : > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  run_autoarm "$dir" "$LIMIT_PAYLOAD" >/dev/null 2>&1; status=$?
+  expect_code 2 "$status" "a usage-limit stop with no channel must still rewake"
+  assert_present "$dir/state/.claude-usage-limit-stop" "a usage-limit stop with no channel must still be recorded"
+  pass "auto-arm: a usage-limit stop with no alert channel still records and rewakes"
+}
+
 test_attached_cycle_end_starts_handling_successor() {
   local dir out status foreground predecessor successor i
   dir=$(make_primary_dir "$TMP_ROOT/attached-successor")
@@ -2460,6 +2556,10 @@ test_actionable_close_with_live_successor_rewakes_once
 test_stopfailure_close_rewakes_paced_per_cooldown
 test_stopfailure_failure_continuations_are_paced
 test_stopfailure_paced_rewake_honors_afk_and_need_after_wait
+test_usage_limit_stop_alerts_once_until_a_successful_turn
+test_usage_limit_stop_alerts_while_away
+test_other_stopfailures_write_no_usage_limit_record
+test_usage_limit_stop_without_a_channel_only_records
 test_attached_cycle_end_starts_handling_successor
 test_unconfirmed_handling_successor_still_rewakes
 test_failed_close_rewakes_with_failure_banner

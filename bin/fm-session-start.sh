@@ -799,6 +799,10 @@ stage role
 subsection "HOME ROLE"
 FM_HOME="$FM_HOME" FM_CONFIG_OVERRIDE="$CONFIG" "$SCRIPT_DIR/fm-role.sh" report 2>/dev/null \
   || printf 'fm-role: unknown (bin/fm-role.sh report failed)\n'
+# A secondmate home's parent watches it, so only a primary is told.
+if [ ! -e "$CONFIG/silence-alert" ] && [ ! -e "$FM_HOME/.fm-secondmate-home" ] && [ ! -L "$FM_HOME/.fm-secondmate-home" ]; then
+  printf 'Silence alert is not set up in this home (no config/silence-alert), so nothing outside this session reports it going silent: see %s/docs/silence-alert.md.\n' "$FM_ROOT"
+fi
 
 if [ "$READ_ONLY" -eq 0 ]; then
   if [ "$REEMIT" -eq 0 ]; then

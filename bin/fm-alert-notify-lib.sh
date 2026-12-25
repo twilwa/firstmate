@@ -4,7 +4,8 @@
 #
 # An active alert reaches the owner without depending on any agent session,
 # pane, or multiplexer status line. Callers: the away-mode wedge alarm
-# (bin/fm-supervise-daemon.sh) and the silence check (bin/fm-silence-check.sh).
+# (bin/fm-supervise-daemon.sh), the silence check (bin/fm-silence-check.sh), and
+# the Claude usage-limit stop (bin/fm-claude-stop-autoarm.sh).
 # Every channel is best-effort: a missing, failing, or hung channel logs and is
 # skipped. fm_alert_notify returns 0 when at least one channel took the alert, 1
 # when none did, and 2 when `off` turned the alert off.

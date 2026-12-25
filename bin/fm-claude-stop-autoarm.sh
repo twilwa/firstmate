@@ -126,6 +126,18 @@
 #     delayed, never dropped, because after an error end it is the only thing
 #     that guarantees another hook firing; a newer generation that supersedes
 #     the waiting claim owns continuity instead.
+#   - Usage-limit stop: a primary stopped by a usage limit runs no turn for a
+#     queued rewake, so no later hook would ever report the stop. A StopFailure
+#     whose payload error is exactly "rate_limit" therefore reports it at once,
+#     before the AFK, need, and claim gates: it creates the typed record
+#     state/.claude-usage-limit-stop (type=, at=, error=, session_id= lines) and
+#     pushes one alert through the channels of this home's config/silence-alert
+#     (bin/fm-alert-notify-lib.sh). The exclusive create precedes the push and
+#     decides who pushes, so repeated or concurrent firings and an interrupted
+#     hook never push twice; with no channel, or a failed push, the record alone
+#     remains. Claude gives usage limits and short-lived rate limits the same
+#     error value, so either one reports. The next Stop, the end of a successful
+#     turn, removes the record. The firing then continues as any StopFailure does.
 #
 # The epoch ledger state/.claude-autoarm-epoch records the latest claim
 # generation and outcome, and binds rewake outcomes to the session-lock pid and
@@ -185,6 +197,9 @@ STOPFAIL_REWAKE_MARKER="$STATE/.claude-autoarm-stopfailure-rewake"
 STOPFAIL_REWAKE_COOLDOWN=${FM_CLAUDE_STOPFAILURE_REWAKE_COOLDOWN:-300}
 case "$STOPFAIL_REWAKE_COOLDOWN" in ''|*[!0-9]*) STOPFAIL_REWAKE_COOLDOWN=300 ;; esac
 STOPFAIL_REWAKE_COOLDOWN=$((10#$STOPFAIL_REWAKE_COOLDOWN))
+# Present while this home's session is stopped by an already reported usage
+# limit (header "Usage-limit stop").
+USAGE_LIMIT_RECORD="$STATE/.claude-usage-limit-stop"
 # Only this invocation's commit must survive an interruption as a final rewake.
 AUTOARM_COMMITTED_ALARM=0
 # The guard's attended-block budget (bin/fm-turnend-guard.sh --claude owns the
@@ -269,6 +284,38 @@ if ! fm_session_lock_owned_by_self "$STATE"; then
   fm_session_lock_pid_blocks_reclaim "$LOCK_PID" && exit 0
   RECOVER_SESSION_LOCK=1
 fi
+
+# --- usage-limit stop: report it here, no later hook may fire (header) --------
+report_usage_limit_stop() {
+  local config="$CONFIG/silence-alert" now label directives
+  now=$(date +%s)
+  # noclobber makes the create exclusive: a record already there was reported.
+  (
+    set -C
+    printf 'type=primary-usage-limit-stop\nat=%s\nerror=rate_limit\nsession_id=%s\n' "$now" \
+      "$(printf '%s' "$PAYLOAD" | jq -r '.session_id // empty | strings | gsub("[^A-Za-z0-9._-]"; "")' 2>/dev/null)" \
+      > "$USAGE_LIMIT_RECORD"
+  ) 2>/dev/null || return 0
+  # Sourced only here, so no other firing depends on the notifier.
+  # shellcheck source=bin/fm-alert-notify-lib.sh
+  . "$SCRIPT_DIR/fm-alert-notify-lib.sh" || return 0
+  directives=$(fm_alert_channels "$config" | grep -v '^label=')
+  [ -n "$directives" ] || return 0
+  label=$(sed -n 's/^label=//p' "$config" 2>/dev/null | head -n 1)
+  [ -n "$label" ] || { label=${FM_HOME%/}; label=${label##*/}; }
+  FM_ALERT_TITLE='Firstmate stopped'
+  FM_ALERT_LOG_PREFIX='usage-limit alert'
+  fm_alert_notify "$label: the Firstmate session stopped on a Claude usage limit. It may stay stopped until the limit resets. Open that session to resume it, or switch its model or account." <<< "$directives" || true
+}
+
+case "$HOOK_EVENT_NAME" in
+  Stop) rm -f "$USAGE_LIMIT_RECORD" 2>/dev/null || true ;;
+  StopFailure)
+    if [ "$(printf '%s' "$PAYLOAD" | jq -r '.error // empty | strings' 2>/dev/null)" = rate_limit ]; then
+      report_usage_limit_stop
+    fi
+    ;;
+esac
 
 # --- AFK: the away daemon owns the watcher and triage; never rewake ----------
 [ -e "$STATE/.afk" ] && exit 0

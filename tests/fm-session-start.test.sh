@@ -890,6 +890,35 @@ EOF
   pass 'follow instructions add exactly one digest line only while the home opts in'
 }
 
+test_missing_silence_alert_is_named_only_for_a_primary() {
+  local rec root home fakebin holder_pid without empty mate notice
+  rec=$(new_world silence-alert-notice)
+  IFS='|' read -r root home fakebin <<EOF
+$rec
+EOF
+  make_fake_toolchain "$fakebin"
+  make_fake_ps_claude "$fakebin"
+  sleep 300 &
+  holder_pid=$!
+  printf '%s\n' "$holder_pid" > "$home/state/.lock"
+
+  without=$(run_session_start "$home" "$root" "$fakebin:$BASE_PATH")
+  : > "$home/config/silence-alert"
+  empty=$(run_session_start "$home" "$root" "$fakebin:$BASE_PATH")
+  rm "$home/config/silence-alert"
+  printf 'sm-silence\n' > "$home/.fm-secondmate-home"
+  mate=$(run_session_start "$home" "$root" "$fakebin:$BASE_PATH")
+  kill "$holder_pid" 2>/dev/null || true
+  wait "$holder_pid" 2>/dev/null || true
+
+  notice="Silence alert is not set up in this home (no config/silence-alert)"
+  [ "$(printf '%s\n' "$without" | grep -Fc "$notice")" = 1 ] || fail 'a primary without a silence alert must be told once'
+  assert_contains "$without" "$root/docs/silence-alert.md" 'the notice must point at the setup document'
+  assert_not_contains "$empty" "$notice" 'an existing empty config/silence-alert is set up'
+  assert_not_contains "$mate" "$notice" 'a secondmate digest gained the primary notice'
+  pass 'the digest names a missing silence alert only in a primary home'
+}
+
 test_context_digest_absent_empty_present() {
   local rec root home fakebin out
   rec=$(new_world context-digest)
@@ -3427,6 +3456,7 @@ test_backlog_configured_adapter_without_markdown
 test_backlog_configured_failure_is_not_empty_or_shadow
 test_summary_refresh_never_blocks_the_digest
 test_pr_follow_guidance_is_opt_in
+test_missing_silence_alert_is_named_only_for_a_primary
 test_context_digest_absent_empty_present
 test_lock_refusal_read_only_path
 test_lock_write_failure_read_only_path
