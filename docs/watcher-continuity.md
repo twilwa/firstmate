@@ -600,6 +600,7 @@ It also exercises a single TERM with a live foreign downtime-marker lock holder,
 - The Windows/Git Bash session-lock readers for the supervision-host key, claim read-back, and mid-turn health, plus untagged-value parity with the numeric helpers, in `tests/fm-session-lock-windows-consumers.test.sh`.
 - The ps-free identity route and its fail-closed refusals when the `ps` binary cannot execute, in `tests/fm-session-lock-ps-denied.test.sh`.
 - Bounded failure retries.
+- The [usage-limit stop](silence-alert.md#a-session-stopped-by-a-usage-limit) report: one record and one push per stop, while away too, with no channel, and when the record cannot be created.
 - Benign live-watcher cycle ends.
 - One-notice failure episodes.
 - Exit-2 translation.

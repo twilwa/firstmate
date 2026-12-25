@@ -124,8 +124,9 @@
 #     main's need vanished meanwhile, which ends it silently exactly as those
 #     gates do after the arm. Otherwise the continuation is
 #     delayed, never dropped, because after an error end it is the only thing
-#     that guarantees another hook firing; a newer generation that supersedes
-#     the waiting claim owns continuity instead.
+#     that can bring another hook firing (a usage limit can defeat even that,
+#     below); a newer generation that supersedes the waiting claim owns
+#     continuity instead.
 #   - Usage-limit stop: a primary stopped by a usage limit runs no turn for a
 #     queued rewake, so no later hook would ever report the stop. A StopFailure
 #     whose payload error is exactly "rate_limit" therefore reports it at once,
