@@ -85,6 +85,17 @@ When none does, the run fails and the next one sends again.
 For the home's own silence the attempt is recorded before it is sent, so a run stopped mid-send never sends it again.
 An escalation stuck in a silent parent is recorded only after its push was taken, so a run stopped mid-send can send that one twice.
 
+## A session stopped by a usage limit
+
+A Claude session that hits a usage limit may run no further turn until the limit resets, even for a wake already queued.
+The session's own turn-end hook therefore pushes one alert as soon as it sees the limit, through the directives in that home's `config/silence-alert`, without waiting for the timer or the 15-minute window.
+With no channel directive in that file, the hook's record is the only outcome and nobody is alerted; here a secondmate home does not use its parent's directives.
+Claude reports a usage limit and a short-lived rate limit the same way, so either one alerts.
+Each stop pushes at most once: unlike the silence check, a failed push is not retried within the same stop.
+The next turn that ends successfully clears the record, so the next stop alerts again.
+If the record cannot be created, the alert is still pushed, and a repeated limit error can push it again.
+The header of `bin/fm-claude-stop-autoarm.sh` owns the record.
+
 ## Limits
 
 - The check sees only the homes its timer lists, on the machine where the timer runs.

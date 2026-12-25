@@ -4,7 +4,8 @@
 #
 # An active alert reaches the owner without depending on any agent session,
 # pane, or multiplexer status line. Callers: the away-mode wedge alarm
-# (bin/fm-supervise-daemon.sh) and the silence check (bin/fm-silence-check.sh).
+# (bin/fm-supervise-daemon.sh), the silence check (bin/fm-silence-check.sh), and
+# the Claude usage-limit stop (bin/fm-claude-stop-autoarm.sh).
 # Every channel is best-effort: a missing, failing, or hung channel logs and is
 # skipped. fm_alert_notify returns 0 when at least one channel took the alert, 1
 # when none did, and 2 when `off` turned the alert off.
@@ -43,6 +44,21 @@ fm_alert_channels() {  # <config-file>
     case "$line" in '#'*) continue ;; esac
     printf '%s\n' "$line"
   done < "$1"
+}
+
+# Print the channel directives of a config/silence-alert file, one per line:
+# every directive except its label= line.
+fm_alert_home_channels() {  # <config-file>
+  fm_alert_channels "$1" | grep -v '^label=' || true
+}
+
+# Print the words that name <home> in an alert: the label= line of its
+# config/silence-alert file, else the home directory's name.
+fm_alert_home_label() {  # <config-file> <home>
+  local label
+  label=$(sed -n 's/^label=//p' "$1" 2>/dev/null | head -n 1)
+  [ -n "$label" ] || { label=${2%/}; label=${label##*/}; }
+  printf '%s\n' "$label"
 }
 
 # The platform's default OS-level channel for `auto`: macOS reaches the owner
