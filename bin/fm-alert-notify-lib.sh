@@ -46,6 +46,21 @@ fm_alert_channels() {  # <config-file>
   done < "$1"
 }
 
+# Print the channel directives of a config/silence-alert file, one per line:
+# every directive except its label= line.
+fm_alert_home_channels() {  # <config-file>
+  fm_alert_channels "$1" | grep -v '^label=' || true
+}
+
+# Print the words that name <home> in an alert: the label= line of its
+# config/silence-alert file, else the home directory's name.
+fm_alert_home_label() {  # <config-file> <home>
+  local label
+  label=$(sed -n 's/^label=//p' "$1" 2>/dev/null | head -n 1)
+  [ -n "$label" ] || { label=${2%/}; label=${label##*/}; }
+  printf '%s\n' "$label"
+}
+
 # The platform's default OS-level channel for `auto`: macOS reaches the owner
 # through an osascript banner; other platforms have no built-in channel, so
 # this prints nothing.

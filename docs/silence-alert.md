@@ -89,9 +89,11 @@ An escalation stuck in a silent parent is recorded only after its push was taken
 
 A Claude session that hits a usage limit may run no further turn until the limit resets, even for a wake already queued.
 The session's own turn-end hook therefore pushes one alert as soon as it sees the limit, through the directives in that home's `config/silence-alert`, without waiting for the timer or the 15-minute window.
-A home with no directive of its own gets only the hook's record, and here a secondmate home does not use its parent's directives.
+With no channel directive in that file, the hook's record is the only outcome and nobody is alerted; here a secondmate home does not use its parent's directives.
 Claude reports a usage limit and a short-lived rate limit the same way, so either one alerts.
-No second alert is sent until a later turn ends successfully.
+Each stop pushes at most once: unlike the silence check, a failed push is not retried within the same stop.
+The next turn that ends successfully clears the record, so the next stop alerts again.
+If the record cannot be created, the alert is still pushed, and a repeated limit error can push it again.
 The header of `bin/fm-claude-stop-autoarm.sh` owns the record.
 
 ## Limits

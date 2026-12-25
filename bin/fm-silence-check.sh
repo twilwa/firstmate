@@ -108,15 +108,11 @@ captain() {  # <home> <args...>
 }
 
 home_label() {  # <home>
-  local label
-  label=$(sed -n 's/^label=//p' "$1/config/silence-alert" 2>/dev/null | head -n 1)
-  [ -n "$label" ] || { label=${1%/}; label=${label##*/}; }
-  printf '%s\n' "$label"
+  fm_alert_home_label "$1/config/silence-alert" "$1"
 }
 
-# The channel directives of one home's config/silence-alert, one per line.
 home_channels() {  # <home>
-  fm_alert_channels "$1/config/silence-alert" | grep -v '^label=' || true
+  fm_alert_home_channels "$1/config/silence-alert"
 }
 
 # Sets PARENT_HOME and PARENT_CHANNEL to the parent of a local secondmate home

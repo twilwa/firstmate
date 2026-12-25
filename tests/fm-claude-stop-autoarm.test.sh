@@ -652,10 +652,6 @@ test_stopfailure_paced_rewake_honors_afk_and_need_after_wait() {
   pass "auto-arm: a paced StopFailure rewake stands down when AFK or a lost need appears during its wait"
 }
 
-# An arm that attached to a peer cycle returns when that cycle ends with the wake
-# the peer delivered. Pi, omp, and OpenCode start the next arm before notifying
-# the model; the hook must do the same, naming the closed arm as the successor's
-# predecessor, and the successor must outlive the hook's exit-2 rewake.
 LIMIT_PAYLOAD='{"session_id":"sess-autoarm","hook_event_name":"StopFailure","error":"rate_limit","transcript_path":"/tmp/sess.jsonl"}'
 STOP_PAYLOAD='{"session_id":"sess-autoarm","hook_event_name":"Stop","stop_hook_active":false}'
 
@@ -751,6 +747,27 @@ test_usage_limit_stop_without_a_channel_only_records() {
   pass "auto-arm: a usage-limit stop with no alert channel still records and rewakes"
 }
 
+# Only a record already there may keep the push back. The dangling link makes the
+# create fail for any user, root included, while the rest of state/ stays writable.
+test_usage_limit_stop_alerts_when_the_record_cannot_be_created() {
+  local dir record status
+  dir=$(make_primary_dir "$TMP_ROOT/usage-limit-no-record")
+  record="$dir/state/.claude-usage-limit-stop"
+  add_push_channel "$dir"
+  : > "$dir/state/task.meta"
+  write_arm_fixture "$dir" actionable
+  ln -s "$dir/state/missing-dir/record" "$record"
+  run_autoarm "$dir" "$LIMIT_PAYLOAD" >/dev/null 2>&1; status=$?
+  expect_code 2 "$status" "a usage-limit stop whose record cannot be created must keep its rewake"
+  assert_absent "$record" "the fixture must keep the record from being created"
+  [ "$(push_count "$dir")" -eq 1 ] || fail "a usage-limit stop whose record cannot be created must still push once"
+  pass "auto-arm: a usage-limit stop still pushes when its record cannot be created"
+}
+
+# An arm that attached to a peer cycle returns when that cycle ends with the wake
+# the peer delivered. Pi, omp, and OpenCode start the next arm before notifying
+# the model; the hook must do the same, naming the closed arm as the successor's
+# predecessor, and the successor must outlive the hook's exit-2 rewake.
 test_attached_cycle_end_starts_handling_successor() {
   local dir out status foreground predecessor successor i
   dir=$(make_primary_dir "$TMP_ROOT/attached-successor")
@@ -2560,6 +2577,7 @@ test_usage_limit_stop_alerts_once_until_a_successful_turn
 test_usage_limit_stop_alerts_while_away
 test_other_stopfailures_write_no_usage_limit_record
 test_usage_limit_stop_without_a_channel_only_records
+test_usage_limit_stop_alerts_when_the_record_cannot_be_created
 test_attached_cycle_end_starts_handling_successor
 test_unconfirmed_handling_successor_still_rewakes
 test_failed_close_rewakes_with_failure_banner
