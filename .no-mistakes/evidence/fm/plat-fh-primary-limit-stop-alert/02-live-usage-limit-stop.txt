@@ -1,0 +1,49 @@
+Real Claude Code 2.1.358 (Claude Code) primary in a disposable lab home; Anthropic API replaced by a localhost emulator (synthetic 429).
+Rewake cooldown shortened to 20s (default 300s). Channel: command: appending each push to a file.
+
+[06:34:00] turn succeeded; record left by the earlier unconfigured stop:
+    (no record)
+[06:34:01] config/silence-alert set, one task in flight, API now answers 429; captain types a prompt
+[06:34:03] after the FIRST StopFailure:
+    type=primary-usage-limit-stop
+    at=1798209243
+    error=rate_limit
+    session_id=9e337c68-06e7-4e7d-99fc-528a23a8118c
+  pushes=1
+    06:34:03 | Lab home: the Firstmate session stopped on a Claude usage limit. It may stay stopped until the limit resets. Open that session to resume it, or switch its model or account.
+  hook still parked on its watcher (no hook has exited): 1 hook process(es), 1 watcher process(es)
+
+[06:34:24] a worker reports a blocker, so the parked watcher closes and the hook exits 2 (queued rewake)
+[06:35:08] typed retry 1 -> StopFailure #3, pushes=1
+[06:35:09] typed retry 2 -> StopFailure #4, pushes=1
+after 4 StopFailure hooks (4 rate_limit): pushes=1, record unchanged:
+    type=primary-usage-limit-stop
+    at=1798209243
+    error=rate_limit
+    session_id=9e337c68-06e7-4e7d-99fc-528a23a8118c
+rewake request seen by the API:
+{"t": "06:35:08", "path": "/v1/messages", "answered": "limit", "last_user_tail": "say ahoy\n\nretry 1"}
+
+[06:35:13] API answers again, a turn succeeds:
+    (no record)
+[06:35:14] limit hit again after that successful turn: pushes=2
+    type=primary-usage-limit-stop
+    at=1798209314
+    error=rate_limit
+    session_id=9e337c68-06e7-4e7d-99fc-528a23a8118c
+    06:34:03 | Lab home: the Firstmate session stopped on a Claude usage limit. It may stay stopped until the limit resets. Open that session to resume it, or switch its model or account.
+    06:35:14 | Lab home: the Firstmate session stopped on a Claude usage limit. It may stay stopped until the limit resets. Open that session to resume it, or switch its model or account.
+
+[06:35:34] --- same (second) stop, nobody types: a worker reports another blocker; pushes=2
+epoch=2 owner_pid=1356540 outcome=rewake
+after the unprompted rewake: 8 StopFailure hooks in total, pushes=2
+Requests the API saw (time, answer, end of prompt):
+  06:34:02 limit say ahoy
+  06:35:08 limit say ahoy  retry 1
+  06:35:09 limit say ahoy  retry 1  retry 2
+  06:35:12 ok say ahoy  retry 1  retry 2  say ahoy
+  06:35:12 ok  word or code token in another language doesn't change it, and neither does the English of these instructions.
+  06:35:13 limit atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>
+  06:35:14 limit  do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>  say ahoy
+  06:35:35 limit atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>
+  06:36:22 limit atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>

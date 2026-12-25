@@ -1,0 +1,11 @@
+Lab B, real Claude primary, idle home (nothing in flight), broken reporting paths
+[06:38:24] record path cannot be created (dangling link): pushes=1, record exists: no
+successful turn removed the link: yes
+[06:38:31] channel exits 7, limit hit twice: attempts=1 (documented: a failed push is not retried in the same stop)
+    type=primary-usage-limit-stop
+    at=1798209509
+    error=rate_limit
+    session_id=46736ed8-1f11-49c7-89dd-bb615a4d27ac
+after a successful turn:
+    (no record)
+[06:38:36] working channel restored, next stop: pushes 1 -> 2

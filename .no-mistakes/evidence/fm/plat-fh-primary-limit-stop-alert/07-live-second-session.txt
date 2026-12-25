@@ -1,0 +1,11 @@
+Lab C: a second real Claude session opened in the same home; the first still holds the session lock
+lock owner unchanged: yes
+bystander session hit the limit: pushes=0
+    (no record)
+lock-holding session hit the limit: pushes=1
+    type=primary-usage-limit-stop
+    at=1798209539
+    error=rate_limit
+    session_id=68816eca-2465-4a8d-b52d-4abce54fb1c7
+  payload: rate_limit session 793f6158-4692-4f2a-8210-5ff1d6d43451
+  payload: rate_limit session 68816eca-2465-4a8d-b52d-4abce54fb1c7

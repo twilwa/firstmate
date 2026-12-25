@@ -1,0 +1,27 @@
+Terminal of the lab primary (tmux capture):
+❯ say ahoy
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+❯ retry 1
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+❯ retry 2
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+❯ say ahoy
+● ahoy
+✻ Crunched for 0s · done 6:35 AM
+● Stop hook feedback
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+❯ say ahoy
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+● Stop hook feedback
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+● Stop hook feedback
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+❯ say ahoy
+● ahoy
+✻ Sautéed for 0s · done 6:38 AM
+❯ say ahoy
+∷ API Error: Request rejected (429) · This request would exceed your account's rate limit. Please try again later.
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

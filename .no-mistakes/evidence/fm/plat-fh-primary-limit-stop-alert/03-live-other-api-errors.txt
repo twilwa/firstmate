@@ -1,0 +1,13 @@
+Real Claude Code 2.1.358 (Claude Code), second lab primary with a silence-alert channel and one task in flight; localhost emulator returns synthetic errors; cooldown 20s, FM_POLL=2.
+StopFailure errors:
+      3 server_error
+pacing marker: .claude-autoarm-stopfailure-rewake
+epoch=2 owner_pid=1454420 outcome=rewake
+    (no record)
+pushes=0
+Requests the API saw (time, answer, end of prompt):
+  06:36:07 ok u started, by their task or process id, unless the user asks you to stop another.  Today's date is 2026-12-25.
+  06:36:08 server say ahoy
+  06:36:45 server atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>
+  06:37:34 server atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>
+  06:37:56 server atically - do NOT run bin/fm-watch-arm.sh after an ordinary wake.  &lt;/system-reminder&gt; </system-reminder>

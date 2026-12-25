@@ -1,0 +1,9 @@
+Lab A, real Claude primary, new stop while the away flag is set (state/.afk)
+[06:38:17] successful turn:
+    (no record)
+[06:38:20] limit while away: pushes 2 -> 3; arm epoch before/after: epoch=4 / epoch=4
+    type=primary-usage-limit-stop
+    at=1798209499
+    error=rate_limit
+    session_id=9e337c68-06e7-4e7d-99fc-528a23a8118c
+06:38:19 | Lab home: the Firstmate session stopped on a Claude usage limit. It may stay stopped until the limit resets. Open that session to resume it, or switch its model or account.

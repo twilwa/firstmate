@@ -1,0 +1,7 @@
+Real Claude Code secondmate-marked lab home, no config/silence-alert (exists: no).
+digest delivered to the model: 1 request(s); 'Silence alert is not set up' lines: 0
+HOME ROLE
+--------------------------------------------------------------------------------
+fm-role: user (default)
+
+BOOTSTRAP

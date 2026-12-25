@@ -1,0 +1,7 @@
+Real Claude Code 2.1.358 (Claude Code), lab primary with no config/silence-alert. Session-start digest as delivered to the model:
+500-HOME ROLE
+501---------------------------------------------------------------------------------
+502-fm-role: user (default)
+503:Silence alert is not set up in this home (no config/silence-alert), so nothing outside this session reports it going silent: see /tmp/fm-lab.Cm5e7j/docs/silence-alert.md.
+504-
+505-BOOTSTRAP
