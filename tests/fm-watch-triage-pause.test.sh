@@ -2097,6 +2097,97 @@ test_paused_uncapturable_endpoint_reports_missing_once() {
   pass "an uncapturable paused endpoint is reported missing once on tmux and herdr, and never called dead when live or unreadable"
 }
 
+# Stop <dir>'s wedge lane with the real fm-control.sh exit, against a tmux stub
+# whose agent stays up until the exit command is typed.
+stop_paused_lane_with_control() {  # <dir>
+  local dir=$1 bin="$1/controlbin" out
+  mkdir -p "$bin"
+  printf 'claude' > "$bin/command"
+  cat > "$bin/tmux" <<'SH'
+#!/usr/bin/env bash
+command_file="$(dirname "$0")/command"
+case "$*" in
+  send-keys*/exit*) printf 'zsh' > "$command_file" ;;
+  *pane_current_command*) cat "$command_file" ;;
+  *cursor_y*) printf '1\n' ;;
+  capture-pane*) printf '╭────╮\n│    │\n╰────╯\n' ;;
+  list-windows*) printf 'fm-wedge\n' ;;
+esac
+exit 0
+SH
+  chmod +x "$bin/tmux"
+  "$ROOT/bin/fm-busy-event.sh" arm "$dir/state" wedge >/dev/null || fail "could not arm the lane's generation token"
+  out=$(PATH="$bin:$PATH" FM_HOME="$dir" FM_STATE_OVERRIDE="$dir/state" FM_CONTROL_POLL=0.01 \
+    FM_CONTROL_SETTLE_WAIT=0.05 FM_CONTROL_EXIT_WAIT=1 "$ROOT/bin/fm-control.sh" wedge exit 2>&1) \
+    || fail "fm-control.sh exit failed: $out"
+  assert_contains "$out" 'stopped wedge' "fm-control.sh exit did not stop the lane"
+  [ ! -e "$dir/state/wedge.busy-gen" ] || fail "fixture broken: exit left a readable generation token"
+}
+
+# One due paused recheck of the stopped wedge lane. An absorbed round must have
+# spent its probe, which the advanced recheck throttle proves.
+stopped_pause_round() {  # <dir> <exit|absorb> <context>
+  local dir=$1 mode=$2 context=$3 state="$1/state" window=test:fm-wedge marker aged
+  marker="$state/.paused-resurfaced-$(watch_window_key "$window")"
+  aged=$(( $(date +%s) - 500 ))
+  [ ! -e "$marker" ] || set_mtime "$aged" "$marker"
+  : > "$dir/watch.out"
+  FM_TEST_PANE_COMMAND=zsh FM_TEST_TMUX_WINDOWS=fm-wedge FM_TEST_PAUSE_RESURFACE=240 \
+    wedge_threshold_round "$state" "$dir/fakebin" "$dir/watch.out" "$dir/pane.txt" "$window" \
+    'state: stopped · source: pane · no agent' "$mode" || fail "$context: $(cat "$dir/watch.out")"
+  [ "$(file_mtime "$marker")" -gt "$aged" ] || fail "$context: the due recheck never probed the endpoint"
+  if [ "$mode" = exit ]; then
+    grep -F 'agent dead' "$dir/watch.out" >/dev/null || fail "$context: no death was reported: $(cat "$dir/watch.out")"
+    [ "$(wedge_stale_wakes "$state" "$window")" -eq 1 ] || fail "$context: the death was not reported exactly once"
+  else
+    [ "$(wedge_stale_wakes "$state" "$window")" -eq 0 ] || fail "$context: another report was queued"
+  fi
+  ack_stopped_cycle "$state" || fail "$context: could not acknowledge the round"
+}
+
+# A paused lane stopped on purpose has no generation token, and its dead
+# terminal's text may still change. Only a replacement agent is a new death.
+test_control_stopped_pause_reports_each_agent_once() {
+  local dir state
+  dir=$(wedge_threshold_fixture paused-control-stopped 'paused: waiting for an upstream release' 500)
+  state="$dir/state"
+  printf 'window=test:fm-wedge\nendpoint_task_id=wedge\nworktree=%s\nproject=%s\nkind=ship\nharness=claude\nbackend=tmux\nspawn_gen=s1.1.1\n' \
+    "$dir" "$dir" > "$state/wedge.meta"
+  stop_paused_lane_with_control "$dir"
+  stopped_pause_round "$dir" exit "first death"
+  printf 'the dead terminal was redrawn' > "$dir/pane.txt"
+  stopped_pause_round "$dir" absorb "same death with changed pane text"
+
+  # A relaunch records a new spawn_gen. Stopping that agent too leaves the same
+  # text, pause and missing token as the reported death.
+  sed 's/^spawn_gen=.*/spawn_gen=s2.2.2/' "$state/wedge.meta" > "$dir/meta" && mv "$dir/meta" "$state/wedge.meta"
+  stop_paused_lane_with_control "$dir"
+  stopped_pause_round "$dir" exit "second death after a relaunch"
+  printf 'the dead terminal was redrawn again' > "$dir/pane.txt"
+  stopped_pause_round "$dir" absorb "same second death with changed pane text"
+  pass "a paused lane stopped by fm-control.sh exit is reported dead once per agent, whatever its terminal shows"
+}
+
+# Homes updated in place hold markers keyed on a pane hash. Such a lane may be
+# reported once more, then stays quiet, including one whose record predates
+# spawn_gen and so is keyed on its pause declaration.
+test_pane_hash_marker_from_before_the_update_reports_at_most_once_more() {
+  local record dir state key
+  key=$(watch_window_key test:fm-wedge)
+  for record in spawn_gen=s1.1.1 no-spawn-gen; do
+    dir=$(wedge_threshold_fixture "paused-old-marker-$record" 'paused: waiting for an upstream release' 500)
+    state="$dir/state"
+    [ "$record" = no-spawn-gen ] || printf '%s\n' "$record" >> "$state/wedge.meta"
+    printf 'dead %s' "$(hash_text 'waiting at the gate')" > "$state/.dead-reported-$key"
+    stopped_pause_round "$dir" exit "$record: first probe after the update"
+    printf 'the dead terminal was redrawn' > "$dir/pane.txt"
+    stopped_pause_round "$dir" absorb "$record: changed pane text after the update"
+    printf 'the dead terminal was redrawn again' > "$dir/pane.txt"
+    stopped_pause_round "$dir" absorb "$record: pane text changed again"
+  done
+  pass "a pane-hash death marker left by an earlier version costs one more report, then stays quiet"
+}
+
 # The superseded-wait check is opt-in through config/paused-wait-supersession;
 # cases arm it unless asked for the flag-absent default.
 make_superseded_pause_case() {  # <name> <status-line> [armed|unarmed]
@@ -2277,6 +2368,8 @@ fm_test_run \
   test_paused_unreadable_probe_keeps_reported_death \
   test_paused_alive_or_unreadable_keeps_recheck_cadence \
   test_paused_uncapturable_endpoint_reports_missing_once \
+  test_control_stopped_pause_reports_each_agent_once \
+  test_pane_hash_marker_from_before_the_update_reports_at_most_once_more \
   test_nonterminal_stale_not_working_surfaced \
   test_nonterminal_stale_paused_absorbed_then_resurfaced \
   test_declared_wait_surfaces_superseding_state \

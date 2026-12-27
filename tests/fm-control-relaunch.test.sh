@@ -374,7 +374,7 @@ test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint() {
   add_ship_task "$dir" rl1 claude
   gen_before=$("$ROOT/bin/fm-busy-event.sh" arm "$dir/home/state" rl1)
   printf 'busy_gen=%s\n' "$gen_before" >> "$dir/home/state/rl1.meta"
-  printf 'claude_session_id=0a1b2c3d-1111-4222-8333-444455556666\n' >> "$dir/home/state/rl1.meta"
+  printf 'claude_session_id=0a1b2c3d-1111-4222-8333-444455556666\nspawn_gen=s1.1.1\n' >> "$dir/home/state/rl1.meta"
   out=$(run_control "$dir" rl1 relaunch --note "stopped mid-refactor"); rc=$?
   expect_code 0 "$rc" "a same-harness relaunch should succeed"$'\n'"$out"
   assert_contains "$out" "relaunched rl1 harness=claude from=claude" "the outcome should name the transition"
@@ -387,6 +387,9 @@ test_same_harness_relaunch_keeps_identity_and_reuses_the_endpoint() {
   gen_after=$(meta_field "$dir" rl1 busy_gen)
   [ -n "$gen_after" ] && [ "$gen_after" != "$gen_before" ] \
     || fail "a relaunch must arm a fresh busy generation, got '$gen_after'"
+  case "$(meta_field "$dir" rl1 spawn_gen)" in
+    ''|s1.1.1) fail "a relaunch must record a fresh spawn_gen" ;;
+  esac
   [ -z "$(meta_field "$dir" rl1 claude_session_id)" ] \
     || fail "a relaunch must not carry a recorded claude session id forward"
   [ "$(journal_field "$dir" rl1 phase)" = complete ] \
