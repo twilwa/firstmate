@@ -1,0 +1,8 @@
+21:16:40
+$ bin/fm-control.sh lane-a exit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.t175
+stopped lane-a harness=claude backend=tmux endpoint=firstmate:fm-lane-a worktree=~/.treehouse-fm/d184a1f5072a/.treehouse/demo-a56c3f/1/demo
+rc=0
+ls: cannot access '/tmp/fm-lab.t175/state/lane-a.busy-gen': No such file or directory
+spawn_gen=s1798348493.3428944.22454
+pane command: bash

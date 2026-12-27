@@ -1,0 +1,12 @@
+before: spawn_gen=s1798348493.3428944.22454; marker: dead s1798348493.3428944.22454
+$ bin/fm-control.sh lane-a relaunch --note "..."
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.t175
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.t175
+relaunched lane-a harness=claude from=claude model=haiku effort=low backend=tmux endpoint=firstmate:fm-lane-a worktree=~/.treehouse-fm/d184a1f5072a/.treehouse/demo-a56c3f/1/demo
+rc=0
+after:  spawn_gen=s1798348902.3846552.6225; token present: g1798348902.3851482.2756; pane: claude
+$ bin/fm-control.sh lane-a exit
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /tmp/fm-lab.t175
+stopped lane-a harness=claude backend=tmux endpoint=firstmate:fm-lane-a worktree=~/.treehouse-fm/d184a1f5072a/.treehouse/demo-a56c3f/1/demo
+rc=0
+ls: cannot access '/tmp/fm-lab.t175/state/lane-a.busy-gen': No such file or directory

@@ -1,0 +1,13 @@
+record has 0 spawn_gen lines; status: paused [at=1798348832]: rate limit until 2026-12-27T05:21Z; declared time 21:21:00, overdue 8s later; config/pause-ceiling armed
+21:20:40 WAKE signal: /tmp/t175/leg2/state/lane-a.status /tmp/t175/leg2/state/lane-a.turn-ended
+21:20:55 pane text changed (6)
+21:20:55 WAKE stale: firstmate:fm-lane-a (idle 20s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:21:25 supervision window closed
+marker: dead declared:r1:313135007374726f6e673a323034393a3330343232303a323032362d31322d32362032313a31393a34382e393338393631313030202d3038303000726567756c61722066696c653a38316234002d007265616461626c65007265616461626c65
+recheck scope at end: declared:r1:313135007374726f6e673a323034393a3330343232303a323032362d31322d32362032313a31393a34382e393338393631313030202d3038303000726567756c61722066696c653a38316234002d007265616461626c65007265616461626c65:overdue
+triage: [2026-12-26T21:21:08-0800] absorbed paused (agent dead, already reported once, idle 34s): firstmate:fm-lane-a
+triage: [2026-12-26T21:21:13-0800] absorbed paused (agent dead, already reported once, idle 40s): firstmate:fm-lane-a
+triage: [2026-12-26T21:21:16-0800] absorbed stale (paused, wait overdue, age 44s): firstmate:fm-lane-a
+triage: [2026-12-26T21:21:18-0800] absorbed stale (paused, wait overdue, age 46s): firstmate:fm-lane-a
+triage: [2026-12-26T21:21:22-0800] absorbed paused (agent dead, already reported once, idle 49s): firstmate:fm-lane-a
+triage: [2026-12-26T21:21:24-0800] absorbed stale (paused, wait overdue, age 52s): firstmate:fm-lane-a

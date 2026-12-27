@@ -1,0 +1,7 @@
+claude (pid 3961690) killed with SIGKILL; pane now runs bash; token still present: g1798348996.3956243.29305; spawn_gen=s1798348997.3952331.20089
+21:24:42 WAKE signal: /tmp/t175/homecrash2/state/lane-a.status
+21:24:53 pane text changed (9)
+21:24:55 WAKE stale: firstmate:fm-lane-a (idle 80s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:25:09 pane text changed (10)
+21:25:26 supervision window closed
+marker: dead g1798348996.3956243.29305

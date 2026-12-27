@@ -1,0 +1,6 @@
+marker left by the old watcher: dead 75e3ad84e94f08b801401147cd83928d
+21:18:22 WAKE stale: firstmate:fm-lane-a (idle 116s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:18:30 pane text changed (4)
+21:18:46 pane text changed (5)
+21:19:04 supervision window closed
+new marker: dead s1798348493.3428944.22454

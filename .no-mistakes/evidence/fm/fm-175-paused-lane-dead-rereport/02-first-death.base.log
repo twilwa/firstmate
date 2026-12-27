@@ -1,0 +1,8 @@
+21:16:57 WAKE signal: /tmp/t175/homebase/state/lane-a.status /tmp/t175/homebase/state/lane-a.turn-ended
+21:17:07 pane text changed (1)
+21:17:14 WAKE stale: firstmate:fm-lane-a (idle 48s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:17:23 pane text changed (2)
+21:17:31 WAKE stale: firstmate:fm-lane-a (idle 64s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:17:39 pane text changed (3)
+21:17:46 WAKE stale: firstmate:fm-lane-a (idle 79s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:17:55 supervision window closed

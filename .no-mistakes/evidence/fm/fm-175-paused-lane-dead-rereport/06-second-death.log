@@ -1,0 +1,6 @@
+21:22:20 WAKE signal: /tmp/fm-lab.t175/state/lane-a.status /tmp/fm-lab.t175/state/lane-a.turn-ended
+21:22:30 pane text changed (7)
+21:22:32 WAKE stale: firstmate:fm-lane-a (idle 31s, agent dead - stopped while paused; the endpoint is still there with no agent running in it, so this is not a wedge; reported once and not re-escalated while it stays that way - reconcile this record, and check for unlanded work before any cleanup)
+21:22:46 pane text changed (8)
+21:22:59 supervision window closed
+marker: dead s1798348902.3846552.6225
