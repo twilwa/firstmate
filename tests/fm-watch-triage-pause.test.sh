@@ -2188,6 +2188,27 @@ test_pane_hash_marker_from_before_the_update_reports_at_most_once_more() {
   pass "a pane-hash death marker left by an earlier version costs one more report, then stays quiet"
 }
 
+# A record that predates spawn_gen is keyed on its pause declaration. That wait
+# passing its declared time, then its ceiling, is not another death.
+test_dated_pause_without_spawn_gen_reports_one_death_across_its_phases() {
+  local dir now
+  now=$(date +%s)
+  dir=$(wedge_threshold_fixture paused-dated-no-spawn-gen \
+    "paused: rate limit until $(iso_utc_at "$((now - 300))")" 900)
+  cat > "$dir/fakebin/date" <<'SH'
+#!/usr/bin/env bash
+[ "$*" = +%s ] || exec /bin/date "$@"
+echo "$(( $(/bin/date +%s) - 400 ))"
+SH
+  chmod +x "$dir/fakebin/date"
+  stopped_pause_round "$dir" exit "death before the declared time"
+  rm "$dir/fakebin/date"
+  stopped_pause_round "$dir" absorb "same death after the declared time passed"
+  arm_pause_ceiling "$dir"
+  stopped_pause_round "$dir" absorb "same death after the pause became overdue"
+  pass "a dated pause without spawn_gen is reported dead once, through its declared time and its ceiling"
+}
+
 # The superseded-wait check is opt-in through config/paused-wait-supersession;
 # cases arm it unless asked for the flag-absent default.
 make_superseded_pause_case() {  # <name> <status-line> [armed|unarmed]
@@ -2370,6 +2391,7 @@ fm_test_run \
   test_paused_uncapturable_endpoint_reports_missing_once \
   test_control_stopped_pause_reports_each_agent_once \
   test_pane_hash_marker_from_before_the_update_reports_at_most_once_more \
+  test_dated_pause_without_spawn_gen_reports_one_death_across_its_phases \
   test_nonterminal_stale_not_working_surfaced \
   test_nonterminal_stale_paused_absorbed_then_resurfaced \
   test_declared_wait_surfaces_superseding_state \
