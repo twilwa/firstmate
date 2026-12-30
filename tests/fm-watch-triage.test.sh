@@ -3170,6 +3170,44 @@ test_identical_dead_display_of_a_successor_still_reports() {
   pass "a successor's byte-identical dead display reports in full, and the same incarnation still absorbs"
 }
 
+# A lane recorded by a real spawn carries spawn_gen, and usually a generation
+# token too. The token decides while it is readable; once an exit has retired it,
+# spawn_gen does. In both cases changed text in a dead terminal is not a new
+# death, and a replacement agent is.
+test_dead_unpaused_lane_with_spawn_gen_reports_each_agent_once() {
+  local token dir state window key agent
+  local failed='state: failed · source: run-step · run failed'
+  window="test:fm-wedge"; key=$(watch_window_key "$window")
+  gone_endpoint_env dead; export FM_TEST_PANE_COMMAND FM_TEST_TMUX_WINDOWS
+  for token in readable retired; do
+    dir=$(wedge_threshold_fixture "spawn-gen-token-$token" 'working: still compiling' 0)
+    state="$dir/state"
+    for agent in 1 2; do
+      [ "$token" = readable ] || printf 'spawn_gen=s%s.1.1\n' "$agent" >> "$state/wedge.meta"
+      [ "$token" = retired ] || {
+        [ "$agent" = 2 ] || printf 'spawn_gen=s1.1.1\n' >> "$state/wedge.meta"
+        "$ROOT/bin/fm-busy-event.sh" arm "$state" wedge >/dev/null || fail "could not arm agent $agent's token"
+      }
+      : > "$dir/watch.out"
+      wedge_threshold_round "$state" "$dir/fakebin" "$dir/watch.out" "$dir/pane.txt" "$window" "$failed" exit \
+        || fail "$token token: agent $agent's death was not reported: $(cat "$dir/watch.out")"
+      grep -F 'agent dead' "$dir/watch.out" >/dev/null || fail "$token token: agent $agent's report did not name the death"
+      ack_stopped_cycle "$state" || fail "$token token: could not acknowledge agent $agent's death"
+
+      # Move the pane to new, already settled text so the threshold owns it again.
+      printf 'dead terminal redrawn after agent %s' "$agent" > "$dir/pane.txt"
+      hash_text "$(cat "$dir/pane.txt")" > "$state/.hash-$key"
+      hash_text "$(cat "$dir/pane.txt")" > "$state/.stale-$key"
+      wedge_threshold_round "$state" "$dir/fakebin" "$dir/watch.out" "$dir/pane.txt" "$window" "$failed" absorb \
+        || fail "$token token: changed pane text was reported as another death: $(cat "$dir/watch.out")"
+      [ "$(wedge_stale_wakes "$state" "$window")" -eq 0 ] || fail "$token token: the same death was queued again"
+      ack_stopped_cycle "$state" || fail "$token token: could not acknowledge the quiet round"
+    done
+  done
+  unset FM_TEST_PANE_COMMAND FM_TEST_TMUX_WINDOWS
+  pass "an unpaused dead lane is reported once per agent by its token, or by spawn_gen once the token is retired"
+}
+
 # --- consecutive wedge escalations on the same pane demand deep inspection ----
 # Root cause of the PR #252 incident's ~20 minutes of unnoticed green: each
 # wedge escalation fires, gets classified as "still validating" one poll later
@@ -4210,6 +4248,7 @@ fm_test_run \
   test_gone_report_rearms_when_the_endpoint_comes_back \
   test_second_death_after_a_same_window_relaunch_reports_in_full \
   test_identical_dead_display_of_a_successor_still_reports \
+  test_dead_unpaused_lane_with_spawn_gen_reports_each_agent_once \
   test_parked_gate_budget_defers_ships_to_next_cycle \
   test_parked_gate_first_read_is_not_retried_after_a_clock_tick \
   test_parked_gate_partial_budget_is_fair_across_cycles_and_restarts \

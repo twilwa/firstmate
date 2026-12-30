@@ -2175,16 +2175,18 @@ wedge_defer_validating() {  # <window> <since-file> <triage-label> <idle-age> <t
 # reset site has to know this file exists. The incarnation half re-arms a relaunch:
 # a successor's own later death is reported in full even when its dead display
 # hashes identically to the reported one. Only when no incarnation token is
-# readable for the task does the pane hash stand in as the discriminator - an
-# unreadable token must never mean re-report on every threshold, so that fallback
-# keeps today's hash-keyed absorb,
-# with the residual that a record-less successor dying into a byte-identical dead
-# display stays absorbed. Under one unchanged incarnation a dead pane's static
-# display absorbs on every threshold either way.
+# readable for the task - bin/fm-control.sh exit retires it with the agent it
+# stops - does the task record's spawn_gen stand in: exit keeps it and every
+# relaunch replaces it, so changed text in a dead terminal is not a new death.
+# A record with no spawn_gen falls back to the paused caller's declaration,
+# and to the pane hash only for a wedge caller, with the residual that
+# such a successor dying into a byte-identical dead display stays absorbed.
+# Under one unchanged incarnation a dead pane's static display absorbs on every
+# threshold either way.
 # Returns 0 when it has handled the window, 1 to escalate on the unchanged path.
 wedge_dead_record() {  # <window> <since-file> <triage-label> <idle-age> <pane-hash> <task> [since-scope]
   local win=$1 since_file=$2 label=$3 age=$4 hash=$5 task=$6 key marker agent_state detail reason gen id since_value
-  local since_scope=${7-}
+  local since_scope=${7-} declaration
   window_key_to key "$win"
   marker="$STATE/.dead-reported-$key"
   agent_state=$(fm_backend_agent_state "$(window_backend "$win")" "$win" 2>/dev/null) || agent_state=unreadable
@@ -2197,9 +2199,13 @@ wedge_dead_record() {  # <window> <since-file> <triage-label> <idle-age> <pane-h
   # Advance the caller's cadence on both handled paths. Paused rechecks retain
   # their declaration scope; wedge callers retain the numeric idle timer.
   since_value=${since_scope:-$(date +%s)}
-  id=$hash
   if gen=$(fm_busy_current_gen "$STATE" "$task"); then
     id=$gen
+  else
+    id=$(fm_meta_get "$STATE/$task.meta" spawn_gen)
+    declaration=${since_scope%:due}
+    declaration=${declaration%:overdue}
+    id=${id:-${declaration:-$hash}}
   fi
   if [ "$(cat "$marker" 2>/dev/null || true)" = "$agent_state $id" ]; then
     printf '%s\n' "$since_value" > "$since_file"
